@@ -226,6 +226,7 @@ def test_one_classification_payload_per_report_with_its_rows_and_the_pdf_digest(
     bodies = [json.loads(p.body) for p in reports]
 
     assert [b["season"] for b in bodies] == [2023, 2024]  # 2025 is not published yet
+    assert len({p.key for p in reports}) == 2  # one bronze object per report, not one overwriting the other
     assert all(len(b["sha256"]) == 64 for b in bodies)
     assert {row[0] for b in bodies for row in b["rows"]} == {POLLENCA}  # only the rows of the region
     assert len(bodies[1]["rows"]) == 10  # every sampling point of Pollença

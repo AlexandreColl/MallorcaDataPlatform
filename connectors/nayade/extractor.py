@@ -334,6 +334,7 @@ class NayadeConnector(BaseConnector):
                     dataset="classification",
                     window=window,
                     request={"url": url, "season": report.season},
+                    partition=str(report.season),  # one bronze object per report
                     body=json.dumps({**record, "points": points}, ensure_ascii=False),
                 )
             )
