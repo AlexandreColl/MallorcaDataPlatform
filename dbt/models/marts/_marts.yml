@@ -1701,12 +1701,12 @@ unit_tests:
     given:
       - input: ref('fct_bathing_water_seasons')
         rows:
-          - {bathing_water: "1", season: 2026, samples: 9, samples_not_fit: 1, quality_class: 4, quality_class_change: 0}
-          - {bathing_water: "2", season: 2026, samples: 9, samples_not_fit: 0, quality_class: 4, quality_class_change: 1}
-          - {bathing_water: "3", season: 2026, samples: 9, samples_not_fit: 0, quality_class: 3, quality_class_change: -1}
-          - {bathing_water: "4", season: 2026, samples: 3, samples_not_fit: 0, quality_class: null, quality_class_change: null}
-          - {bathing_water: "1", season: 2024, samples: 9, samples_not_fit: 0, quality_class: 4, matches_official: true}
-          - {bathing_water: "2", season: 2024, samples: 9, samples_not_fit: 0, quality_class: 3, matches_official: false}
+          - {bathing_water: "1", season: 2026, samples: 9, samples_not_fit: 1, quality_class: 4, quality_class_change: 0, matches_official: null}
+          - {bathing_water: "2", season: 2026, samples: 9, samples_not_fit: 0, quality_class: 4, quality_class_change: 1, matches_official: null}
+          - {bathing_water: "3", season: 2026, samples: 9, samples_not_fit: 0, quality_class: 3, quality_class_change: -1, matches_official: null}
+          - {bathing_water: "4", season: 2026, samples: 3, samples_not_fit: 0, quality_class: null, quality_class_change: null, matches_official: null}
+          - {bathing_water: "1", season: 2024, samples: 9, samples_not_fit: 0, quality_class: 4, quality_class_change: null, matches_official: true}
+          - {bathing_water: "2", season: 2024, samples: 9, samples_not_fit: 0, quality_class: 3, quality_class_change: null, matches_official: false}
       - input: ref('fct_bathing_water_official_classes')
         rows:
           - {sampling_point: "07042_1_PM1", season: 2012, official_class: 4}
@@ -1715,9 +1715,9 @@ unit_tests:
           - {sampling_point: "07042_2_PM1", season: 2024, official_class: 4}
     expect:
       rows:
-        - {season: 2012, bathing_waters: 0, classified: 0, excellent_share: null, official_points: 2, official_excellent: 1, official_excellent_share: "0.500", compared_with_official: 0}
-        - {season: 2024, bathing_waters: 2, classified: 2, excellent_share: "0.500", official_points: 2, official_excellent: 2, official_excellent_share: "1.000", compared_with_official: 2, matching_official: 1}
-        - {season: 2026, bathing_waters: 4, classified: 3, excellent: 2, good: 1, excellent_share: "0.667", upgraded: 1, downgraded: 1, samples: 30, official_points: 0, official_excellent_share: null}
+        - {season: 2012, bathing_waters: 0, classified: 0, excellent: 0, good: 0, excellent_share: null, upgraded: 0, downgraded: 0, samples: 0, official_points: 2, official_excellent: 1, official_excellent_share: "0.500", compared_with_official: 0, matching_official: 0}
+        - {season: 2024, bathing_waters: 2, classified: 2, excellent: 1, good: 1, excellent_share: "0.500", upgraded: 0, downgraded: 0, samples: 18, official_points: 2, official_excellent: 2, official_excellent_share: "1.000", compared_with_official: 2, matching_official: 1}
+        - {season: 2026, bathing_waters: 4, classified: 3, excellent: 2, good: 1, excellent_share: "0.667", upgraded: 1, downgraded: 1, samples: 30, official_points: 0, official_excellent: 0, official_excellent_share: null, compared_with_official: 0, matching_official: 0}
 
   - name: climate_month_needs_a_complete_station
     description: A station with fewer than 90 % of its days does not count, so a missing week is not a dry month.
