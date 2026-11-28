@@ -3,7 +3,9 @@
 The whole island is 53 list pages and two pages per bathing water (some 3 MB), so the fixtures keep the six bathing
 waters of Pollença only: a single point (Formentor), several points (Albercuix and Tamarells, three each) and the
 restrictions of August 2026 at Tamarells. The tests load the connector with that one municipality, as it was
-recorded. Window 2023-01-01..2026-11-27: the four seasons Náyade showed.
+recorded. Window 2023-01-01..2026-11-27: the four seasons Náyade showed, and the official classification of 2023 and
+2024. The two yearly reports (3 and 7 MB) were cut to their pages that mention Pollença, without images or embedded
+font programs (the text only needs the ToUnicode maps): 5 KB each.
 """
 
 import dataclasses
@@ -13,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from connectors.nayade.classification import Report, classification_rows, list_reports, moved, normalize_name
 from connectors.nayade.extractor import parse_samples, point_code, title_case, utm_to_latlon
 from core.config import load_region
 from core.connectors import ConnectorError, registry
@@ -56,7 +59,7 @@ def test_one_payload_with_every_bathing_water_of_the_municipality(recorded):
 
     payloads = connector.extract(window, region)
 
-    assert [p.dataset for p in payloads] == ["bathing_waters"]
+    assert [p.dataset for p in payloads] == ["bathing_waters", "classification", "classification"]
     zones = json.loads(payloads[0].body)
     assert sorted(z["zone"] for z in zones) == ["1034", "1035", "1036", "1037", "1038", "1039"]
     assert {z["municipality"] for z in zones} == {POLLENCA}
@@ -211,3 +214,104 @@ def test_names_are_written_as_titles(name, title):
 def test_points_without_a_code_are_numbered():
     assert point_code("PLAYA DE PALMA PM3", 1) == "PM3"
     assert point_code("PLAYA DE PALMA", 2) == "PM2"
+
+
+# --- the official classification ----------------------------------------------------------------------------------
+
+
+def test_one_classification_payload_per_report_with_its_rows_and_the_pdf_digest(recorded):
+    connector, window, region = recorded
+
+    reports = [p for p in connector.extract(window, region) if p.dataset == "classification"]
+    bodies = [json.loads(p.body) for p in reports]
+
+    assert [b["season"] for b in bodies] == [2023, 2024]  # 2025 is not published yet
+    assert all(len(b["sha256"]) == 64 for b in bodies)
+    assert {row[0] for b in bodies for row in b["rows"]} == {POLLENCA}  # only the rows of the region
+    assert len(bodies[1]["rows"]) == 10  # every sampling point of Pollença
+    assert bodies[1]["points"]["PLAYA DELS TAMARELLS PORT DE POLLENCA PM1"]["entity"] == "07042_1038_PM1"
+
+
+def test_the_official_class_lands_on_the_sampling_point_on_31_december(observations):
+    official = {(o.entity, o.ts.date()): o for o in observations if o.metric == "official_class"}
+
+    albercuix = official[("07042_1035_PM2", date(2024, 12, 31))]
+    assert albercuix.value == 1  # Insuficiente in the report of 2024
+    assert official[("07042_1035_PM2", date(2023, 12, 31))].value == 3  # Buena the season before
+    assert official[("07042_1034_PM1", date(2024, 12, 31))].value == 4  # Formentor, excellent
+    assert albercuix.lat is not None  # matched by name, so it has the point's coordinates
+    assert len(official) == 20
+
+
+def test_a_window_without_the_end_of_a_season_downloads_no_report(recorded):
+    connector, _, region = recorded
+
+    payloads = connector.extract(TimeWindow(date(2026, 8, 1), date(2026, 8, 31)), region)
+
+    assert [p.dataset for p in payloads] == ["bathing_waters"]
+
+
+def test_the_report_list_gives_each_season_its_document_or_link():
+    html = """<a class="valorCampo" href="javascript:verDocumento(89)">
+                 2024 - INFORME TÉCNICO. Calidad de las aguas de baño en España. Año 2024.</a>
+              <a class="valorCampo" href="javascript:verDocumento(87)">2023 - Clasificación de las aguas de baño</a>
+              <a class="valorCampo" href="javascript:verEnlace('http://www.msssi.gob.es/x/CABE_2013.pdf');">
+                2013 - INFORME TÉCNICO. Calidad de las Aguas de baño en España. Año 2013.</a>"""
+
+    reports = list_reports(html)
+
+    assert reports == [
+        Report(2013, None, "http://www.msssi.gob.es/x/CABE_2013.pdf"),
+        Report(2023, "87", None),
+        Report(2024, "89", None),
+    ]
+    hosts = {"www.msssi.gob.es": "www.sanidad.gob.es"}
+    assert moved(reports[0].url, hosts) == "https://www.sanidad.gob.es/x/CABE_2013.pdf"
+
+
+def test_rows_survive_a_wrapped_municipality_and_skip_other_islands():
+    text = (
+        "MUNICIPIO PUNTO DE MUESTREO CLASIFICACIÓN OBSERVACIONES\n"
+        "Sant Llorenç des\nCardassar PLAYA SA COMA PM1 Excelente\n"
+        "Palma de Mallorca PLAYA DE PALMA PM3  Buena\n"
+        "Ciutadella de Menorca PLAYA CALA EN BOSC PM1 Excelente\n"
+        "Pollença PLAYA FORMENTOR PM1 Sin Clasificar\n"
+    )
+    municipalities = {"Sant Llorenç des Cardassar": "07051", "Palma de Mallorca": "07040", "Pollença": "07042"}
+    classes = ["Excelente", "Buena", "Suficiente", "Insuficiente", "Sin clasificar"]
+
+    rows = classification_rows(text, municipalities, classes)
+
+    assert rows == [
+        ("07051", "PLAYA SA COMA PM1", "Excelente"),
+        ("07040", "PLAYA DE PALMA PM3", "Buena"),
+        ("07042", "PLAYA FORMENTOR PM1", "Sin Clasificar"),
+    ]
+
+
+def _report(rows, points=None):
+    body = {"season": 2016, "url": "x", "sha256": "0" * 64, "rows": rows, "points": points or {}}
+    window = TimeWindow(date(2016, 1, 1), date(2016, 12, 31))
+    return RawPayload("nayade", "classification", window, {}, json.dumps(body))
+
+
+def test_a_point_that_no_longer_exists_keeps_its_class_under_an_entity_of_its_own(recorded):
+    connector, _, region = recorded
+    payload = _report([["07011", "PLAYA DE PALMA NOVA PM1", "Excelente"], ["07011", "PLAYA X PM1", "Sin clasificar"]])
+
+    observations = list(connector.normalize(payload, region))
+    names = {e.entity: e.name for e in connector.describe(payload, region)}
+
+    assert [(o.entity, o.value, o.lat) for o in observations] == [("07011_playa-de-palma-nova-pm1", 4, None)]
+    assert names["07011_playa-de-palma-nova-pm1"] == "Playa de Palma Nova PM1"
+
+
+def test_an_unknown_class_fails_instead_of_being_dropped(recorded):
+    connector, _, region = recorded
+
+    with pytest.raises(ConnectorError, match="unknown class"):
+        list(connector.normalize(_report([["07011", "PLAYA X PM1", "Cerrada"]]), region))
+
+
+def test_names_match_without_accents_or_punctuation():
+    assert normalize_name("PLAYA D'ALBERCUIX( PORT DE POLLENÇA) PM1") == "PLAYA D ALBERCUIX PORT DE POLLENCA PM1"

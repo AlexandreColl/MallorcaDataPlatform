@@ -15,6 +15,11 @@ its pages, which answer a plain GET without a session, are enough:
 menus (the scripts and the navigation are the same on every page); ``normalize`` reads the tables. The entity is the
 sampling point, ``<municipality>_<bathing water>_<point>`` (``07040_1033_PM3``): a bathing water may have up to six,
 and the municipality in the id links it with ``dim_municipalities`` in gold.
+
+The second dataset, ``classification``, is the official class of each sampling point per season, from the yearly
+reports of the ministry (see ``classification.py``): bronze keeps the rows of the region and the SHA-256 of the PDF,
+plus the index of the points' names, so that a row finds its entity by name. A point that no longer exists under that
+name (Palma Nova and Peguera until 2020) gets an entity of its own, ``<municipality>_<name>``, without coordinates.
 """
 
 from __future__ import annotations
@@ -28,12 +33,22 @@ from html.parser import HTMLParser
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
+from connectors.nayade.classification import (
+    classification_rows,
+    digest,
+    list_reports,
+    moved,
+    normalize_name,
+    pdf_bytes,
+    pdf_text,
+)
 from core.connectors import BaseConnector, ConnectorError
 from core.models import Entity, Observation, Quality, RawPayload, Region
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
+    from connectors.nayade.classification import Report
     from core.models import TimeWindow
 
 ZONE_LINK = re.compile(r"verZona\('(\d+)'\)")
@@ -101,7 +116,7 @@ def title_case(name: str) -> str:
         core = word[len(lead) :]
         keep_lower = core in _LOWER_WORDS and index > 0 and not lead
         words.append(lead + (core if keep_lower else core[:1].upper() + core[1:]))
-    return " ".join(words)
+    return re.sub(r"\bPm(\d+)\b", r"PM\1", " ".join(words))  # the code of a sampling point stays as written
 
 
 def utm_to_latlon(easting: float, northing: float, zone: int) -> tuple[float, float]:
@@ -256,7 +271,73 @@ class NayadeConnector(BaseConnector):
             raise ConnectorError(msg)
         body = json.dumps(zones, ensure_ascii=False)
         request = {"url": self.config.options["base_url"], "municipalities": sorted(municipalities)}
-        return [RawPayload(source=self.name, dataset="bathing_waters", window=window, request=request, body=body)]
+        samples = RawPayload(source=self.name, dataset="bathing_waters", window=window, request=request, body=body)
+        return [samples, *self._classifications(window, region, samples)]
+
+    def _report_municipalities(self, region: Region) -> dict[str, str]:
+        """The names the reports give the municipalities of the region (Náyade's), mapped to their INE codes."""
+        options = self.config.options
+        names = {
+            str(place["name"]): code
+            for code, place in options["municipalities"].items()
+            if region.contains(place["lat"], place["lon"])
+        }
+        names.update({name: code for name, code in options["report_names"].items() if code in names.values()})
+        return names
+
+    def _download(self, report: Report) -> tuple[str, bytes]:
+        options = self.config.options
+        if report.document_id is not None:
+            url = f"{options['base_url']}/ciudadanoDownloadAction.do"
+            body = self.http.get_bytes(url, params={"codigoEntidad": report.document_id, "descargasFijas": "1"})
+            return f"{url}?codigoEntidad={report.document_id}", body
+        url = moved(str(report.url), options["moved_hosts"])
+        return url, self.http.get_bytes(url)
+
+    def _classifications(self, window: TimeWindow, region: Region, samples: RawPayload) -> list[RawPayload]:
+        """One payload per yearly report whose season ends inside the window (its class is stamped on 31 December).
+
+        Raises:
+            ConnectorError: if a report has no row of the region (its table has changed) or is not a PDF.
+        """
+        options = self.config.options
+        html = self.http.get_text(
+            f"{options['base_url']}/verCategoriaCiudadanoAction.do",
+            params={"codCategoria": options["reports_category"]},
+        )
+        reports = [
+            r
+            for r in list_reports(html)
+            if r.season >= int(options["first_season"]) and window.start <= date(r.season, 12, 31) <= window.end
+        ]
+        points = {
+            normalize_name(point["name"]): {"entity": entity, "lat": point["lat"], "lon": point["lon"]}
+            for entity, _, point, _ in self._points(samples, region)
+        }
+        municipalities = self._report_municipalities(region)
+        payloads = []
+        for report in reports:
+            url, body = self._download(report)
+            try:
+                text = pdf_text(pdf_bytes(body))
+            except Exception as exc:  # pypdf and zipfile raise many kinds for a file that is not a report
+                msg = f"nayade: the report of {report.season} ({url}) is not a readable PDF: {exc}"
+                raise ConnectorError(msg) from exc
+            rows = classification_rows(text, municipalities, options["classes"])
+            if not rows:
+                msg = f"nayade: no classification row of the region in the report of {report.season} ({url})"
+                raise ConnectorError(msg)
+            record = {"season": report.season, "url": url, "sha256": digest(pdf_bytes(body)), "rows": rows}
+            payloads.append(
+                RawPayload(
+                    source=self.name,
+                    dataset="classification",
+                    window=window,
+                    request={"url": url, "season": report.season},
+                    body=json.dumps({**record, "points": points}, ensure_ascii=False),
+                )
+            )
+        return payloads
 
     def _points(self, payload: RawPayload, region: Region) -> Iterator[tuple[str, str, dict[str, Any], dict]]:
         """(entity, display name, location point, tables) of every sampling point of the region in the payload."""
@@ -281,10 +362,39 @@ class NayadeConnector(BaseConnector):
         Raises:
             ConnectorError: for an advice or measure the YAML does not map.
         """
+        if payload.dataset == "classification":
+            yield from self._official_classes(payload)
+            return
         yield from self._samples(payload, region)
         yield from self._incidents(payload, region)
 
-    def _observation(self, entity: str, metric: str, day: date, value: float, point: Mapping[str, Any]) -> Observation:
+    def _classified_points(self, payload: RawPayload) -> Iterator[tuple[str, str, float | None, dict[str, Any] | None]]:
+        """(entity, point name, class, Náyade point or None) of every row of a report.
+
+        Raises:
+            ConnectorError: for a class the YAML does not map.
+        """
+        record = json.loads(payload.body)
+        classes = {normalize_name(k): v for k, v in self.config.options["classes"].items()}
+        for municipality, name, label in record["rows"]:
+            key = normalize_name(label)
+            if key not in classes:
+                msg = f"nayade: unknown class '{label}' in the report of {record['season']}; add it to options.classes"
+                raise ConnectorError(msg)
+            value = classes[key]
+            point = record["points"].get(normalize_name(name))
+            entity = point["entity"] if point else f"{municipality}_{normalize_name(name).lower().replace(' ', '-')}"
+            yield entity, name, (None if value is None else float(value)), point
+
+    def _official_classes(self, payload: RawPayload) -> Iterator[Observation]:
+        season = int(json.loads(payload.body)["season"])
+        for entity, _, value, point in self._classified_points(payload):
+            if value is not None:  # "Sin clasificar": a new or too little sampled point has no class, not a null
+                yield self._observation(entity, "official_class", date(season, 12, 31), value, point)
+
+    def _observation(
+        self, entity: str, metric: str, day: date, value: float, point: Mapping[str, Any] | None
+    ) -> Observation:
         spec = self.config.metrics[metric]
         tz = ZoneInfo(str(self.config.options["timezone"]))
         return Observation(
@@ -295,8 +405,8 @@ class NayadeConnector(BaseConnector):
             value=value,
             unit=spec.unit,
             quality=Quality.OK,
-            lat=round(point["lat"], 6),
-            lon=round(point["lon"], 6),
+            lat=round(point["lat"], 6) if point else None,
+            lon=round(point["lon"], 6) if point else None,
         )
 
     def _advice(self, text: str, entity: str) -> float | None:
@@ -355,12 +465,18 @@ class NayadeConnector(BaseConnector):
                 previous = opened.get(start)
                 if previous is None or level > previous[1]:
                     opened[start] = (days, float(level))
-            for start, (days, level) in opened.items():
-                if days is not None:  # a restriction still in force has no length yet
-                    yield self._observation(entity, "incident_days", start, days, point)
-                yield self._observation(entity, "incident_level", start, level, point)
+            for opening, (length, rank) in opened.items():
+                if length is not None:  # a restriction still in force has no length yet
+                    yield self._observation(entity, "incident_days", opening, length, point)
+                yield self._observation(entity, "incident_level", opening, rank, point)
 
     def describe(self, payload: RawPayload, region: Region) -> Iterator[Entity]:
         """The name of every sampling point: its bathing water, plus the point when the water has more than one."""
+        if payload.dataset == "classification":
+            # only the points Náyade no longer has: the others are named by the samples
+            for entity, name, _, point in self._classified_points(payload):
+                if point is None:
+                    yield Entity(source=self.name, entity=entity, name=title_case(name))
+            return
         for entity, name, _, _ in self._points(payload, region):
             yield Entity(source=self.name, entity=entity, name=name)

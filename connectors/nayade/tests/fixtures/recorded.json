@@ -123,6 +123,32 @@
         "pestanya": "3"
       },
       "file": "13_ciudadanoverzonaaction_do.txt"
+    },
+    {
+      "method": "get_text",
+      "url": "https://nayadeciudadano.sanidad.gob.es/Splayas/ciudadano/verCategoriaCiudadanoAction.do",
+      "params": {
+        "codCategoria": "3"
+      },
+      "file": "14_vercategoriaciudadanoaction_do.txt"
+    },
+    {
+      "method": "get_bytes",
+      "url": "https://nayadeciudadano.sanidad.gob.es/Splayas/ciudadano/ciudadanoDownloadAction.do",
+      "params": {
+        "codigoEntidad": "87",
+        "descargasFijas": "1"
+      },
+      "file": "15_ciudadanodownloadaction_do.bin"
+    },
+    {
+      "method": "get_bytes",
+      "url": "https://nayadeciudadano.sanidad.gob.es/Splayas/ciudadano/ciudadanoDownloadAction.do",
+      "params": {
+        "codigoEntidad": "89",
+        "descargasFijas": "1"
+      },
+      "file": "16_ciudadanodownloadaction_do.bin"
     }
   ]
 }

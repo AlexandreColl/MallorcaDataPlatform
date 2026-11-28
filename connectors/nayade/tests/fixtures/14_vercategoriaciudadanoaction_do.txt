@@ -1,0 +1,252 @@
+<!--resultadosDocumentosCategoria.jsp -->
+
+
+
+<head>
+<!--Evita los ataques por ClickJacking -->
+<meta http-equiv="X-Frame-Options" content="deny"/>
+<META Http-Equiv="Cache-Control" Content="no-cache">
+<META Http-Equiv="Pragma" Content="no-cache"><META Http-Equiv="Expires" Content="0">
+<title>Sistema de Información Nacional de Aguas de Baño</title>
+<link rel="stylesheet" href="/Splayas/css/estilos.css" type="text/css">
+<script type="text/javascript" src ="/Splayas/js/funciones.js"></script>
+<script type="text/javascript" src ="/Splayas/js/validacion.js"></script>
+<script type="text/javascript" src ="/Splayas/js/calendar.js"></script>
+<script type="text/javascript" src ="/Splayas/js/menu_generator.js" ></script>
+<script type="text/javascript">
+
+function volver (){
+   document.verCategoriaCiudadanoForm.action="indexCiudadanoAction.do";
+   document.verCategoriaCiudadanoForm.submit();
+}
+
+function verDocumento (codFichero){
+   var descargasFijas = "1";
+   location.href="ciudadanoDownloadAction.do?codigoEntidad="+codFichero+"&descargasFijas="+descargasFijas;
+}
+function enviar(pestania){
+   document.verCategoriaCiudadanoForm.pestanya.value=pestania;
+   document.verCategoriaCiudadanoForm.action="verCategoriaCiudadanoAction.do";
+   document.verCategoriaCiudadanoForm.submit();
+}
+function verEnlace(enlace){
+   window.open(enlace);
+}
+
+</script>
+<body>
+
+<img src="/Splayas/images/logoSuperior.gif" alt=""/>
+<br><br>
+
+   <script language="Javascript1.2">
+	 var botones = new Array(2);
+         botones[0] = "Volver";
+         botones[1] = "javascript:volver()";
+	 pintaBotonesContext(botones,'/Splayas');
+</script>
+<form name="verCategoriaCiudadanoForm" method="POST" action="/Splayas/ciudadano/verCategoriaCiudadanoAction.do">
+   <input type="hidden" name="codCategoria" value="3">
+   <input type="hidden" name="pestanya" value="1">
+
+<table border="0" cellpadding="0" cellspacing="0" class="tablaformTitulo">
+   <tr>
+      <td class="tituloCiuda2">Informes Técnicos</td>
+   </tr>
+   <tr>
+      <td>&nbsp;</td>
+   </tr>
+</table>
+
+<table class="tablaformTitulo" cellpadding="0" cellspacing="0">
+   <tr>
+      <td width="20"><img src="/Splayas/images/b1.gif" width="20" height="30" alt=""></td>
+      <td width="350" class="tituloMenuActivo" height="30">Informes técnicos de la calidad del agua de baño en España</td>
+      <td width="20"><img src="/Splayas/images/b2.gif" width="20" height="30" alt=""></td>
+      <td width="20"><img src="/Splayas/images/peston1.gif" width="20" height="30" alt=""></td>
+      <td width="350" class="tituloMenuDesActivo" height="30"><a href="javascript:enviar('2')">Informe de la calidad de baño en Europa</a></td>
+      <td width="20"><img src="/Splayas/images/peston2.gif" width="20" height="30" alt=""></td>
+            <td width="20"><img src="/Splayas/images/peston1.gif" width="20" height="30" alt=""></td>
+      <td width="350" class="tituloMenuDesActivo" height="30"><a href="javascript:enviar('3')">Censo Anual</a></td>
+      <td width="20"><img src="/Splayas/images/peston2.gif" width="20" height="30" alt=""></td>
+   </tr>
+</table>
+<script>pieTablaFina();</script>
+<table border="0" class="tablaform">
+	<tr>
+		<td >
+	        	<div align="right"><a href="javascript:ayuda('/Splayas/html/ayuda/ayudaESP/InformesTecnicosEspana.htm')"><img src="/Splayas/images/iconoAyuda.gif" width="32" height="32" border="0" alt=""></a></div>
+		</td>
+      	</tr>
+</table>
+<table width="200" border="0" class="tablaform">
+  <tr>
+    <td width="10%">&nbsp;</td>
+    <td width="80%">&nbsp;</td>
+    <td width="10%">&nbsp;</td>
+  </tr>
+  <tr>
+     <td width="10%">&nbsp;</td>
+     <td width="80%" class="nombreCampoNI">
+       
+	  
+             
+             <a class="valorCampo" href="javascript:verDocumento(89)">
+                 2024 - INFORME TÉCNICO. Calidad de las aguas de baño en España. Año 2024.
+             </a>
+             
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(87)">
+                 2023 - Clasificación de las aguas de baño 2023
+             </a>
+             
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(85)">
+                 2022 - INFORME TÉCNICO. Calidad de las aguas de baño en España. Año 2022.
+             </a>
+             
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(80)">
+                 2021 - INFORME TÉCNICO. Calidad de las aguas de baño en España. Año 2021.
+             </a>
+             
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(77)">
+                 2020 - INFORME TÉCNICO. Calidad de las aguas de baño en España. Año 2020.
+             </a>
+             
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(72)">
+                 2019 - INFORME TÉCNICO.Calidad de las aguas de baño en España. Año 2019.
+             </a>
+             
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(69)">
+                 2018 - INFORME TÉCNICO.Calidad de las aguas de baño en España. Año 2018.
+             </a>
+             
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(66)">
+                 2017 - INFORME TÉCNICO.Calidad de las aguas de baño en España. Año 2017.
+             </a>
+             
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(59)">
+                 2016 - INFORME TÉCNICO.Calidad de las aguas de baño en España. Año 2016.
+             </a>
+             
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(52)">
+                 2015 - INFORME TÉCNICO. Calidad de las Aguas de baño en España. Año 2015.  
+             </a>
+             
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(45)">
+                 2014 - INFORME TÉCNICO. Calidad de las Aguas de baño en España. Año 2014. 
+             </a>
+             
+             
+             <br/>
+          
+             
+             
+                <a class="valorCampo" href="javascript:verEnlace('http://www.msssi.gob.es/profesionales/saludPublica/saludAmbLaboral/calidadAguas/aguasBanno/docs/CABE_2013.pdf');">
+                2013 - INFORME TÉCNICO. Calidad de las Aguas de baño en España. Año 2013.
+                </a>
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(40)">
+                 2012 - INFORME TÉCNICO. Calidad de las Aguas de baño en España. Año 2012.
+             </a>
+             
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(39)">
+                 2011 - INFORME TECNICO. Calidad de las aguas de baño en España. 2011
+             </a>
+             
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(38)">
+                 2010 - INFORME TECNICO. Calidad de las aguas de baño en España. 2010
+             </a>
+             
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(33)">
+                 2009 - INFORME TECNICO. Calidad de las aguas de baño en España. 2009
+             </a>
+             
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(29)">
+                 2008 - INFORME TECNICO. Calidad de las aguas de baño en España. 2008.
+             </a>
+             
+             
+             <br/>
+          
+             
+             <a class="valorCampo" href="javascript:verDocumento(26)">
+                 2007 - INFORME TECNICO. Calidad de las aguas de baño en España. 2007.
+             </a>
+             
+             
+             <br/>
+          
+       
+       
+     <td width="10%">&nbsp;</td>
+  </tr>
+  <tr>
+    <td width="10%">&nbsp;</td>
+    <td width="80%">&nbsp;</td>
+    <td width="10%">&nbsp;</td>
+  </tr>
+</table>
+
+<script>pieTabla();</script>
+</form>
+</body>
+</html>
+
