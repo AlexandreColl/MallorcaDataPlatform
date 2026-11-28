@@ -954,7 +954,8 @@ models:
       One row per bathing water of Mallorca and season (Náyade, Ministerio de Sanidad): its samples, worst results
       and restrictions, and the classification of the Bathing Water Directive (2006/7/EC, annex II) computed on the
       samples of that season and the three before it. A reproduction of the method on the published samples, not the
-      official classification (which may leave out samples of short-term pollution).
+      official classification (which may leave out samples of short-term pollution), next to the official class of
+      the latest report and whether they agree.
     config:
       contract: {enforced: true}
     constraints:
@@ -1007,6 +1008,10 @@ models:
               arguments: {values: [excellent, good, sufficient, poor]}
       - {name: previous_quality_class, data_type: integer, description: Class of the previous season.}
       - {name: quality_class_change, data_type: integer, description: "Against the previous season: +1 one class better, -1 one worse."}
+      - {name: official_season, data_type: integer, description: Season of the latest official report up to this one that classified the water.}
+      - {name: official_quality_class, data_type: integer, description: "Worst official class of the water's points in that report (4 excellent ... 1 poor)."}
+      - {name: official_quality, data_type: text}
+      - {name: matches_official, data_type: boolean, description: The computed class equals the official one; null unless both are of this season.}
 
   - name: fct_bathing_water_island_yearly
     description: >-
@@ -1022,6 +1027,9 @@ models:
       - dbt_utils.expression_is_true:
           arguments:
             expression: "excellent + good + sufficient + poor = classified"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "official_excellent + official_good + official_sufficient + official_poor = official_points"
     columns:
       - {name: season, data_type: integer, constraints: [{type: not_null}]}
       - {name: bathing_waters, data_type: integer, description: Bathing waters with samples that season.}
@@ -1041,6 +1049,50 @@ models:
       - {name: restricted_days, data_type: integer}
       - {name: worst_e_coli, data_type: integer}
       - {name: worst_enterococci, data_type: integer}
+      - {name: official_points, data_type: integer, description: Sampling points in the ministry's report of the season.}
+      - {name: official_excellent, data_type: integer}
+      - {name: official_good, data_type: integer}
+      - {name: official_sufficient, data_type: integer}
+      - {name: official_poor, data_type: integer}
+      - {name: official_excellent_share, data_type: "numeric(6,3)", description: Excellent points / points with an official class.}
+      - {name: compared_with_official, data_type: integer, description: Waters with a computed and an official class of the season.}
+      - {name: matching_official, data_type: integer, description: Those whose two classes agree.}
+
+  - name: fct_bathing_water_official_classes
+    description: >-
+      The official class of each sampling point of Mallorca per season (Ministerio de Sanidad, the yearly reports that
+      Náyade lists, since 2012), with the class of the previous report and the change. A point whose name is no longer
+      in Náyade has no bathing water and no coordinates.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [sampling_point, season]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "official_class between 1 and 4"
+    columns:
+      - {name: sampling_point, data_type: text, description: "Entity of the point (07040_1033_PM3, or 07011_playa-de-palma-nova-pm1).", constraints: [{type: not_null}]}
+      - {name: bathing_water, data_type: text, description: Náyade id of its bathing water; null for a point no longer in Náyade.}
+      - {name: name, data_type: text}
+      - name: municipality
+        data_type: text
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_municipalities'), field: municipality}
+      - {name: municipality_name, data_type: text}
+      - {name: lat, data_type: double precision}
+      - {name: lon, data_type: double precision}
+      - {name: season, data_type: integer, constraints: [{type: not_null}]}
+      - {name: official_class, data_type: integer, description: "4 excellent, 3 good, 2 sufficient, 1 poor."}
+      - name: official_quality
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments: {values: [excellent, good, sufficient, poor]}
+      - {name: previous_official_class, data_type: integer, description: Class in the report of the season before; null if the point was not in it.}
+      - {name: official_class_change, data_type: integer}
 
   - name: fct_climate_monthly
     description: >-
@@ -1601,16 +1653,50 @@ unit_tests:
       - input: ref('dim_municipalities')
         rows:
           - {municipality: "07042", name: Pollença}
+      - input: ref('fct_bathing_water_official_classes')
+        rows:
+          - {bathing_water: "1001", season: 2025, official_class: 4}
+          - {bathing_water: "1002", season: 2025, official_class: 2}
+          - {bathing_water: "1002", season: 2025, official_class: 1}
     expect:
       rows:
-        - {bathing_water: "1001", name: Playa Uno, municipality_name: Pollença, season: 2025, sampling_points: 1, samples: 8, assessed_samples: 8, bans: 0, quality_class: null, quality: null}
-        - {bathing_water: "1001", name: Playa Uno, municipality_name: Pollença, season: 2026, sampling_points: 1, samples: 8, assessed_samples: 16, bans: 0, quality_class: 4, quality: excellent}
-        - {bathing_water: "1002", name: Playa Dos, municipality_name: Pollença, season: 2024, sampling_points: 2, samples: 8, assessed_samples: 8, bans: 0, quality_class: null, quality: null}
-        - {bathing_water: "1002", name: Playa Dos, municipality_name: Pollença, season: 2025, sampling_points: 2, samples: 8, assessed_samples: 16, bans: 1, quality_class: 1, quality: poor}
-        - {bathing_water: "1003", name: Playa Tres, municipality_name: Pollença, season: 2026, sampling_points: 1, samples: 3, assessed_samples: 3, bans: 0, quality_class: null, quality: null}
+        - {bathing_water: "1001", name: Playa Uno, municipality_name: Pollença, season: 2025, sampling_points: 1, samples: 8, assessed_samples: 8, bans: 0, quality_class: null, quality: null, official_season: 2025, official_quality_class: 4, matches_official: null}
+        - {bathing_water: "1001", name: Playa Uno, municipality_name: Pollença, season: 2026, sampling_points: 1, samples: 8, assessed_samples: 16, bans: 0, quality_class: 4, quality: excellent, official_season: 2025, official_quality_class: 4, matches_official: null}
+        - {bathing_water: "1002", name: Playa Dos, municipality_name: Pollença, season: 2024, sampling_points: 2, samples: 8, assessed_samples: 8, bans: 0, quality_class: null, quality: null, official_season: null, official_quality_class: null, matches_official: null}
+        - {bathing_water: "1002", name: Playa Dos, municipality_name: Pollença, season: 2025, sampling_points: 2, samples: 8, assessed_samples: 16, bans: 1, quality_class: 1, quality: poor, official_season: 2025, official_quality_class: 1, matches_official: true}
+        - {bathing_water: "1003", name: Playa Tres, municipality_name: Pollença, season: 2026, sampling_points: 1, samples: 3, assessed_samples: 3, bans: 0, quality_class: null, quality: null, official_season: null, official_quality_class: null, matches_official: null}
+
+  - name: bathing_water_official_change_is_against_the_report_before
+    description: >-
+      A point compares its class with the report of the season before only (none if it missed that report); a point no
+      longer in Náyade has no bathing water and keeps its entity as its name until it is described.
+    model: fct_bathing_water_official_classes
+    given:
+      - input: ref('stg_nayade__observations')
+        rows:
+          - {entity: 07042_1035_PM2, metric: official_class, local_date: "2016-12-31", value: 4, is_missing: false}
+          - {entity: 07042_1035_PM2, metric: official_class, local_date: "2017-12-31", value: 3, is_missing: false}
+          - {entity: 07042_1035_PM2, metric: official_class, local_date: "2019-12-31", value: 1, is_missing: false}
+          - {entity: 07011_playa-de-palma-nova-pm1, metric: official_class, local_date: "2016-12-31", value: 4, is_missing: false}
+          - {entity: 07042_1035_PM2, metric: e_coli, local_date: "2026-07-01", value: 10, is_missing: false}
+      - input: ref('stg_silver__entities')
+        rows:
+          - {source: nayade, entity: 07042_1035_PM2, name: Playa d'Albercuix (Port de Pollença) (PM2)}
+      - input: ref('dim_municipalities')
+        rows:
+          - {municipality: "07042", name: Pollença}
+          - {municipality: "07011", name: Calvià}
+    expect:
+      rows:
+        - {sampling_point: 07042_1035_PM2, bathing_water: "1035", season: 2016, official_class: 4, previous_official_class: null, official_class_change: null}
+        - {sampling_point: 07042_1035_PM2, bathing_water: "1035", season: 2017, official_class: 3, previous_official_class: 4, official_class_change: -1}
+        - {sampling_point: 07042_1035_PM2, bathing_water: "1035", season: 2019, official_class: 1, previous_official_class: null, official_class_change: null}
+        - {sampling_point: 07011_playa-de-palma-nova-pm1, bathing_water: null, name: 07011_playa-de-palma-nova-pm1, season: 2016, official_class: 4, official_quality: excellent}
 
   - name: bathing_water_island_share_counts_classified_only
-    description: A water without a class counts among the bathing waters but not in the share of excellent ones.
+    description: >-
+      A water without a class counts among the bathing waters but not in the share of excellent ones; a season with
+      only a report (2012) still has its row, with the official share.
     model: fct_bathing_water_island_yearly
     given:
       - input: ref('fct_bathing_water_seasons')
@@ -1619,9 +1705,19 @@ unit_tests:
           - {bathing_water: "2", season: 2026, samples: 9, samples_not_fit: 0, quality_class: 4, quality_class_change: 1}
           - {bathing_water: "3", season: 2026, samples: 9, samples_not_fit: 0, quality_class: 3, quality_class_change: -1}
           - {bathing_water: "4", season: 2026, samples: 3, samples_not_fit: 0, quality_class: null, quality_class_change: null}
+          - {bathing_water: "1", season: 2024, samples: 9, samples_not_fit: 0, quality_class: 4, matches_official: true}
+          - {bathing_water: "2", season: 2024, samples: 9, samples_not_fit: 0, quality_class: 3, matches_official: false}
+      - input: ref('fct_bathing_water_official_classes')
+        rows:
+          - {sampling_point: "07042_1_PM1", season: 2012, official_class: 4}
+          - {sampling_point: "07042_2_PM1", season: 2012, official_class: 3}
+          - {sampling_point: "07042_1_PM1", season: 2024, official_class: 4}
+          - {sampling_point: "07042_2_PM1", season: 2024, official_class: 4}
     expect:
       rows:
-        - {season: 2026, bathing_waters: 4, classified: 3, excellent: 2, good: 1, excellent_share: "0.667", upgraded: 1, downgraded: 1, samples: 30}
+        - {season: 2012, bathing_waters: 0, classified: 0, excellent_share: null, official_points: 2, official_excellent: 1, official_excellent_share: "0.500", compared_with_official: 0}
+        - {season: 2024, bathing_waters: 2, classified: 2, excellent_share: "0.500", official_points: 2, official_excellent: 2, official_excellent_share: "1.000", compared_with_official: 2, matching_official: 1}
+        - {season: 2026, bathing_waters: 4, classified: 3, excellent: 2, good: 1, excellent_share: "0.667", upgraded: 1, downgraded: 1, samples: 30, official_points: 0, official_excellent_share: null}
 
   - name: climate_month_needs_a_complete_station
     description: A station with fewer than 90 % of its days does not count, so a missing week is not a dry month.

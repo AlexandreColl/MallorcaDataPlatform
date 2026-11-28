@@ -12,7 +12,9 @@
 -- water with several sampling points reaches 16 samples in one season, which is not an assessment of four. Náyade
 -- keeps only the last four seasons, so the first ones loaded are assessed on fewer (`assessed_seasons`), and the
 -- samples of every sampling point of a water count, while the official assessment may leave out samples of
--- short-term pollution: this is a reproduction of the method, not the official classification.
+-- short-term pollution: this is a reproduction of the method, not the official classification. That one comes next to
+-- it: the worst official class of the water's points in the latest report up to the season
+-- (fct_bathing_water_official_classes), and whether the computed class agrees when the report is of the same season.
 with samples as (
     select
         split_part(entity, '_', 1) as municipality,
@@ -28,7 +30,7 @@ with samples as (
         avg(lat) as lat,
         avg(lon) as lon
     from {{ ref('stg_nayade__observations') }}
-    where not is_missing
+    where not is_missing and metric != 'official_class'
     group by entity, local_date
 ),
 
@@ -120,6 +122,16 @@ classified as (
     from percentiles
 ),
 
+official as (
+    select
+        bathing_water,
+        season,
+        min(official_class) as official_quality_class
+    from {{ ref('fct_bathing_water_official_classes') }}
+    where bathing_water is not null
+    group by bathing_water, season
+),
+
 joined as (
     select
         w.municipality,
@@ -181,6 +193,24 @@ select
         when 1 then 'poor'
     end as quality,
     j.previous_quality_class::integer as previous_quality_class,
-    (j.quality_class - j.previous_quality_class)::integer as quality_class_change
+    (j.quality_class - j.previous_quality_class)::integer as quality_class_change,
+    o.season as official_season,
+    o.official_quality_class::integer as official_quality_class,
+    case o.official_quality_class
+        when 4 then 'excellent'
+        when 3 then 'good'
+        when 2 then 'sufficient'
+        when 1 then 'poor'
+    end as official_quality,
+    case when o.season = j.season then j.quality_class = o.official_quality_class end as matches_official
 from joined as j
 left join {{ ref('dim_municipalities') }} as d on j.municipality = d.municipality
+left join lateral (
+    select
+        o.season,
+        o.official_quality_class
+    from official as o
+    where o.bathing_water = j.bathing_water and o.season <= j.season
+    order by o.season desc
+    limit 1
+) as o on true
