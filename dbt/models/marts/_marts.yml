@@ -1688,9 +1688,9 @@ unit_tests:
           - {municipality: "07011", name: Calvià}
     expect:
       rows:
-        - {sampling_point: 07042_1035_PM2, bathing_water: "1035", season: 2016, official_class: 4, previous_official_class: null, official_class_change: null}
-        - {sampling_point: 07042_1035_PM2, bathing_water: "1035", season: 2017, official_class: 3, previous_official_class: 4, official_class_change: -1}
-        - {sampling_point: 07042_1035_PM2, bathing_water: "1035", season: 2019, official_class: 1, previous_official_class: null, official_class_change: null}
+        - {sampling_point: 07042_1035_PM2, bathing_water: "1035", name: "Playa d'Albercuix (Port de Pollença) (PM2)", season: 2016, official_class: 4, previous_official_class: null, official_class_change: null}
+        - {sampling_point: 07042_1035_PM2, bathing_water: "1035", name: "Playa d'Albercuix (Port de Pollença) (PM2)", season: 2017, official_class: 3, previous_official_class: 4, official_class_change: -1}
+        - {sampling_point: 07042_1035_PM2, bathing_water: "1035", name: "Playa d'Albercuix (Port de Pollença) (PM2)", season: 2019, official_class: 1, previous_official_class: null, official_class_change: null}
         - {sampling_point: 07011_playa-de-palma-nova-pm1, bathing_water: null, name: 07011_playa-de-palma-nova-pm1, season: 2016, official_class: 4, official_quality: excellent}
 
   - name: bathing_water_island_share_counts_classified_only
