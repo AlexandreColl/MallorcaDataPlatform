@@ -85,15 +85,35 @@ def digest(document: bytes) -> str:
     return hashlib.sha256(document).hexdigest()
 
 
+def island_section(text: str, island: str, others: Iterable[str]) -> str:
+    """The part of a report from the island's heading to the next island's, or the whole text without a heading.
+
+    The heading is a line with the island's name alone ("Isla Mallorca" since 2017, "Mallorca" or "MALLORCA" before;
+    the 2016 report has none). The section ends at the heading of any of ``others`` (Menorca follows Mallorca).
+    """
+    heading = re.compile(rf"(?im)^[ \t]*(?:isla[ \t]+)?{re.escape(island)}[ \t]*$")
+    start = heading.search(text)
+    if start is None:
+        return text
+    ends = [
+        m.start()
+        for other in others
+        if (m := re.compile(rf"(?im)^[ \t]*(?:isla[ \t]+)?{re.escape(other)}[ \t]*$").search(text, start.end()))
+    ]
+    return text[start.end() : min(ends, default=len(text))]
+
+
 def classification_rows(
-    text: str, municipalities: Mapping[str, str], classes: Iterable[str]
+    text: str, municipalities: Mapping[str, str], classes: Iterable[str], ignored: Iterable[str] = ()
 ) -> list[tuple[str, str, str]]:
     """(INE code, sampling point, class) of every row of the text whose municipality is one of ``municipalities``.
 
     ``municipalities`` maps the names the report uses (Náyade's: "Palma de Mallorca", "Pobla (Sa)") to INE codes. A
     long municipality name may wrap onto the next line of the table, so any run of white space separates its words.
+    ``ignored`` are municipalities of other places whose name starts like one of ours ("Sant Joan de Labritja", in
+    Ibiza, and "Sant Joan"): they take part in the match, longest name first, and their rows are dropped.
     """
-    names = sorted(municipalities, key=len, reverse=True)
+    names = sorted({*municipalities, *ignored}, key=len, reverse=True)
     alternation = "|".join(r"\s+".join(re.escape(word) for word in name.split()) for name in names)
     known = "|".join(re.escape(c) for c in sorted(classes, key=len, reverse=True))
     row = re.compile(
@@ -103,6 +123,15 @@ def classification_rows(
     by_key = {normalize_name(name): code for name, code in municipalities.items()}
     rows = []
     for match in row.finditer(text):
-        code = by_key[normalize_name(match["muni"])]
-        rows.append((code, " ".join(match["point"].split()), match["cls"].strip()))
+        code = by_key.get(normalize_name(match["muni"]))
+        if code is not None:
+            rows.append((code, " ".join(match["point"].split()), match["cls"].strip()))
     return rows
+
+
+def point_key(name: str) -> str:
+    """The key a point is matched and named by: its normalized name without spaces.
+
+    A line break inside a word of the 2012 report ("SANT LL ORENÇ") then matches the point all the same.
+    """
+    return normalize_name(name).replace(" ", "")

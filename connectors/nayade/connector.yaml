@@ -32,6 +32,12 @@ options:
   first_season: 2012
   moved_hosts: {"www.msssi.gob.es": "www.sanidad.gob.es"}
   classes: {"Excelente": 4, "Buena": 3, "Suficiente": 2, "Insuficiente": 1, "Sin clasificar": null}
+  # The reports list every island of Spain: only the rows between the island's heading and the next island's count
+  # (when the report has the heading; the 2016 one has none). Municipalities of other islands whose name starts like
+  # one of Mallorca's take part in the match so that their rows are not read as ours.
+  island: Mallorca
+  other_islands: [Menorca, Ibiza, Formentera, Eivissa]
+  ignored_names: ["Sant Joan de Labritja", "Santa Cruz de la Palma", "Santa Eulalia del Río", "Sant Josep de sa Talaia", "Sant Lluís"]
   # Names the reports (Náyade's) give the municipalities whose name differs from the one below.
   report_names: {"Deyá": "07018", "Palma de Mallorca": "07040", "Pobla (Sa)": "07044", "Salines (Ses)": "07059", "Valldemosa": "07063"}
   # Municipalities of Mallorca: INE code (Náyade asks for it without the leading zero), name and centre (the same as

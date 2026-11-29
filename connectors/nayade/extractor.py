@@ -36,11 +36,13 @@ from zoneinfo import ZoneInfo
 from connectors.nayade.classification import (
     classification_rows,
     digest,
+    island_section,
     list_reports,
     moved,
     normalize_name,
     pdf_bytes,
     pdf_text,
+    point_key,
 )
 from core.connectors import BaseConnector, ConnectorError
 from core.models import Entity, Observation, Quality, RawPayload, Region
@@ -311,7 +313,7 @@ class NayadeConnector(BaseConnector):
             if r.season >= int(options["first_season"]) and window.start <= date(r.season, 12, 31) <= window.end
         ]
         points = {
-            normalize_name(point["name"]): {"entity": entity, "lat": point["lat"], "lon": point["lon"]}
+            point_key(point["name"]): {"entity": entity, "lat": point["lat"], "lon": point["lon"]}
             for entity, _, point, _ in self._points(samples, region)
         }
         municipalities = self._report_municipalities(region)
@@ -323,7 +325,8 @@ class NayadeConnector(BaseConnector):
             except Exception as exc:  # pypdf and zipfile raise many kinds for a file that is not a report
                 msg = f"nayade: the report of {report.season} ({url}) is not a readable PDF: {exc}"
                 raise ConnectorError(msg) from exc
-            rows = classification_rows(text, municipalities, options["classes"])
+            section = island_section(text, str(options["island"]), options["other_islands"])
+            rows = classification_rows(section, municipalities, options["classes"], options["ignored_names"])
             if not rows:
                 msg = f"nayade: no classification row of the region in the report of {report.season} ({url})"
                 raise ConnectorError(msg)
@@ -383,8 +386,8 @@ class NayadeConnector(BaseConnector):
                 msg = f"nayade: unknown class '{label}' in the report of {record['season']}; add it to options.classes"
                 raise ConnectorError(msg)
             value = classes[key]
-            point = record["points"].get(normalize_name(name))
-            entity = point["entity"] if point else f"{municipality}_{normalize_name(name).lower().replace(' ', '-')}"
+            point = record["points"].get(point_key(name))
+            entity = point["entity"] if point else f"{municipality}_{point_key(name).lower()}"
             yield entity, name, (None if value is None else float(value)), point
 
     def _official_classes(self, payload: RawPayload) -> Iterator[Observation]:

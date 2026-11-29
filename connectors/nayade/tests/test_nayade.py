@@ -15,7 +15,15 @@ from pathlib import Path
 
 import pytest
 
-from connectors.nayade.classification import Report, classification_rows, list_reports, moved, normalize_name
+from connectors.nayade.classification import (
+    Report,
+    classification_rows,
+    island_section,
+    list_reports,
+    moved,
+    normalize_name,
+    point_key,
+)
 from connectors.nayade.extractor import parse_samples, point_code, title_case, utm_to_latlon
 from core.config import load_region
 from core.connectors import ConnectorError, registry
@@ -230,7 +238,7 @@ def test_one_classification_payload_per_report_with_its_rows_and_the_pdf_digest(
     assert all(len(b["sha256"]) == 64 for b in bodies)
     assert {row[0] for b in bodies for row in b["rows"]} == {POLLENCA}  # only the rows of the region
     assert len(bodies[1]["rows"]) == 10  # every sampling point of Pollença
-    assert bodies[1]["points"]["PLAYA DELS TAMARELLS PORT DE POLLENCA PM1"]["entity"] == "07042_1038_PM1"
+    assert bodies[1]["points"]["PLAYADELSTAMARELLSPORTDEPOLLENCAPM1"]["entity"] == "07042_1038_PM1"
 
 
 def test_the_official_class_lands_on_the_sampling_point_on_31_december(observations):
@@ -303,8 +311,8 @@ def test_a_point_that_no_longer_exists_keeps_its_class_under_an_entity_of_its_ow
     observations = list(connector.normalize(payload, region))
     names = {e.entity: e.name for e in connector.describe(payload, region)}
 
-    assert [(o.entity, o.value, o.lat) for o in observations] == [("07011_playa-de-palma-nova-pm1", 4, None)]
-    assert names["07011_playa-de-palma-nova-pm1"] == "Playa de Palma Nova PM1"
+    assert [(o.entity, o.value, o.lat) for o in observations] == [("07011_playadepalmanovapm1", 4, None)]
+    assert names["07011_playadepalmanovapm1"] == "Playa de Palma Nova PM1"
 
 
 def test_an_unknown_class_fails_instead_of_being_dropped(recorded):
@@ -316,3 +324,29 @@ def test_an_unknown_class_fails_instead_of_being_dropped(recorded):
 
 def test_names_match_without_accents_or_punctuation():
     assert normalize_name("PLAYA D'ALBERCUIX( PORT DE POLLENÇA) PM1") == "PLAYA D ALBERCUIX PORT DE POLLENCA PM1"
+
+
+def test_only_the_rows_of_the_island_section_count():
+    text = (
+        "Isla Ibiza\nSant Joan de Labritja PLAYA BENIRRAS PM1 Excelente\n"
+        "Isla Mallorca\nPollença PLAYA FORMENTOR PM1 Excelente\n"
+        "Isla Menorca\nPollença PLAYA FALSA PM1 Buena\n"
+        "Santa Cruz de la\nPalma PLAYA LOS CANCAJOS PM1 Excelente\n"
+    )
+
+    section = island_section(text, "Mallorca", ["Menorca", "Ibiza"])
+
+    assert section.strip() == "Pollença PLAYA FORMENTOR PM1 Excelente"
+    assert island_section("no heading", "Mallorca", ["Menorca"]) == "no heading"  # the 2016 report has none
+
+
+def test_a_municipality_of_another_island_that_starts_like_ours_is_dropped():
+    text = "Sant Joan de Labritja PLAYA BENIRRAS PM1 Excelente\nSant Joan PLAYA X PM1 Buena\n"
+
+    rows = classification_rows(text, {"Sant Joan": "07049"}, ["Excelente", "Buena"], ["Sant Joan de Labritja"])
+
+    assert rows == [("07049", "PLAYA X PM1", "Buena")]
+
+
+def test_a_line_break_inside_a_name_still_finds_the_point():
+    assert point_key("PLAYA S'ILLOT DE SANT LL ORENÇ PM1") == point_key("PLAYA S'ILLOT DE SANT LLORENÇ PM1")
