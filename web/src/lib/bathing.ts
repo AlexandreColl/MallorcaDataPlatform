@@ -39,6 +39,9 @@ export function bathingCard(row: BathingWaterSeason): string[] {
   const change = changeText(row);
   if (change) lines.push(change);
   if (row.quality_class === null) lines.push(m.tooFewSamples(row.assessed_samples));
+  if (row.official_quality_class !== null && row.official_season !== null) {
+    lines.push(m.officialLine(String(row.official_season), qualityName(row.official_quality_class)));
+  }
   lines.push(m.samplesLine(row.samples, row.last_sample_date ? dayName(row.last_sample_date) : "-"));
   if (row.worst_e_coli !== null || row.worst_enterococci !== null) {
     lines.push(m.worstLine(number(row.worst_e_coli ?? 0), number(row.worst_enterococci ?? 0)));

@@ -433,10 +433,13 @@ export const en: Messages = {
       "Náyade (Spanish Ministry of Health). Click a beach to see its card.",
     trendTitle: "Excellent bathing waters",
     trendSubtitle:
-      "Beaches in each class per season and share of excellent ones among those classified. A beach needs 16 " +
-      "samples, about two seasons, to get a class.",
+      "Beaches in each class per season and share of excellent ones among those classified (a beach needs 16 " +
+      "samples, about two seasons), against that of the sampling points in the Ministry of Health's official " +
+      "report since 2012.",
     trendChart: "Beaches in each class and share of excellent ones per season",
-    excellentShare: "Excellent",
+    excellentShare: "Excellent (computed)",
+    officialShare: "Excellent (official)",
+    officialLine: (season: string, quality: string) => `Official class (${season} report): ${quality}`,
   },
   mobilityPage: {
     dailyCallsChart: "Scheduled stop calls per day on each network",

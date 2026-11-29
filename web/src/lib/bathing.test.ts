@@ -33,6 +33,10 @@ const water = (overrides: Partial<BathingWaterSeason>): BathingWaterSeason => ({
   quality: "good",
   previous_quality_class: 4,
   quality_class_change: -1,
+  official_season: 2024,
+  official_quality_class: 2,
+  official_quality: "sufficient",
+  matches_official: null,
   ...overrides,
 });
 
@@ -55,6 +59,14 @@ const year = (season: number, classified: number, excellent_share: number | null
   restricted_days: 0,
   worst_e_coli: null,
   worst_enterococci: null,
+  official_points: 0,
+  official_excellent: 0,
+  official_good: 0,
+  official_sufficient: 0,
+  official_poor: 0,
+  official_excellent_share: null,
+  compared_with_official: 0,
+  matching_official: 0,
 });
 
 afterEach(() => setLocale("es"));
@@ -78,6 +90,10 @@ describe("bathing water quality", () => {
 
     expect(card[0]).toBe("Playa dels Tamarells (Port de Pollença)");
     expect(card).toContain("Clase en 2026: Buena");
+    expect(card).toContain("Clase oficial (informe de 2024): Suficiente");
+    expect(bathingCard(water({ official_quality_class: null, official_season: null })).some((l) => l.includes("oficial"))).toBe(
+      false,
+    );
     expect(card.some((l) => l.includes(number(1291)) && l.includes("52"))).toBe(true);
     expect(card.some((l) => l.includes("2 restricciones"))).toBe(true);
     expect(bathingCard(water({ quality_class: null, assessed_samples: 9 }))).toContain(

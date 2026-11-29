@@ -361,7 +361,11 @@ def bathing_waters(
 
 @router.get("/water/bathing/island", tags=["monthly"])
 def bathing_water_years(warehouse: WarehouseDep) -> list[BathingWaterYear]:
-    """The bathing waters of Mallorca per season: how many in each class and the share of excellent ones (Náyade)."""
+    """The bathing waters of Mallorca per season: how many in each class and the share of excellent ones (Náyade).
+
+    Since 2012 each season also has the official classes of the sampling points (the ministry's yearly report),
+    and from 2024 how many computed classes agree with them.
+    """
     return [BathingWaterYear(**row) for row in warehouse.bathing_water_years()]
 
 

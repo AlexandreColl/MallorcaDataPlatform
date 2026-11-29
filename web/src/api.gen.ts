@@ -86,6 +86,13 @@ export interface BathingWaterSeason {
   previous_quality_class: number | null;
   /** Against the previous season: +1 one class better. */
   quality_class_change: number | null;
+  /** Season of the latest official report up to this one. */
+  official_season: number | null;
+  /** Worst official class of the water's points in that report (Ministerio de Sanidad). */
+  official_quality_class: number | null;
+  official_quality: string | null;
+  /** The computed class equals the official one of the season. */
+  matches_official: boolean | null;
 }
 
 /** The bathing waters of Mallorca as a whole in one season (gold.fct_bathing_water_island_yearly, Náyade). */
@@ -110,6 +117,17 @@ export interface BathingWaterYear {
   restricted_days: number;
   worst_e_coli: number | null;
   worst_enterococci: number | null;
+  /** Sampling points in the official report of the season (since 2012). */
+  official_points: number;
+  official_excellent: number;
+  official_good: number;
+  official_sufficient: number;
+  official_poor: number;
+  /** Excellent official points / points. */
+  official_excellent_share: number | null;
+  /** Waters with a computed and an official class of the season. */
+  compared_with_official: number;
+  matching_official: number;
 }
 
 /** One BiciPalma station on the latest day with values (gold.fct_bike_stations_daily). */

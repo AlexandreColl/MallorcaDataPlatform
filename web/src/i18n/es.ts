@@ -433,10 +433,12 @@ export const es = {
       "temporadas de Náyade (Ministerio de Sanidad). Pulsa una playa para ver su ficha.",
     trendTitle: "Aguas de baño excelentes",
     trendSubtitle:
-      "Playas de cada clase por temporada y porcentaje de excelentes entre las clasificadas. Una playa necesita 16 " +
-      "muestras, unas dos temporadas, para tener clase.",
+      "Playas de cada clase por temporada y porcentaje de excelentes entre las clasificadas (una playa necesita 16 " +
+      "muestras, unas dos temporadas), frente al de los puntos de muestreo en el informe oficial de Sanidad desde 2012.",
     trendChart: "Playas de cada clase y porcentaje de excelentes por temporada",
-    excellentShare: "Excelentes",
+    excellentShare: "Excelentes (calculado)",
+    officialShare: "Excelentes (oficial)",
+    officialLine: (season: string, quality: string) => `Clase oficial (informe de ${season}): ${quality}`,
   },
   mobilityPage: {
     dailyCallsChart: "Pasos programados por día en cada red",

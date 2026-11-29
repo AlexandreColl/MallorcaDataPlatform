@@ -253,6 +253,12 @@ class BathingWaterSeason(BaseModel):
     quality: str | None = Field(examples=["excellent"])
     previous_quality_class: int | None
     quality_class_change: int | None = Field(description="Against the previous season: +1 one class better.")
+    official_season: int | None = Field(description="Season of the latest official report up to this one.")
+    official_quality_class: int | None = Field(
+        examples=[3], description="Worst official class of the water's points in that report (Ministerio de Sanidad)."
+    )
+    official_quality: str | None
+    matches_official: bool | None = Field(description="The computed class equals the official one of the season.")
 
 
 class BathingWaterYear(BaseModel):
@@ -276,6 +282,14 @@ class BathingWaterYear(BaseModel):
     restricted_days: int
     worst_e_coli: int | None
     worst_enterococci: int | None
+    official_points: int = Field(description="Sampling points in the official report of the season (since 2012).")
+    official_excellent: int
+    official_good: int
+    official_sufficient: int
+    official_poor: int
+    official_excellent_share: float | None = Field(examples=[0.699], description="Excellent official points / points.")
+    compared_with_official: int = Field(description="Waters with a computed and an official class of the season.")
+    matching_official: int
 
 
 class ClimateMonth(BaseModel):

@@ -189,6 +189,12 @@ function BathingTrend({ rows }: { rows: BathingWaterYear[] }) {
           tooltip: { valueFormatter: orDash((v) => `${number(v, 1)} %`) },
           data: rows.map((r) => (r.excellent_share === null ? null : 100 * r.excellent_share)),
         },
+        {
+          name: m.officialShare, type: "line", yAxisIndex: 1, color: "#9333ea", symbol: "circle", symbolSize: 5,
+          lineStyle: { type: "dashed" }, connectNulls: true,
+          tooltip: { valueFormatter: orDash((v) => `${number(v, 1)} %`) },
+          data: rows.map((r) => (r.official_excellent_share === null ? null : 100 * r.official_excellent_share)),
+        },
       ],
     };
   }, [rows, m]);

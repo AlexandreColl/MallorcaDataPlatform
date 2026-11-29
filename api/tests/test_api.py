@@ -520,6 +520,14 @@ def test_bathing_water_years_carry_the_share_of_excellent_waters():
         "restrictions": 20,
         "bans": 5,
         "restricted_days": 60,
+        "official_points": 113,
+        "official_excellent": 79,
+        "official_good": 27,
+        "official_sufficient": 4,
+        "official_poor": 3,
+        "official_excellent_share": 0.699,
+        "compared_with_official": 87,
+        "matching_official": 75,
     }
     db = FakeDatabase({"gold.fct_bathing_water_island_yearly": [year]})
 

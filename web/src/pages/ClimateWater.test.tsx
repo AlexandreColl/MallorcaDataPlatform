@@ -29,10 +29,10 @@ const answers: Record<string, unknown[]> = {
     { month: "2025-07-01", points: 8, days_reported: 31, sst_mean_c: 27.9, sst_climatology_c: 25.6, sst_anomaly_c: 2.3, heatwave_days: 24.5, days_with_heatwave: 31, has_preliminary_days: false },
   ],
   bathingWaters: [
-    { bathing_water: "1034", name: "Playa Formentor", municipality: "07042", municipality_name: "Pollença", sampling_points: 1, lat: 39.96, lon: 3.13, season: 2026, samples: 9, last_sample_date: "2026-09-22", worst_e_coli: 31, worst_enterococci: 10, samples_not_fit: 0, restrictions: 0, bans: 0, restricted_days: 0, assessed_samples: 36, assessed_seasons: 4, p95_e_coli: 40.1, p95_enterococci: 12.0, p90_e_coli: 30.2, p90_enterococci: 11.0, quality_class: 4, quality: "excellent", previous_quality_class: 4, quality_class_change: 0 },
+    { bathing_water: "1034", name: "Playa Formentor", municipality: "07042", municipality_name: "Pollença", sampling_points: 1, lat: 39.96, lon: 3.13, season: 2026, samples: 9, last_sample_date: "2026-09-22", worst_e_coli: 31, worst_enterococci: 10, samples_not_fit: 0, restrictions: 0, bans: 0, restricted_days: 0, assessed_samples: 36, assessed_seasons: 4, p95_e_coli: 40.1, p95_enterococci: 12.0, p90_e_coli: 30.2, p90_enterococci: 11.0, quality_class: 4, quality: "excellent", previous_quality_class: 4, quality_class_change: 0, official_season: 2024, official_quality_class: 4, official_quality: "excellent", matches_official: null },
   ],
   bathingWaterYears: [
-    { season: 2026, bathing_waters: 87, classified: 87, excellent: 80, good: 5, sufficient: 1, poor: 1, excellent_share: 0.92, downgraded: 2, upgraded: 1, samples: 1065, samples_not_fit: 30, samples_not_fit_share: 0.0282, restrictions: 20, bans: 5, restricted_days: 60, worst_e_coli: 17329, worst_enterococci: 5172 },
+    { season: 2026, bathing_waters: 87, classified: 87, excellent: 80, good: 5, sufficient: 1, poor: 1, excellent_share: 0.92, downgraded: 2, upgraded: 1, samples: 1065, samples_not_fit: 30, samples_not_fit_share: 0.0282, restrictions: 20, bans: 5, restricted_days: 60, worst_e_coli: 17329, worst_enterococci: 5172, official_points: 0, official_excellent: 0, official_good: 0, official_sufficient: 0, official_poor: 0, official_excellent_share: null, compared_with_official: 0, matching_official: 0 },
   ],
 };
 

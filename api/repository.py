@@ -241,12 +241,14 @@ WHERE %(area)s::text IS NULL OR area = %(area)s
 ORDER BY area = 'mallorca' DESC, area, year
 """
 
-# Every bathing water of Mallorca in one season (Náyade); without a season, the latest one loaded.
+# Every bathing water of Mallorca in one season (Náyade); without a season, the latest one with samples (the
+# official classes reach back further, but a season without samples has no water in this mart).
 _BATHING_WATERS = """
 SELECT bathing_water, name, municipality, municipality_name, sampling_points, lat, lon, season, samples,
        last_sample_date, worst_e_coli, worst_enterococci, samples_not_fit, restrictions, bans, restricted_days,
        assessed_samples, assessed_seasons, p95_e_coli, p95_enterococci, p90_e_coli, p90_enterococci, quality_class,
-       quality, previous_quality_class, quality_class_change
+       quality, previous_quality_class, quality_class_change, official_season, official_quality_class,
+       official_quality, matches_official
 FROM gold.fct_bathing_water_seasons
 WHERE season = coalesce(%(season)s::integer, (SELECT max(season) FROM gold.fct_bathing_water_seasons))
 ORDER BY quality_class NULLS FIRST, worst_e_coli DESC NULLS LAST, bathing_water
@@ -255,7 +257,8 @@ ORDER BY quality_class NULLS FIRST, worst_e_coli DESC NULLS LAST, bathing_water
 _BATHING_WATER_YEARS = """
 SELECT season, bathing_waters, classified, excellent, good, sufficient, poor, excellent_share, downgraded, upgraded,
        samples, samples_not_fit, samples_not_fit_share, restrictions, bans, restricted_days, worst_e_coli,
-       worst_enterococci
+       worst_enterococci, official_points, official_excellent, official_good, official_sufficient, official_poor,
+       official_excellent_share, compared_with_official, matching_official
 FROM gold.fct_bathing_water_island_yearly
 ORDER BY season
 """

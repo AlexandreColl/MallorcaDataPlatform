@@ -436,10 +436,13 @@ export const ca: Messages = {
       "temporades de Náyade (Ministeri de Sanitat). Pitja una platja per veure’n la fitxa.",
     trendTitle: "Aigües de bany excel·lents",
     trendSubtitle:
-      "Platges de cada classe per temporada i percentatge d’excel·lents entre les classificades. Una platja necessita " +
-      "16 mostres, unes dues temporades, per tenir classe.",
+      "Platges de cada classe per temporada i percentatge d’excel·lents entre les classificades (una platja necessita " +
+      "16 mostres, unes dues temporades), respecte del dels punts de mostreig a l’informe oficial de Sanitat des " +
+      "del 2012.",
     trendChart: "Platges de cada classe i percentatge d’excel·lents per temporada",
-    excellentShare: "Excel·lents",
+    excellentShare: "Excel·lents (calculat)",
+    officialShare: "Excel·lents (oficial)",
+    officialLine: (season: string, quality: string) => `Classe oficial (informe del ${season}): ${quality}`,
   },
   mobilityPage: {
     dailyCallsChart: "Passos programats per dia a cada xarxa",
