@@ -387,8 +387,11 @@ datos no son huecos. En gold, `fct_bathing_water_seasons` calcula la clase de la
 (percentiles 95 y 90 de los logaritmos de cuatro temporadas) de cada agua de baño y temporada, con su cambio frente a
 la anterior, y `fct_bathing_water_island_yearly` el porcentaje de excelentes: 73,6 % en 2024, 75,9 % en 2025 y
 79,3 % en 2026 (69 excelentes, 16 buenas, 1 suficiente y 1 insuficiente). La web lo pinta en un mapa de Clima y
-agua, con la ficha de cada playa, y Grafana en dos paneles. La clasificación oficial de la EEA queda pendiente: su
-servicio no respondía el día de la prueba. [Detalle y pruebas reales](connectors/nayade/README.md).
+agua, con la ficha de cada playa, y Grafana en tres paneles. La **clasificación oficial** de cada punto sale de los
+informes anuales de Sanidad que lista Náyade (PDF, desde 2012; la EEA no respondía): `fct_bathing_water_official_classes`
+da la serie de 2012 a 2024, en la que los puntos excelentes bajan del 91-94 % (2012-2014) al 70 % (2022-2024), y en
+2024 la clase calculada coincide con la oficial en 75 de las 87 aguas de baño.
+[Detalle y pruebas reales](connectors/nayade/README.md).
 
 ### Dataestur (turismo)
 

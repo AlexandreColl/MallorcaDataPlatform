@@ -14,6 +14,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   library's HTML parser and converts the UTM coordinates of the points to degrees. An event source: no gaps rule for
   the months without samples. History loaded (12,295 values). In the catalogue in three languages, with the
   Ministry's reuse terms.
+- `nayade`: dataset `classification`, the official class of each sampling point per season from the Ministry's
+  yearly reports that Náyade lists (PDF with pypdf, 2012-2024; the EEA's services were down). Only the Mallorca
+  section of each report is read, and names of other islands that start like ours are skipped; points match
+  Náyade's by name, and the 14 that left Náyade (Palma Nova and Peguera until 2020...) keep entities of their own.
+  1,474 classes loaded. dbt: `fct_bathing_water_official_classes`, the official class next to the computed one in
+  `fct_bathing_water_seasons` (`matches_official`) and the official counts in `fct_bathing_water_island_yearly`.
+  API, web (official line in each beach's card and the official share of excellent points since 2012) and Grafana
+  (panel 17).
 - dbt: `fct_bathing_water_seasons` (per bathing water and season: samples, worst results, restrictions and the class
   of Directive 2006/7/EC computed on four seasons, with a unit test) and `fct_bathing_water_island_yearly` (classes
   and share of excellent waters per season). API: `GET /v1/water/bathing` and `/v1/water/bathing/island`. Web: a

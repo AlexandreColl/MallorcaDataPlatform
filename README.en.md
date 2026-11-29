@@ -389,8 +389,11 @@ are not gaps. In gold, `fct_bathing_water_seasons` computes the class of the EU 
 percentiles of the logarithms over four seasons) for each bathing water and season, with its change against the
 previous one, and `fct_bathing_water_island_yearly` the share of excellent waters: 73.6 % in 2024, 75.9 % in 2025
 and 79.3 % in 2026 (69 excellent, 16 good, 1 sufficient and 1 poor). The web draws them on a map of Climate and
-water, with each beach's card, and Grafana in two panels. The EEA's official classification is left for later: its
-service did not answer on the day of the test. [Details and real tests](connectors/nayade/README.md).
+water, with each beach's card, and Grafana in three panels. The **official classification** of each point comes from
+the Ministry's yearly reports listed by Náyade (PDF, since 2012; the EEA did not answer):
+`fct_bathing_water_official_classes` has the series from 2012 to 2024, in which excellent points fall from 91-94 %
+(2012-2014) to 70 % (2022-2024), and in 2024 the computed class matches the official one in 75 of the 87 bathing
+waters. [Details and real tests](connectors/nayade/README.md).
 
 ### Dataestur (tourism)
 
