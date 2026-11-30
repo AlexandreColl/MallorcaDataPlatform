@@ -11,7 +11,9 @@ CONNECTORS='"open_meteo", "open_meteo_marine", "redata", "socib", "redmar", "noa
 if grep -Eq '^AEMET_API_KEY=.+' .env 2>/dev/null; then CONNECTORS+=', "aemet", "aemet_warnings"'; fi
 # only_missing false: the second run must load the same window again, to prove it duplicates nothing.
 CONF=${CONF:-"{\"connectors\": [$CONNECTORS], \"days\": 1, \"region\": \"mallorca\", \"only_missing\": false}"}
-TIMEOUT=${TIMEOUT:-900}
+# Per DAG run. 19 connectors take ~15 min on a CI runner, plus a few more when an upstream is down and its task
+# spends its retries and backoff before it is skipped as unavailable (NOAA's ERDDAP, unreachable from the runner).
+TIMEOUT=${TIMEOUT:-1500}
 # Connectors with `frequency: event`: a 1-day window usually has no events, so they must succeed, not load rows.
 EVENT_SOURCES=${EVENT_SOURCES:-ign aemet_warnings}
 

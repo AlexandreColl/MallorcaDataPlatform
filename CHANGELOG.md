@@ -124,6 +124,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ### Fixed
 
+- E2E: each DAG run may take 25 minutes instead of 15, and the job 70 instead of 45. With 19 connectors the first
+  run took longer than 15 minutes on the CI runner, and more while NOAA's ERDDAP was unreachable from it and its
+  task spent its retries before being skipped as unavailable.
 - The home description and the data model said fifteen sources: there are eighteen with `ine_tourist_housing` and
   `bicipalma`.
 - `only_missing` took a day as loaded when a successful run had read it before it was over (a manual run of today):
