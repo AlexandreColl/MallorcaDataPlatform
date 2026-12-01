@@ -5,6 +5,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ## [Unreleased]
 
+### Fixed
+
+- The number of sources was out of date in several places: the architecture image's text in both READMEs said 19,
+  the home description of the web said twenty (in Spanish, Catalan and English) and the data model nineteen. There
+  are twenty-one, as in the catalogue and the diagram. The measured volume in `docs/architecture.md` (12 sources,
+  9 M rows) is now dated instead of called today's.
+
 ## [0.21.0] - 2026-11-30
 
 ### Added
