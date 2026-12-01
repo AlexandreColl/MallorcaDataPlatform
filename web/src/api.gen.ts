@@ -49,6 +49,139 @@ export interface Aquifer {
   change_12m_pts: number | null;
 }
 
+/** One bathing water of Mallorca in one season (gold.fct_bathing_water_seasons, Náyade). */
+export interface BathingWaterSeason {
+  /** Náyade id of the bathing water. */
+  bathing_water: string;
+  name: string | null;
+  /** INE municipality code. */
+  municipality: string;
+  municipality_name: string | null;
+  sampling_points: number;
+  lat: number;
+  lon: number;
+  season: number;
+  /** Point-days with a result that season. */
+  samples: number;
+  last_sample_date: string | null;
+  /** Highest E. coli of the season (cfu/100 ml). */
+  worst_e_coli: number | null;
+  /** Highest intestinal enterococci of the season (cfu/100 ml). */
+  worst_enterococci: number | null;
+  /** Samples that came with advice against bathing or a ban. */
+  samples_not_fit: number;
+  restrictions: number;
+  bans: number;
+  restricted_days: number;
+  /** Samples of the four seasons the class is computed on. */
+  assessed_samples: number;
+  assessed_seasons: number;
+  p95_e_coli: number | null;
+  p95_enterococci: number | null;
+  p90_e_coli: number | null;
+  p90_enterococci: number | null;
+  /** Directive 2006/7/EC: 4 excellent, 3 good, 2 sufficient, 1 poor; null below 16 samples. */
+  quality_class: number | null;
+  quality: string | null;
+  previous_quality_class: number | null;
+  /** Against the previous season: +1 one class better. */
+  quality_class_change: number | null;
+  /** Season of the latest official report up to this one. */
+  official_season: number | null;
+  /** Worst official class of the water's points in that report (Ministerio de Sanidad). */
+  official_quality_class: number | null;
+  official_quality: string | null;
+  /** The computed class equals the official one of the season. */
+  matches_official: boolean | null;
+}
+
+/** The bathing waters of Mallorca as a whole in one season (gold.fct_bathing_water_island_yearly, Náyade). */
+export interface BathingWaterYear {
+  season: number;
+  bathing_waters: number;
+  /** Waters with at least 16 samples in their four-season set. */
+  classified: number;
+  excellent: number;
+  good: number;
+  sufficient: number;
+  poor: number;
+  /** Excellent / classified. */
+  excellent_share: number | null;
+  downgraded: number;
+  upgraded: number;
+  samples: number;
+  samples_not_fit: number;
+  samples_not_fit_share: number | null;
+  restrictions: number;
+  bans: number;
+  restricted_days: number;
+  worst_e_coli: number | null;
+  worst_enterococci: number | null;
+  /** Sampling points in the official report of the season (since 2012). */
+  official_points: number;
+  official_excellent: number;
+  official_good: number;
+  official_sufficient: number;
+  official_poor: number;
+  /** Excellent official points / points. */
+  official_excellent_share: number | null;
+  /** Waters with a computed and an official class of the season. */
+  compared_with_official: number;
+  matching_official: number;
+}
+
+/** One BiciPalma station on the latest day with values (gold.fct_bike_stations_daily). */
+export interface BikeStation {
+  /** GBFS `station_id` of the operator (Nextbike). */
+  station: string;
+  /** The name the source publishes (silver.entities); null when the identifier already reads as a name. */
+  name: string | null;
+  lat: number;
+  lon: number;
+  local_date: string;
+  /** Hours with at least one 5-minute snapshot. */
+  hours_observed: number;
+  /** Mean free bikes over the day. */
+  bikes_available: number | null;
+  bikes_available_min: number | null;
+  bikes_available_max: number | null;
+  /** Mean free bikes with electric assist. */
+  ebikes_available: number | null;
+  /** Mean free docks. */
+  docks_available: number | null;
+  /** Mean of bikes / (bikes + free docks), in %. */
+  occupancy_pct: number | null;
+  /** Bikes plus free docks at the hour they added up most. */
+  working_docks: number | null;
+  /** Hours in which the station ran out of bikes at some moment. */
+  hours_empty: number;
+  /** Hours in which it ran out of free docks. */
+  hours_full: number;
+  /** Largest maximum minus minimum of bikes in one hour. */
+  largest_hourly_swing: number | null;
+}
+
+/** The whole BiciPalma system in one UTC hour (gold.fct_bike_stations_hourly, added up). */
+export interface BikesHour {
+  /** Start of the UTC hour. */
+  ts: string;
+  local_date: string;
+  /** Hour of the day in Mallorca. */
+  local_hour: number;
+  /** Stations with a snapshot in the hour. */
+  stations: number;
+  /** Free bikes: the stations' hourly means, added up. */
+  bikes_available: number | null;
+  ebikes_available: number | null;
+  docks_available: number | null;
+  /** Bikes / (bikes + free docks) of the whole system, in %. */
+  occupancy_pct: number | null;
+  /** Stations that ran out of bikes at some moment of the hour. */
+  stations_empty: number;
+  /** Stations that ran out of free docks. */
+  stations_full: number;
+}
+
 /** Climate of Mallorca in one month from the AEMET stations (gold.fct_climate_monthly). */
 export interface ClimateMonth {
   month: string;
@@ -125,6 +258,54 @@ export interface DetectorBenchmark {
   evaluated_at: string;
 }
 
+/** A Saharan dust episode and the PM10 of the official stations during it (gold.fct_dust_episodes). */
+export interface DustEpisode {
+  episode_id: string;
+  start_date: string;
+  end_date: string;
+  days: number;
+  peak_day: string;
+  peak_point: string;
+  /** The name the source publishes (silver.entities); null when the identifier already reads as a name. */
+  peak_point_name: string | null;
+  /** Highest daily mean dust of a model point (µg/m³). */
+  peak_dust_ugm3: number | null;
+  /** Mean dust of the island over the episode (µg/m³). */
+  mean_dust_ugm3: number | null;
+  max_hourly_dust_ugm3: number | null;
+  /** EEA stations with PM10 both in the episode and on the days around it. */
+  stations: number;
+  /** Their mean PM10 during the episode (µg/m³). */
+  station_pm10_ugm3: number | null;
+  /** Their mean PM10 on the days without dust within 15 days. */
+  baseline_pm10_ugm3: number | null;
+  /** How much higher the station PM10 is during the episode. */
+  pm10_excess_ugm3: number | null;
+  /** CAMS PM10 at the nearest model points during the episode. */
+  model_pm10_ugm3: number | null;
+  /** CAMS minus stations during the episode (positive = higher). */
+  model_bias_ugm3: number | null;
+}
+
+/** PM10 of an official station on dust days and on the other days (gold.agg_dust_pm10_by_station). */
+export interface DustPm10Station {
+  station: string;
+  /** The name the source publishes (silver.entities); null when the identifier already reads as a name. */
+  name: string | null;
+  model_point: string | null;
+  dust_days: number;
+  other_days: number;
+  pm10_dust_days_ugm3: number | null;
+  pm10_other_days_ugm3: number | null;
+  /** Dust days minus the other days (µg/m³). */
+  pm10_excess_ugm3: number | null;
+  /** CAMS minus station on dust days (µg/m³). */
+  model_bias_dust_days_ugm3: number | null;
+  model_bias_other_days_ugm3: number | null;
+  first_day: string | null;
+  last_day: string | null;
+}
+
 /** One earthquake located by the IGN, in its latest revision (gold.fct_earthquakes). */
 export interface Earthquake {
   event_id: string;
@@ -193,6 +374,27 @@ export interface Location {
   n_metrics: number;
 }
 
+/** One marine heatwave at a coastal point: 5 or more days above the 90th percentile (gold.fct_marine_heatwaves). */
+export interface MarineHeatwave {
+  heatwave_id: string;
+  point: string;
+  /** The name the source publishes (silver.entities); null when the identifier already reads as a name. */
+  name: string | null;
+  start_date: string;
+  end_date: string;
+  days: number;
+  peak_day: string | null;
+  peak_sst_c: number | null;
+  /** Highest anomaly against the climatology (°C). */
+  max_intensity_c: number | null;
+  mean_intensity_c: number | null;
+  /** Sum of the daily anomalies (°C x days). */
+  cumulative_intensity_c_days: number | null;
+  /** Hobday et al. (2018). */
+  category: "moderate" | "strong" | "severe" | "extreme";
+  has_preliminary_days: boolean;
+}
+
 /** Scheduled public transport of one network in one day (gold.fct_bus_network_daily, fct_island_transit_daily). */
 export interface MobilityDay {
   /** `emt_palma` (Palma buses) or `ctm` (the island) */
@@ -238,6 +440,33 @@ export interface ModelBias {
   last_day: string | null;
 }
 
+/** Registered unemployment of a municipality of Mallorca in one month (gold.fct_unemployment_monthly, SEPE). */
+export interface MunicipalUnemployment {
+  /** INE municipality code. */
+  municipality: string;
+  municipality_name: string | null;
+  month: string;
+  season: string | null;
+  /** The total was published as `<5` (1 to 4 people): `unemployed` is null. */
+  is_suppressed: boolean;
+  unemployed: number | null;
+  unemployed_men: number | null;
+  unemployed_women: number | null;
+  unemployed_under_25: number | null;
+  unemployed_45_plus: number | null;
+  unemployed_agriculture: number | null;
+  unemployed_industry: number | null;
+  unemployed_construction: number | null;
+  unemployed_services: number | null;
+  unemployed_no_previous_job: number | null;
+  /** Register the ratio uses (the latest up to the month). */
+  population_year: number | null;
+  population: number | null;
+  unemployed_per_1000_inhabitants: number | null;
+  unemployed_yoy: number | null;
+  unemployed_anomaly: number | null;
+}
+
 /** A municipality of Mallorca with its boundary (gold.dim_municipalities, IGN). */
 export interface Municipality {
   municipality: string;
@@ -261,6 +490,32 @@ export interface Observation {
   quality: string;
   lat: number | null;
   lon: number | null;
+}
+
+/** Pollen, Saharan dust and UV of one model point on one local day (gold.fct_pollen_dust_daily, CAMS). */
+export interface PollenDustDay {
+  point: string;
+  /** The name the source publishes (silver.entities); null when the identifier already reads as a name. */
+  name: string | null;
+  local_date: string;
+  /** Daily mean of olive pollen (grains/m³). */
+  olive_pollen_mean: number | null;
+  /** Highest hour of the day (grains/m³). */
+  olive_pollen_max: number | null;
+  /** Level of the daily mean (Red Española de Aerobiología): low 1-50, moderate 51-200, high > 200. */
+  olive_pollen_level: "none" | "low" | "moderate" | "high" | null;
+  /** Daily mean of grass pollen (grains/m³). */
+  grass_pollen_mean: number | null;
+  grass_pollen_max: number | null;
+  /** Level of the daily mean (Red Española de Aerobiología): low 1-25, moderate 26-50, high > 50. */
+  grass_pollen_level: "none" | "low" | "moderate" | "high" | null;
+  /** Daily mean of Saharan dust near the ground (µg/m³). */
+  dust_mean_ugm3: number | null;
+  dust_max_ugm3: number | null;
+  /** The point alone reaches the dust episode threshold (25 µg/m³). */
+  is_dust_over_threshold: boolean;
+  /** Highest UV index of the day (since August 2022). */
+  uv_index_max: number | null;
 }
 
 /** Population of a municipality of Mallorca on 1 January (gold.fct_population_yearly, INE municipal register). */
@@ -300,6 +555,8 @@ export interface ResourcesMonth {
   tourists_anomaly: number | null;
   international_spending_eur: number | null;
   airport_passengers: number | null;
+  cruise_passengers: number | null;
+  cruise_passengers_anomaly: number | null;
   hotel_bed_occupancy_pct: number | null;
   electricity_demand_gwh: number | null;
   electricity_demand_anomaly: number | null;
@@ -312,6 +569,11 @@ export interface ResourcesMonth {
   temperature_mean_c: number | null;
   temperature_anomaly_c: number | null;
   hot_days: number | null;
+  /** People registered as unemployed (SEPE). */
+  unemployed: number | null;
+  unemployed_per_1000_inhabitants: number | null;
+  /** Against the mean of the same calendar month. */
+  unemployed_anomaly: number | null;
 }
 
 /** The path of a line as a GeoJSON MultiLineString of [lon, lat] points: one polyline per direction. */
@@ -332,6 +594,45 @@ export interface SeaHour {
   wave_period_s: number | null;
   swell_height_m: number | null;
   sea_temperature_c: number | null;
+}
+
+/** Satellite sea surface temperature at one coastal point on one day (gold.fct_sea_temperature_daily, OISST). */
+export interface SeaTemperatureDay {
+  point: string;
+  /** The name the source publishes (silver.entities); null when the identifier already reads as a name. */
+  name: string | null;
+  /** Centre of the 0.25 degree cell. */
+  lat: number | null;
+  lon: number | null;
+  /** UTC day the analysis describes. */
+  day: string;
+  sst_c: number | null;
+  /** True until the final value replaces it, about 16 days later. */
+  is_preliminary: boolean;
+  /** 1991-2020 mean of the same day of the year, smoothed. */
+  sst_climatology_c: number | null;
+  /** 90th percentile of the same day of the year: the heatwave threshold. */
+  sst_p90_c: number | null;
+  sst_anomaly_c: number | null;
+  /** Part of a marine heatwave (Hobday et al., 2016). */
+  is_marine_heatwave: boolean;
+  heatwave_id: string | null;
+}
+
+/** The sea around Mallorca in one month, from the satellite (gold.fct_sea_temperature_monthly, OISST). */
+export interface SeaTemperatureMonth {
+  month: string;
+  points: number;
+  days_reported: number;
+  sst_mean_c: number | null;
+  /** 1991-2020 climatology of the same days. */
+  sst_climatology_c: number | null;
+  sst_anomaly_c: number | null;
+  /** Marine heatwave days, mean of the coastal points. */
+  heatwave_days: number | null;
+  /** Days with a marine heatwave at any coastal point. */
+  days_with_heatwave: number;
+  has_preliminary_days: boolean;
 }
 
 /** One daily series of a source: its entity, metric and coverage (gold.agg_daily_metrics). */
@@ -432,7 +733,7 @@ export interface StopService {
   lines: number | null;
 }
 
-/** Balearic tourism in one month (gold.fct_tourism_monthly, Dataestur). */
+/** Balearic tourism in one month (gold.fct_tourism_monthly, Dataestur; cruises: the five APB ports together). */
 export interface TourismMonth {
   month: string;
   international_tourists: number | null;
@@ -446,8 +747,37 @@ export interface TourismMonth {
   hotels_open: number | null;
   hotel_staff: number | null;
   airport_passengers: number | null;
+  /** Cruise passengers of the Balearic port authority */
+  cruise_passengers: number | null;
+  cruise_calls: number | null;
+  cruise_passengers_per_call: number | null;
+  /** All passengers of the port authority: ferries and cruises */
+  port_passengers: number | null;
   international_tourists_yoy: number | null;
   airport_passengers_yoy: number | null;
+  cruise_passengers_yoy: number | null;
+}
+
+/** Tourist dwellings of a municipality of Mallorca in one reference month (gold.fct_tourist_dwellings, INE). */
+export interface TouristDwellings {
+  /** INE municipality code. */
+  municipality: string;
+  municipality_name: string | null;
+  /** Month the listings were counted in. */
+  reference_month: string;
+  tourist_dwellings: number | null;
+  tourist_beds: number | null;
+  beds_per_dwelling: number | null;
+  /** Register the ratios use (the latest up to the month). */
+  population_year: number | null;
+  dwellings_per_1000_inhabitants: number | null;
+  beds_per_100_inhabitants: number | null;
+  /** Reference month of the previous count. */
+  previous_month: string | null;
+  /** Change against the previous count. */
+  dwellings_change: number | null;
+  /** Relative change (0.01 = +1 %). */
+  dwellings_change_pct: number | null;
 }
 
 /** One line of a transit network with its path and its departures on the latest day of the network. */
@@ -465,6 +795,53 @@ export interface TransitRoute {
   /** Departures of the line that day. */
   trips: number | null;
   geometry: RouteGeometry;
+}
+
+/** Registered unemployment of Mallorca in one month (gold.fct_unemployment_island_monthly, SEPE). */
+export interface UnemploymentMonth {
+  month: string;
+  /** `summer` (June-September), `winter` (November-February). */
+  season: string | null;
+  municipalities: number;
+  /** Municipalities whose total was published as `<5`. */
+  suppressed_municipalities: number;
+  unemployed: number | null;
+  unemployed_men: number | null;
+  unemployed_women: number | null;
+  unemployed_under_25: number | null;
+  unemployed_45_plus: number | null;
+  unemployed_agriculture: number | null;
+  unemployed_industry: number | null;
+  unemployed_construction: number | null;
+  unemployed_services: number | null;
+  unemployed_no_previous_job: number | null;
+  /** Share of the unemployed whose last job was in services. */
+  services_share: number | null;
+  population: number | null;
+  unemployed_per_1000_inhabitants: number | null;
+  /** Against the same month a year earlier (0.01 = +1 %). */
+  unemployed_yoy: number | null;
+  same_month_mean: number | null;
+  /** Against the mean of the same calendar month. */
+  unemployed_anomaly: number | null;
+}
+
+/** Winter against summer unemployment in one year (gold.agg_unemployment_seasonality, SEPE). */
+export interface UnemploymentSeasonality {
+  /** `mallorca` or the INE code of a municipality. */
+  area: string;
+  area_name: string | null;
+  year: number;
+  summer_months: number;
+  winter_months: number;
+  /** Mean of June to September. */
+  summer_mean: number | null;
+  /** Mean of January, February, November and December. */
+  winter_mean: number | null;
+  lowest_month: number | null;
+  highest_month: number | null;
+  /** Winter mean over summer mean; null for incomplete years. */
+  winter_summer_ratio: number | null;
 }
 
 /** An AEMET warning zone of Mallorca with its polygon (gold.dim_warning_zones). */

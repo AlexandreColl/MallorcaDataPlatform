@@ -290,6 +290,85 @@ models:
       - {name: busiest_stop_name, data_type: text}
       - {name: busiest_stop_departures, data_type: double precision}
 
+  - name: fct_bike_stations_hourly
+    description: >-
+      BiciPalma, one row per station and UTC hour: the mean, minimum and maximum of the free bikes and free docks
+      of the 5-minute snapshots of that hour, the mean e-bikes and occupancy, and whether the station ran out of bikes
+      or of docks at some moment. Incremental delete+insert on the station-hours changed since the last build.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [station, ts]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "bikes_available_min <= bikes_available and bikes_available <= bikes_available_max"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "ebikes_available <= bikes_available"
+    columns:
+      - {name: station, data_type: text, description: "GBFS station_id as entity, e.g. station_91733840.", constraints: [{type: not_null}]}
+      - {name: station_name, data_type: text, description: "As BiciPalma numbers it, e.g. 01 PARC DE SES VELES."}
+      - {name: lat, data_type: double precision}
+      - {name: lon, data_type: double precision}
+      - {name: ts, data_type: timestamp with time zone, description: Start of the UTC hour., constraints: [{type: not_null}]}
+      - {name: local_date, data_type: date}
+      - {name: local_hour, data_type: integer, description: Hour of the day in Mallorca (0-23).}
+      - {name: bikes_available, data_type: "numeric(6,2)", description: Mean free bikes in the hour.}
+      - {name: bikes_available_min, data_type: integer}
+      - {name: bikes_available_max, data_type: integer}
+      - {name: ebikes_available, data_type: "numeric(6,2)", description: Mean free bikes with electric assist.}
+      - {name: docks_available, data_type: "numeric(6,2)", description: Mean free docks in the hour.}
+      - {name: docks_available_min, data_type: integer}
+      - {name: docks_available_max, data_type: integer}
+      - name: occupancy_pct
+        data_type: "numeric(5,1)"
+        description: Mean of bikes / (bikes + free docks) of the snapshots, in %. Broken docks count neither way.
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 100}
+      - {name: was_empty, data_type: boolean, description: No bike left at some snapshot of the hour.}
+      - {name: was_full, data_type: boolean, description: No free dock left at some snapshot of the hour.}
+      - {name: has_suspect, data_type: boolean, description: Some value of the hour was flagged by the quality rules.}
+      - {name: last_updated_at, data_type: timestamp with time zone}
+
+  - name: fct_bike_stations_daily
+    description: >-
+      BiciPalma, one row per station and local day: hours observed, mean bikes, e-bikes, docks and occupancy, the
+      hours it ran out of bikes or of docks, its working docks and its largest hourly swing of bikes.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [station, local_date]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "hours_empty <= hours_observed and hours_full <= hours_observed"
+    columns:
+      - {name: station, data_type: text, constraints: [{type: not_null}]}
+      - {name: station_name, data_type: text}
+      - {name: lat, data_type: double precision}
+      - {name: lon, data_type: double precision}
+      - {name: local_date, data_type: date, constraints: [{type: not_null}]}
+      - name: hours_observed
+        data_type: integer
+        description: Hours with at least one snapshot (24 when the poller ran all day; 23 or 25 on clock changes).
+        data_tests:
+          - value_between:
+              arguments: {min_value: 1, max_value: 25}
+      - {name: bikes_available, data_type: "numeric(6,2)"}
+      - {name: bikes_available_min, data_type: integer}
+      - {name: bikes_available_max, data_type: integer}
+      - {name: ebikes_available, data_type: "numeric(6,2)"}
+      - {name: docks_available, data_type: "numeric(6,2)"}
+      - {name: occupancy_pct, data_type: "numeric(5,1)"}
+      - {name: working_docks, data_type: integer, description: Bikes plus free docks at the hour they added up most.}
+      - {name: hours_empty, data_type: integer, description: Hours in which the station ran out of bikes at some moment.}
+      - {name: hours_full, data_type: integer, description: Hours in which it ran out of free docks.}
+      - {name: largest_hourly_swing, data_type: integer, description: Largest maximum minus minimum of bikes in one hour.}
+
   - name: dim_routes
     description: >-
       One row per line of the EMT Palma and CTM networks: its short and long name, kind (bus, train, metro, tram),
@@ -637,7 +716,8 @@ models:
   - name: fct_tourism_monthly
     description: >-
       Balearic tourism per month (Dataestur): international tourists and spending (FRONTUR, EGATUR), hotel
-      occupancy (EOH), Palma airport passengers (AENA) and the change against the same month a year earlier.
+      occupancy (EOH), Palma airport passengers (AENA), cruise passengers and calls of the Balearic port authority
+      (Puertos del Estado, the five ports together) and the change against the same month a year earlier.
     config:
       contract: {enforced: true}
     constraints:
@@ -662,8 +742,185 @@ models:
       - {name: hotels_open, data_type: double precision}
       - {name: hotel_staff, data_type: double precision}
       - {name: airport_passengers, data_type: double precision}
+      - {name: cruise_passengers, data_type: double precision, description: "Cruise passengers of the five ports of the Balearic port authority, base and transit together."}
+      - {name: cruise_calls, data_type: double precision, description: Cruise ship calls.}
+      - {name: cruise_passengers_per_call, data_type: "numeric(8,0)"}
+      - {name: port_passengers, data_type: double precision, description: "All passengers of the port authority: ferries and cruises."}
       - {name: international_tourists_yoy, data_type: "numeric(8,4)", description: Change against the same month a year earlier (0.05 = +5 %).}
       - {name: airport_passengers_yoy, data_type: "numeric(8,4)"}
+      - {name: cruise_passengers_yoy, data_type: "numeric(8,4)"}
+
+  - name: fct_tourist_dwellings
+    description: >-
+      Tourist dwellings of each municipality of Mallorca per reference month (INE experimental statistic, the
+      listings of the main holiday rental platforms): dwellings, beds, beds per dwelling, their weight against the
+      population of the municipality and the change against the previous count. Counted twice a year since August
+      2020, on reference months that have moved (February and August, since November 2024 May and November).
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [municipality, reference_month]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "tourist_beds >= tourist_dwellings"
+          config:
+            where: "tourist_beds is not null and tourist_dwellings is not null"
+    columns:
+      - name: municipality
+        data_type: text
+        description: INE municipality code.
+        constraints: [{type: not_null}]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_municipalities')
+                field: municipality
+      - {name: municipality_name, data_type: text}
+      - {name: reference_month, data_type: date, description: First day of the month the listings were counted in., constraints: [{type: not_null}]}
+      - {name: tourist_dwellings, data_type: integer, description: Dwellings listed for tourist stays.}
+      - {name: tourist_beds, data_type: integer, description: Beds (plazas) of those dwellings.}
+      - {name: beds_per_dwelling, data_type: "numeric(6,2)"}
+      - {name: population_year, data_type: integer, description: Year of the register the ratios use (the latest up to the reference month).}
+      - {name: population, data_type: integer}
+      - {name: dwellings_per_1000_inhabitants, data_type: "numeric(8,1)"}
+      - {name: beds_per_100_inhabitants, data_type: "numeric(8,1)", description: Tourist beds in dwellings per 100 residents.}
+      - {name: previous_month, data_type: date, description: Reference month of the previous count.}
+      - {name: dwellings_change, data_type: integer, description: Change against the previous count.}
+      - {name: dwellings_change_pct, data_type: "numeric(8,4)", description: Relative change (0.01 = +1 %).}
+
+  - name: fct_unemployment_monthly
+    description: >-
+      Registered unemployment of each municipality of Mallorca per month (SEPE, Paro registrado por municipios): the
+      people registered as unemployed on the last working day of the month, by sex and age band and by sector, per
+      1,000 inhabitants of the register, against the same month a year earlier and against the mean of the same
+      calendar month. Since 2022 every count from 1 to 4 is published as "<5" and is null here; `is_suppressed` marks
+      a total that is one of them.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [municipality, month]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "unemployed_men + unemployed_women = unemployed"
+          config:
+            where: "unemployed_men is not null and unemployed_women is not null"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "unemployed is null"
+          config:
+            where: "is_suppressed"
+    columns:
+      - name: municipality
+        data_type: text
+        description: INE municipality code.
+        constraints: [{type: not_null}]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_municipalities')
+                field: municipality
+      - {name: municipality_name, data_type: text}
+      - {name: month, data_type: date, description: First day of the month (the register of its last working day)., constraints: [{type: not_null}]}
+      - name: season
+        data_type: text
+        description: "`summer` June to September, `winter` November to February, null for the months between."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["summer", "winter"]
+      - {name: is_suppressed, data_type: boolean, description: 'The total was published as "<5" (1 to 4 people).'}
+      - {name: unemployed, data_type: integer, description: People registered as unemployed; null when suppressed.}
+      - {name: unemployed_men, data_type: integer, description: Sum of the three bands of men; null if any is suppressed.}
+      - {name: unemployed_women, data_type: integer, description: Sum of the three bands of women; null if any is suppressed.}
+      - {name: unemployed_under_25, data_type: integer}
+      - {name: unemployed_45_plus, data_type: integer}
+      - {name: unemployed_men_under_25, data_type: integer}
+      - {name: unemployed_men_25_44, data_type: integer}
+      - {name: unemployed_men_45_plus, data_type: integer}
+      - {name: unemployed_women_under_25, data_type: integer}
+      - {name: unemployed_women_25_44, data_type: integer}
+      - {name: unemployed_women_45_plus, data_type: integer}
+      - {name: unemployed_agriculture, data_type: integer}
+      - {name: unemployed_industry, data_type: integer}
+      - {name: unemployed_construction, data_type: integer}
+      - {name: unemployed_services, data_type: integer}
+      - {name: unemployed_no_previous_job, data_type: integer, description: Registered without a previous job.}
+      - {name: population_year, data_type: integer, description: Year of the register the ratio uses (the latest up to the month).}
+      - {name: population, data_type: integer}
+      - {name: unemployed_per_1000_inhabitants, data_type: "numeric(8,1)", description: Against the whole population of the register, not the working age.}
+      - {name: unemployed_yoy, data_type: "numeric(8,4)", description: Against the same month a year earlier (0.01 = +1 %).}
+      - {name: same_month_mean, data_type: "numeric(10,1)", description: Mean of this calendar month over every year loaded.}
+      - {name: unemployed_anomaly, data_type: "numeric(8,3)", description: Against the mean of the same calendar month (0.1 = 10 % more).}
+
+  - name: fct_unemployment_island_monthly
+    description: >-
+      Registered unemployment of Mallorca as a whole per month (SEPE): the sum of its 53 municipalities, by sex, age
+      and sector, per 1,000 inhabitants of the register, against the same month a year earlier and against the mean of
+      the same calendar month. A suppressed municipal total ("<5") adds nothing, so the island is short by at most 4
+      people for each of `suppressed_municipalities`.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [month]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "unemployed_men + unemployed_women <= unemployed + 4 * 6 * municipalities"
+    columns:
+      - {name: month, data_type: date, description: First day of the month., constraints: [{type: not_null}]}
+      - {name: season, data_type: text, description: "`summer` June to September, `winter` November to February."}
+      - {name: municipalities, data_type: integer, description: Municipalities in the file that month (53).}
+      - {name: suppressed_municipalities, data_type: integer, description: 'Municipalities whose total was "<5".'}
+      - {name: unemployed, data_type: integer}
+      - {name: unemployed_men, data_type: integer, description: Sum of the published cells of the three bands of men.}
+      - {name: unemployed_women, data_type: integer, description: Sum of the published cells of the three bands of women.}
+      - {name: unemployed_under_25, data_type: integer}
+      - {name: unemployed_45_plus, data_type: integer}
+      - {name: unemployed_agriculture, data_type: integer}
+      - {name: unemployed_industry, data_type: integer}
+      - {name: unemployed_construction, data_type: integer}
+      - {name: unemployed_services, data_type: integer}
+      - {name: unemployed_no_previous_job, data_type: integer}
+      - {name: services_share, data_type: "numeric(6,3)", description: Share of the unemployed whose last job was in services.}
+      - {name: population, data_type: integer, description: Sum of the registers the municipalities use that month.}
+      - {name: unemployed_per_1000_inhabitants, data_type: "numeric(8,1)"}
+      - {name: unemployed_yoy, data_type: "numeric(8,4)", description: Against the same month a year earlier.}
+      - {name: same_month_mean, data_type: "numeric(10,0)", description: Mean of this calendar month over every year loaded.}
+      - {name: unemployed_anomaly, data_type: "numeric(8,3)", description: Against the mean of the same calendar month.}
+
+  - name: agg_unemployment_seasonality
+    description: >-
+      How seasonal registered unemployment is per calendar year, for Mallorca (`area` = mallorca) and each
+      municipality: the mean of the winter months (November to February) against that of the summer months (June to
+      September). A ratio only for years with the four summer months and three winter ones at least, and for a
+      municipality without suppressed totals that year.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [area, year]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "winter_summer_ratio > 0"
+          config:
+            where: "winter_summer_ratio is not null"
+    columns:
+      - {name: area, data_type: text, description: "`mallorca` or the INE code of a municipality.", constraints: [{type: not_null}]}
+      - {name: area_name, data_type: text}
+      - {name: year, data_type: integer, constraints: [{type: not_null}]}
+      - {name: summer_months, data_type: integer}
+      - {name: winter_months, data_type: integer}
+      - {name: summer_mean, data_type: "numeric(10,0)"}
+      - {name: winter_mean, data_type: "numeric(10,0)"}
+      - {name: lowest_month, data_type: integer, description: Lowest month of the year.}
+      - {name: highest_month, data_type: integer, description: Highest month of the year.}
+      - {name: winter_summer_ratio, data_type: "numeric(8,3)", description: Winter mean / summer mean (1.6 = 60 % more unemployed in winter).}
 
   - name: fct_water_reserves_monthly
     description: >-
@@ -691,6 +948,151 @@ models:
       - {name: aquifers_below_30_pct, data_type: bigint}
       - {name: lowest_aquifer, data_type: text}
       - {name: lowest_aquifer_pct, data_type: double precision}
+
+  - name: fct_bathing_water_seasons
+    description: >-
+      One row per bathing water of Mallorca and season (Náyade, Ministerio de Sanidad): its samples, worst results
+      and restrictions, and the classification of the Bathing Water Directive (2006/7/EC, annex II) computed on the
+      samples of that season and the three before it. A reproduction of the method on the published samples, not the
+      official classification (which may leave out samples of short-term pollution), next to the official class of
+      the latest report and whether they agree.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [bathing_water, season]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "quality_class between 1 and 4"
+          config:
+            where: "quality_class is not null"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "assessed_samples >= 16 and assessed_seasons >= 2"
+          config:
+            where: "quality_class is not null"
+    columns:
+      - {name: bathing_water, data_type: text, description: Náyade id of the bathing water (codZona)., constraints: [{type: not_null}]}
+      - {name: name, data_type: text, description: Name of the bathing water in Náyade.}
+      - name: municipality
+        data_type: text
+        description: INE code of the municipality.
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_municipalities'), field: municipality}
+      - {name: municipality_name, data_type: text}
+      - {name: sampling_points, data_type: integer, description: Sampling points of the water with samples loaded.}
+      - {name: lat, data_type: double precision, description: Mean of its sampling points.}
+      - {name: lon, data_type: double precision}
+      - {name: season, data_type: integer, description: Year of the bathing season (samples from April to September)., constraints: [{type: not_null}]}
+      - {name: samples, data_type: integer, description: Point-days with a result that season.}
+      - {name: last_sample_date, data_type: date}
+      - {name: worst_e_coli, data_type: integer, description: Highest E. coli of the season (cfu/100 ml).}
+      - {name: worst_enterococci, data_type: integer, description: Highest intestinal enterococci of the season (cfu/100 ml).}
+      - {name: samples_not_fit, data_type: integer, description: Samples that came with advice against bathing or a ban.}
+      - {name: restrictions, data_type: integer, description: Restrictions opened that season (advice against bathing or ban).}
+      - {name: bans, data_type: integer, description: Restrictions that banned bathing.}
+      - {name: restricted_days, data_type: integer, description: Days of the restrictions closed so far.}
+      - {name: assessed_samples, data_type: integer, description: Samples of the four-season set the class is computed on.}
+      - {name: assessed_seasons, data_type: integer, description: Seasons of that set with samples (four once Náyade's history is loaded).}
+      - {name: p95_e_coli, data_type: "numeric(10,1)", description: "95th percentile of the directive, 10^(mean + 1.65 sd) of the log10 results."}
+      - {name: p95_enterococci, data_type: "numeric(10,1)"}
+      - {name: p90_e_coli, data_type: "numeric(10,1)", description: "90th percentile of the directive, 10^(mean + 1.282 sd)."}
+      - {name: p90_enterococci, data_type: "numeric(10,1)"}
+      - {name: quality_class, data_type: integer, description: "4 excellent, 3 good, 2 sufficient, 1 poor; null with fewer than 16 samples or a single season."}
+      - name: quality
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments: {values: [excellent, good, sufficient, poor]}
+      - {name: previous_quality_class, data_type: integer, description: Class of the previous season.}
+      - {name: quality_class_change, data_type: integer, description: "Against the previous season: +1 one class better, -1 one worse."}
+      - {name: official_season, data_type: integer, description: Season of the latest official report up to this one that classified the water.}
+      - {name: official_quality_class, data_type: integer, description: "Worst official class of the water's points in that report (4 excellent ... 1 poor)."}
+      - {name: official_quality, data_type: text}
+      - {name: matches_official, data_type: boolean, description: The computed class equals the official one; null unless both are of this season.}
+
+  - name: fct_bathing_water_island_yearly
+    description: >-
+      The bathing waters of Mallorca as a whole per season (Náyade): how many fall in each class of the Bathing Water
+      Directive, the share of excellent ones among those classified, and the samples with advice against bathing and
+      the restrictions of the season.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [season]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "excellent + good + sufficient + poor = classified"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "official_excellent + official_good + official_sufficient + official_poor = official_points"
+    columns:
+      - {name: season, data_type: integer, constraints: [{type: not_null}]}
+      - {name: bathing_waters, data_type: integer, description: Bathing waters with samples that season.}
+      - {name: classified, data_type: integer, description: Those with at least 16 samples in their four-season set.}
+      - {name: excellent, data_type: integer}
+      - {name: good, data_type: integer}
+      - {name: sufficient, data_type: integer}
+      - {name: poor, data_type: integer}
+      - {name: excellent_share, data_type: "numeric(6,3)", description: Excellent / classified.}
+      - {name: downgraded, data_type: integer, description: Waters one class or more below the previous season.}
+      - {name: upgraded, data_type: integer}
+      - {name: samples, data_type: integer}
+      - {name: samples_not_fit, data_type: integer}
+      - {name: samples_not_fit_share, data_type: "numeric(6,4)"}
+      - {name: restrictions, data_type: integer}
+      - {name: bans, data_type: integer}
+      - {name: restricted_days, data_type: integer}
+      - {name: worst_e_coli, data_type: integer}
+      - {name: worst_enterococci, data_type: integer}
+      - {name: official_points, data_type: integer, description: Sampling points in the ministry's report of the season.}
+      - {name: official_excellent, data_type: integer}
+      - {name: official_good, data_type: integer}
+      - {name: official_sufficient, data_type: integer}
+      - {name: official_poor, data_type: integer}
+      - {name: official_excellent_share, data_type: "numeric(6,3)", description: Excellent points / points with an official class.}
+      - {name: compared_with_official, data_type: integer, description: Waters with a computed and an official class of the season.}
+      - {name: matching_official, data_type: integer, description: Those whose two classes agree.}
+
+  - name: fct_bathing_water_official_classes
+    description: >-
+      The official class of each sampling point of Mallorca per season (Ministerio de Sanidad, the yearly reports that
+      Náyade lists, since 2012), with the class of the previous report and the change. A point whose name is no longer
+      in Náyade has no bathing water and no coordinates.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [sampling_point, season]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "official_class between 1 and 4"
+    columns:
+      - {name: sampling_point, data_type: text, description: "Entity of the point (07040_1033_PM3, or 07011_playa-de-palma-nova-pm1).", constraints: [{type: not_null}]}
+      - {name: bathing_water, data_type: text, description: Náyade id of its bathing water; null for a point no longer in Náyade.}
+      - {name: name, data_type: text}
+      - name: municipality
+        data_type: text
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_municipalities'), field: municipality}
+      - {name: municipality_name, data_type: text}
+      - {name: lat, data_type: double precision}
+      - {name: lon, data_type: double precision}
+      - {name: season, data_type: integer, constraints: [{type: not_null}]}
+      - {name: official_class, data_type: integer, description: "4 excellent, 3 good, 2 sufficient, 1 poor."}
+      - name: official_quality
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments: {values: [excellent, good, sufficient, poor]}
+      - {name: previous_official_class, data_type: integer, description: Class in the report of the season before; null if the point was not in it.}
+      - {name: official_class_change, data_type: integer}
 
   - name: fct_climate_monthly
     description: >-
@@ -721,8 +1123,8 @@ models:
 
   - name: fct_resources_monthly
     description: >-
-      One row per month with tourism (Dataestur), groundwater reserves, rainfall and temperature (AEMET) and
-      electricity demand (REData), each with its anomaly against the same calendar month, because every series is
+      One row per month with tourism (Dataestur, cruise passengers included), groundwater reserves, rainfall and temperature (AEMET),
+      electricity demand (REData) and registered unemployment (SEPE), each with its anomaly against the same calendar month, because every series is
       seasonal. Feeds the "Turismo y recursos" and "Clima y agua" dashboards.
     config:
       contract: {enforced: true}
@@ -736,6 +1138,8 @@ models:
       - {name: tourists_anomaly, data_type: "numeric(8,3)", description: Against the mean of the same month (0.1 = 10 % more).}
       - {name: international_spending_eur, data_type: double precision}
       - {name: airport_passengers, data_type: double precision}
+      - {name: cruise_passengers, data_type: double precision}
+      - {name: cruise_passengers_anomaly, data_type: "numeric(8,3)", description: Against the mean of the same month.}
       - {name: hotel_bed_occupancy_pct, data_type: double precision}
       - {name: electricity_demand_gwh, data_type: "numeric(8,1)", description: Balearic demand; null for months with less than 90 % of their hours.}
       - {name: electricity_demand_anomaly, data_type: "numeric(8,3)", description: Against the mean of the same month.}
@@ -748,6 +1152,9 @@ models:
       - {name: temperature_mean_c, data_type: "numeric(5,2)"}
       - {name: temperature_anomaly_c, data_type: "numeric(5,2)"}
       - {name: hot_days, data_type: "numeric(4,1)"}
+      - {name: unemployed, data_type: integer, description: People registered as unemployed in Mallorca (SEPE).}
+      - {name: unemployed_per_1000_inhabitants, data_type: "numeric(8,1)"}
+      - {name: unemployed_anomaly, data_type: "numeric(8,3)", description: Against the mean of the same month.}
 
   - name: fct_air_quality_model_bias_daily
     description: >-
@@ -800,6 +1207,104 @@ models:
       - {name: coverage, data_type: double precision, description: Valid hours over the hours of the month.}
       - {name: is_representative, data_type: boolean, description: At least 75 % of the hours valid.}
 
+  - name: fct_pollen_dust_daily
+    description: >-
+      Olive and grass pollen, Saharan dust and UV of every Open-Meteo model point per local day (CAMS Europe): daily
+      mean and maximum, and the pollen level of the daily mean with the thresholds of the Red Española de
+      Aerobiología (vars.pollen_levels). Before November 2023 CAMS served pollen only in its season: days outside it
+      have no pollen value.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [point, local_date]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "coalesce(dust_max_ugm3 >= dust_mean_ugm3, true) and coalesce(olive_pollen_max >= olive_pollen_mean, true)"
+    columns:
+      - {name: point, data_type: text, constraints: [{type: not_null}]}
+      - {name: local_date, data_type: date, constraints: [{type: not_null}]}
+      - {name: olive_pollen_mean, data_type: double precision, description: Daily mean of olive pollen (grains/m3).}
+      - {name: olive_pollen_max, data_type: double precision, description: Highest hour of the day (grains/m3).}
+      - name: olive_pollen_level
+        data_type: text
+        description: "REA level of the daily mean: none (< 1), low (1-50), moderate (51-200), high (> 200)."
+        data_tests:
+          - accepted_values:
+              arguments: {values: [none, low, moderate, high]}
+      - {name: grass_pollen_mean, data_type: double precision, description: Daily mean of grass pollen (grains/m3).}
+      - {name: grass_pollen_max, data_type: double precision}
+      - name: grass_pollen_level
+        data_type: text
+        description: "REA level of the daily mean: none (< 1), low (1-25), moderate (26-50), high (> 50)."
+        data_tests:
+          - accepted_values:
+              arguments: {values: [none, low, moderate, high]}
+      - {name: dust_mean_ugm3, data_type: double precision, description: Daily mean of dust near the ground (ug/m3).}
+      - {name: dust_max_ugm3, data_type: double precision}
+      - {name: is_dust_over_threshold, data_type: boolean, description: The point alone reaches dust_episode_ugm3.}
+      - {name: uv_index_max, data_type: double precision, description: Highest UV index of the day (since August 2022).}
+
+  - name: fct_dust_episodes
+    description: >-
+      One row per Saharan dust episode: consecutive days whose mean dust of the model points reaches
+      dust_episode_ugm3 (gaps and islands). The PM10 of the official stations (EEA) during the episode is compared,
+      station by station, with their PM10 on the days without dust within dust_baseline_half_days of it; the CAMS
+      PM10 of the nearest model point on the same days gives the bias of the model the corrections use.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [episode_id]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "end_date >= start_date and peak_day between start_date and end_date"
+    columns:
+      - {name: episode_id, data_type: text, constraints: [{type: not_null}]}
+      - {name: start_date, data_type: date, constraints: [{type: not_null}]}
+      - {name: end_date, data_type: date}
+      - name: days
+        data_type: integer
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments: {min_value: 1}
+      - {name: peak_day, data_type: date, description: Day with the highest mean dust of the island.}
+      - {name: peak_point, data_type: text, description: Model point with the most dust on the peak day.}
+      - {name: peak_dust_ugm3, data_type: double precision, description: Highest daily mean of a point (ug/m3).}
+      - {name: mean_dust_ugm3, data_type: double precision, description: Mean dust of the island over the episode.}
+      - {name: max_hourly_dust_ugm3, data_type: double precision}
+      - {name: stations, data_type: integer, description: EEA stations with PM10 both in the episode and around it.}
+      - {name: station_pm10_ugm3, data_type: double precision, description: Mean PM10 of those stations in the episode.}
+      - {name: baseline_pm10_ugm3, data_type: double precision, description: Their mean PM10 on the days around it without dust.}
+      - {name: pm10_excess_ugm3, data_type: double precision, description: How much higher the station PM10 is during the episode.}
+      - {name: model_pm10_ugm3, data_type: double precision, description: CAMS PM10 at the nearest model points in the episode.}
+      - {name: model_bias_ugm3, data_type: double precision, description: CAMS minus stations in the episode (positive = overestimates).}
+
+  - name: agg_dust_pm10_by_station
+    description: >-
+      PM10 of each official station (EEA) on Saharan dust days and on the other days, and the bias of the CAMS
+      PM10 of its nearest model point on each: what the dust adds at the station and how the model that fills its
+      gaps (config/corrections.yaml) errs then.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [station]
+    columns:
+      - {name: station, data_type: text, constraints: [{type: not_null}]}
+      - {name: model_point, data_type: text}
+      - {name: dust_days, data_type: integer}
+      - {name: other_days, data_type: integer}
+      - {name: pm10_dust_days_ugm3, data_type: double precision}
+      - {name: pm10_other_days_ugm3, data_type: double precision}
+      - {name: pm10_excess_ugm3, data_type: double precision, description: Dust days minus the other days.}
+      - {name: model_bias_dust_days_ugm3, data_type: double precision, description: CAMS minus station on dust days.}
+      - {name: model_bias_other_days_ugm3, data_type: double precision}
+      - {name: first_day, data_type: date}
+      - {name: last_day, data_type: date}
+
   - name: fct_observations_corrected
     description: >-
       Station observations (SOCIB, EEA) with their proposed corrections side by side, from the first correction
@@ -824,6 +1329,163 @@ models:
                 values: ["ok", "suspect", "missing", "absent"]
       - name: value
         description: The corrected value where there is one, the original elsewhere (NULL when neither exists).
+
+  - name: dim_sea_temperature_climatology
+    description: >
+      The usual satellite sea surface temperature of every NOAA OISST coastal point and day of the year (1-366,
+      29 February = 60): mean and 90th percentile of the final 1991-2020 values within 5 days of that day, smoothed
+      with a 31-day moving mean (Hobday et al., 2016). The reference of the anomaly and of the marine heatwaves.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [point, day_of_year]
+    data_tests:
+      - dbt_expectations.expect_column_pair_values_A_to_be_greater_than_B:
+          arguments: {column_A: sst_p90_c, column_B: sst_climatology_c}
+    columns:
+      - {name: point, data_type: text, constraints: [{type: not_null}]}
+      - name: day_of_year
+        data_type: integer
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments: {min_value: 1, max_value: 366}
+      - {name: sst_climatology_c, data_type: "numeric(6,3)"}
+      - {name: sst_p90_c, data_type: "numeric(6,3)"}
+      - name: baseline_values
+        data_type: bigint
+        description: Daily values behind the day (30 years x 11 days = 330; fewer on 29 February).
+
+  - name: fct_sea_temperature_daily
+    description: >
+      Satellite sea surface temperature (NOAA OISST v2.1) per coastal point and day since September 1981: the final
+      value or, for the last two weeks, the preliminary one; its anomaly against the 1991-2020 climatology of the
+      same day of the year, and the marine heatwaves of Hobday et al. (2016) - 5 or more days in a row above the
+      90th percentile, two of them with 2 days or less in between are one - built with gaps and islands.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [point, day]
+    columns:
+      - name: sst_c
+        data_tests:
+          - value_between:
+              arguments: {min_value: 5, max_value: 35}
+      - name: sst_anomaly_c
+        description: Value minus the climatology of the day (°C).
+        data_tests:
+          - value_between:
+              arguments: {min_value: -10, max_value: 10}
+      - name: is_preliminary
+        description: True while the final value of the day is not published yet (about 16 days).
+        data_tests: [not_null]
+      - name: is_marine_heatwave
+        data_tests: [not_null]
+      - name: heatwave_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('fct_marine_heatwaves'), field: heatwave_id}
+
+  - name: fct_marine_heatwaves
+    description: >
+      One row per marine heatwave of a coastal point (Hobday et al., 2016): start, end, days, peak, mean and
+      accumulated intensity above the climatology and the category of Hobday et al. (2018) (moderate, strong,
+      severe, extreme: the peak in multiples of the gap between the 90th percentile and the climatology).
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [heatwave_id]
+    data_tests:
+      - dbt_expectations.expect_column_pair_values_A_to_be_greater_than_B:
+          arguments: {column_A: end_date, column_B: start_date}
+    columns:
+      - {name: heatwave_id, data_type: text, constraints: [{type: not_null}]}
+      - {name: point, data_type: text}
+      - {name: start_date, data_type: date}
+      - {name: end_date, data_type: date}
+      - name: days
+        data_type: integer
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments: {min_value: 5}
+      - {name: peak_day, data_type: date}
+      - {name: peak_sst_c, data_type: "numeric(5,2)"}
+      - {name: max_intensity_c, data_type: "numeric(5,2)", description: Highest anomaly of the heatwave (°C).}
+      - {name: mean_intensity_c, data_type: "numeric(5,2)"}
+      - {name: cumulative_intensity_c_days, data_type: "numeric(7,1)", description: Sum of the daily anomalies.}
+      - name: category
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments: {values: [moderate, strong, severe, extreme]}
+      - {name: has_preliminary_days, data_type: boolean}
+
+  - name: fct_sea_temperature_monthly
+    description: >
+      The sea around Mallorca per month from the satellite: mean surface temperature of the coastal points, its
+      anomaly against the 1991-2020 climatology of the same days, the marine heatwave days (mean of the points) and
+      the days with a heatwave at any point. Next to fct_climate_monthly on the climate page.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [month]
+    columns:
+      - {name: month, data_type: date, constraints: [{type: not_null}]}
+      - {name: points, data_type: bigint}
+      - {name: days_reported, data_type: bigint}
+      - {name: sst_mean_c, data_type: "numeric(5,2)"}
+      - {name: sst_climatology_c, data_type: "numeric(5,2)"}
+      - {name: sst_anomaly_c, data_type: "numeric(5,2)"}
+      - name: heatwave_days
+        data_type: "numeric(4,1)"
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 31}
+      - {name: days_with_heatwave, data_type: bigint}
+      - {name: has_preliminary_days, data_type: boolean}
+
+  - name: fct_sst_model_comparison_daily
+    description: >
+      Satellite vs model per coastal point and UTC day: the OISST sea surface temperature and the daily mean of the
+      hourly one of Open-Meteo Marine at the same point, and the difference (model minus satellite). A model day
+      needs 20 hours.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [point, day]
+    columns:
+      - name: sst_bias_c
+        data_tests:
+          - value_between:
+              arguments: {min_value: -10, max_value: 10}
+
+  - name: agg_sst_model_bias_by_point
+    description: >-
+      Sea temperature model quality per coastal point against the satellite: bias, MAE, RMSE and correlation of
+      the daily values, the mean of each side and the days compared.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [point]
+    columns:
+      - {name: point, data_type: text, constraints: [{type: not_null}]}
+      - {name: days_compared, data_type: bigint}
+      - {name: sst_satellite_mean_c, data_type: "numeric(5,2)"}
+      - {name: sst_model_mean_c, data_type: "numeric(5,2)"}
+      - {name: sst_bias_c, data_type: "numeric(5,2)", description: Mean of model minus satellite.}
+      - name: sst_mae_c
+        data_type: "numeric(5,2)"
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments: {min_value: 0}
+      - {name: sst_rmse_c, data_type: "numeric(5,2)"}
+      - {name: sst_correlation, data_type: "numeric(4,3)"}
+      - {name: first_day, data_type: date}
+      - {name: last_day, data_type: date}
 
 unit_tests:
   - name: anomaly_benchmark_latest_run_per_source
@@ -906,6 +1568,24 @@ unit_tests:
         - {month: "2026-07-01", spending_per_tourist_eur: null, international_tourists_yoy: null}
         - {month: "2026-08-01", spending_per_tourist_eur: 1600.00, international_tourists_yoy: 0.0400}
 
+  - name: cruise_passengers_per_call_and_change
+    description: Passengers per call over the month's calls; a month without calls (2020) gives no ratio instead of a division by zero.
+    model: fct_tourism_monthly
+    given:
+      - input: ref('stg_dataestur__observations')
+        rows:
+          - {metric: cruise_passengers, local_date: "2020-08-01", value: 0, is_missing: false}
+          - {metric: cruise_calls, local_date: "2020-08-01", value: 0, is_missing: false}
+          - {metric: cruise_passengers, local_date: "2025-08-01", value: 366224, is_missing: false}
+          - {metric: cruise_calls, local_date: "2025-08-01", value: 96, is_missing: false}
+          - {metric: cruise_passengers, local_date: "2026-08-01", value: 393270, is_missing: false}
+          - {metric: cruise_calls, local_date: "2026-08-01", value: 122, is_missing: false}
+    expect:
+      rows:
+        - {month: "2020-08-01", cruise_passengers_per_call: null, cruise_passengers_yoy: null}
+        - {month: "2025-08-01", cruise_passengers_per_call: 3815, cruise_passengers_yoy: null}
+        - {month: "2026-08-01", cruise_passengers_per_call: 3224, cruise_passengers_yoy: 0.0739}
+
   - name: water_reserve_anomaly_is_against_the_same_calendar_month
     description: February is compared with other Februaries only; the hydrological year starts in September.
     model: fct_water_reserves_monthly
@@ -925,6 +1605,119 @@ unit_tests:
         - {month: "2025-09-01", hydrological_year: 2026, same_month_mean_pct: 40.0, anomaly_pts: 0.0, change_12m_pts: null}
         - {month: "2026-01-01", hydrological_year: 2026, same_month_mean_pct: 52.0, anomaly_pts: 0.0, change_12m_pts: null}
         - {month: "2026-02-01", hydrological_year: 2026, same_month_mean_pct: 55.0, anomaly_pts: 5.0, change_12m_pts: 10.0}
+
+  - name: bathing_water_class_follows_the_directive_percentiles
+    description: >-
+      16 clean samples over two seasons make an excellent water; 16 samples of 1,000 E. coli over two seasons and two
+      points a poor one (its 90th percentile is 1,000), with a ban of 5 days. A first season alone is not classified,
+      even with 16 samples of several points, and three samples are too few.
+    model: fct_bathing_water_seasons
+    given:
+      - input: ref('stg_nayade__observations')
+        format: sql
+        rows: |
+          select 'nayade' as source, '07042_1001_PM1' as entity, m as metric, d::date as local_date,
+                 10.0::double precision as value, false as is_missing, 39.9 as lat, 3.05 as lon
+          from generate_series('2025-05-01'::date, '2025-05-08', interval '1 day') as d
+          cross join unnest(array['e_coli', 'enterococci']) as m
+          union all
+          select 'nayade', '07042_1001_PM1', m, d::date, 10.0, false, 39.9, 3.05
+          from generate_series('2026-05-01'::date, '2026-05-08', interval '1 day') as d
+          cross join unnest(array['e_coli', 'enterococci']) as m
+          union all
+          select 'nayade', '07042_1002_' || p, m, d::date, case m when 'e_coli' then 1000.0 else 300.0 end,
+                 false, 39.9, 3.06
+          from generate_series('2024-06-01'::date, '2024-06-04', interval '1 day') as d
+          cross join unnest(array['e_coli', 'enterococci']) as m
+          cross join unnest(array['PM1', 'PM2']) as p
+          union all
+          select 'nayade', '07042_1002_' || p, m, d::date, case m when 'e_coli' then 1000.0 else 300.0 end,
+                 false, 39.9, 3.06
+          from generate_series('2025-06-01'::date, '2025-06-04', interval '1 day') as d
+          cross join unnest(array['e_coli', 'enterococci']) as m
+          cross join unnest(array['PM1', 'PM2']) as p
+          union all
+          select 'nayade', '07042_1002_PM1', 'incident_level', '2025-06-03'::date, 2.0, false, 39.9, 3.06
+          union all
+          select 'nayade', '07042_1002_PM1', 'incident_days', '2025-06-03'::date, 5.0, false, 39.9, 3.06
+          union all
+          select 'nayade', '07042_1003_PM1', m, d::date, 50.0, false, 39.95, 3.1
+          from generate_series('2026-07-01'::date, '2026-07-03', interval '1 day') as d
+          cross join unnest(array['e_coli', 'enterococci']) as m
+      - input: ref('stg_silver__entities')
+        rows:
+          - {source: nayade, entity: 07042_1001_PM1, name: Playa Uno}
+          - {source: nayade, entity: 07042_1002_PM1, name: Playa Dos (PM1)}
+          - {source: nayade, entity: 07042_1002_PM2, name: Playa Dos (PM2)}
+          - {source: nayade, entity: 07042_1003_PM1, name: Playa Tres}
+      - input: ref('dim_municipalities')
+        rows:
+          - {municipality: "07042", name: Pollença}
+      - input: ref('fct_bathing_water_official_classes')
+        rows:
+          - {bathing_water: "1001", season: 2025, official_class: 4}
+          - {bathing_water: "1002", season: 2025, official_class: 2}
+          - {bathing_water: "1002", season: 2025, official_class: 1}
+    expect:
+      rows:
+        - {bathing_water: "1001", name: Playa Uno, municipality_name: Pollença, season: 2025, sampling_points: 1, samples: 8, assessed_samples: 8, bans: 0, quality_class: null, quality: null, official_season: 2025, official_quality_class: 4, matches_official: null}
+        - {bathing_water: "1001", name: Playa Uno, municipality_name: Pollença, season: 2026, sampling_points: 1, samples: 8, assessed_samples: 16, bans: 0, quality_class: 4, quality: excellent, official_season: 2025, official_quality_class: 4, matches_official: null}
+        - {bathing_water: "1002", name: Playa Dos, municipality_name: Pollença, season: 2024, sampling_points: 2, samples: 8, assessed_samples: 8, bans: 0, quality_class: null, quality: null, official_season: null, official_quality_class: null, matches_official: null}
+        - {bathing_water: "1002", name: Playa Dos, municipality_name: Pollença, season: 2025, sampling_points: 2, samples: 8, assessed_samples: 16, bans: 1, quality_class: 1, quality: poor, official_season: 2025, official_quality_class: 1, matches_official: true}
+        - {bathing_water: "1003", name: Playa Tres, municipality_name: Pollença, season: 2026, sampling_points: 1, samples: 3, assessed_samples: 3, bans: 0, quality_class: null, quality: null, official_season: null, official_quality_class: null, matches_official: null}
+
+  - name: bathing_water_official_change_is_against_the_report_before
+    description: >-
+      A point compares its class with the report of the season before only (none if it missed that report); a point no
+      longer in Náyade has no bathing water and keeps its entity as its name until it is described.
+    model: fct_bathing_water_official_classes
+    given:
+      - input: ref('stg_nayade__observations')
+        rows:
+          - {entity: 07042_1035_PM2, metric: official_class, local_date: "2016-12-31", value: 4, is_missing: false}
+          - {entity: 07042_1035_PM2, metric: official_class, local_date: "2017-12-31", value: 3, is_missing: false}
+          - {entity: 07042_1035_PM2, metric: official_class, local_date: "2019-12-31", value: 1, is_missing: false}
+          - {entity: 07011_playa-de-palma-nova-pm1, metric: official_class, local_date: "2016-12-31", value: 4, is_missing: false}
+          - {entity: 07042_1035_PM2, metric: e_coli, local_date: "2026-07-01", value: 10, is_missing: false}
+      - input: ref('stg_silver__entities')
+        rows:
+          - {source: nayade, entity: 07042_1035_PM2, name: Playa d'Albercuix (Port de Pollença) (PM2)}
+      - input: ref('dim_municipalities')
+        rows:
+          - {municipality: "07042", name: Pollença}
+          - {municipality: "07011", name: Calvià}
+    expect:
+      rows:
+        - {sampling_point: 07042_1035_PM2, bathing_water: "1035", name: "Playa d'Albercuix (Port de Pollença) (PM2)", season: 2016, official_class: 4, previous_official_class: null, official_class_change: null}
+        - {sampling_point: 07042_1035_PM2, bathing_water: "1035", name: "Playa d'Albercuix (Port de Pollença) (PM2)", season: 2017, official_class: 3, previous_official_class: 4, official_class_change: -1}
+        - {sampling_point: 07042_1035_PM2, bathing_water: "1035", name: "Playa d'Albercuix (Port de Pollença) (PM2)", season: 2019, official_class: 1, previous_official_class: null, official_class_change: null}
+        - {sampling_point: 07011_playa-de-palma-nova-pm1, bathing_water: null, name: 07011_playa-de-palma-nova-pm1, season: 2016, official_class: 4, previous_official_class: null, official_class_change: null}
+
+  - name: bathing_water_island_share_counts_classified_only
+    description: >-
+      A water without a class counts among the bathing waters but not in the share of excellent ones; a season with
+      only a report (2012) still has its row, with the official share.
+    model: fct_bathing_water_island_yearly
+    given:
+      - input: ref('fct_bathing_water_seasons')
+        rows:
+          - {bathing_water: "1", season: 2026, samples: 9, samples_not_fit: 1, quality_class: 4, quality_class_change: 0, matches_official: null}
+          - {bathing_water: "2", season: 2026, samples: 9, samples_not_fit: 0, quality_class: 4, quality_class_change: 1, matches_official: null}
+          - {bathing_water: "3", season: 2026, samples: 9, samples_not_fit: 0, quality_class: 3, quality_class_change: -1, matches_official: null}
+          - {bathing_water: "4", season: 2026, samples: 3, samples_not_fit: 0, quality_class: null, quality_class_change: null, matches_official: null}
+          - {bathing_water: "1", season: 2024, samples: 9, samples_not_fit: 0, quality_class: 4, quality_class_change: null, matches_official: true}
+          - {bathing_water: "2", season: 2024, samples: 9, samples_not_fit: 0, quality_class: 3, quality_class_change: null, matches_official: false}
+      - input: ref('fct_bathing_water_official_classes')
+        rows:
+          - {sampling_point: "07042_1_PM1", season: 2012, official_class: 4}
+          - {sampling_point: "07042_2_PM1", season: 2012, official_class: 3}
+          - {sampling_point: "07042_1_PM1", season: 2024, official_class: 4}
+          - {sampling_point: "07042_2_PM1", season: 2024, official_class: 4}
+    expect:
+      rows:
+        - {season: 2012, bathing_waters: 0, classified: 0, excellent: 0, good: 0, excellent_share: null, upgraded: 0, downgraded: 0, samples: 0, official_points: 2, official_excellent: 1, official_excellent_share: "0.500", compared_with_official: 0, matching_official: 0}
+        - {season: 2024, bathing_waters: 2, classified: 2, excellent: 1, good: 1, excellent_share: "0.500", upgraded: 0, downgraded: 0, samples: 18, official_points: 2, official_excellent: 2, official_excellent_share: "1.000", compared_with_official: 2, matching_official: 1}
+        - {season: 2026, bathing_waters: 4, classified: 3, excellent: 2, good: 1, excellent_share: "0.667", upgraded: 1, downgraded: 1, samples: 30, official_points: 0, official_excellent: 0, official_excellent_share: null, compared_with_official: 0, matching_official: 0}
 
   - name: climate_month_needs_a_complete_station
     description: A station with fewer than 90 % of its days does not count, so a missing week is not a dry month.
@@ -963,3 +1756,179 @@ unit_tests:
       rows:
         - {station: B013X, altitude_adjustment_c: -3.25, temperature_mean_bias: 2.5, temperature_mean_bias_adjusted: -0.75, temperature_max_bias_adjusted: -0.75}
         - {station: parcbit, altitude_adjustment_c: 0.0, temperature_mean_bias: 1.0, temperature_mean_bias_adjusted: 1.0, temperature_max_bias_adjusted: 1.0}
+
+  - name: tourist_dwellings_change_is_against_the_previous_count
+    description: >-
+      The change is against the previous reference month, however far it is, and a count of a year whose register is
+      not published yet uses the latest register before it.
+    model: fct_tourist_dwellings
+    given:
+      - input: ref('stg_ine_tourist_housing__observations')
+        rows:
+          - {entity: "07042", metric: tourist_dwellings, local_date: "2025-11-01", value: 2385, is_missing: false}
+          - {entity: "07042", metric: tourist_beds, local_date: "2025-11-01", value: 14656, is_missing: false}
+          - {entity: "07042", metric: tourist_dwellings, local_date: "2026-05-01", value: 2344, is_missing: false}
+          - {entity: "07042", metric: tourist_beds, local_date: "2026-05-01", value: 14306, is_missing: false}
+          - {entity: "07042", metric: beds_per_dwelling, local_date: "2026-05-01", value: 6.1, is_missing: false}
+      - input: ref('dim_municipalities')
+        rows:
+          - {municipality: "07042", name: Pollença}
+      - input: ref('fct_population_yearly')
+        rows:
+          - {municipality: "07042", year: 2024, population: 17000}
+          - {municipality: "07042", year: 2025, population: 17200}
+    expect:
+      rows:
+        - {reference_month: "2025-11-01", population_year: 2025, dwellings_per_1000_inhabitants: 138.7, beds_per_100_inhabitants: 85.2, previous_month: null, dwellings_change: null, dwellings_change_pct: null}
+        - {reference_month: "2026-05-01", population_year: 2025, dwellings_per_1000_inhabitants: 136.3, beds_per_100_inhabitants: 83.2, previous_month: "2025-11-01", dwellings_change: -41, dwellings_change_pct: -0.0172}
+
+  - name: unemployment_seasonality_needs_whole_seasons
+    description: >-
+      Mallorca gets a ratio in 2025 (four summer months, four winter ones); Escorca does not, because one of its
+      totals that year was "<5"; and 2026 gets none, because its winter (November and December) has not come yet.
+    model: agg_unemployment_seasonality
+    given:
+      - input: ref('fct_unemployment_island_monthly')
+        rows:
+          - {month: "2025-01-01", season: winter, unemployed: 30000}
+          - {month: "2025-02-01", season: winter, unemployed: 29000}
+          - {month: "2025-06-01", season: summer, unemployed: 18000}
+          - {month: "2025-07-01", season: summer, unemployed: 17000}
+          - {month: "2025-08-01", season: summer, unemployed: 17000}
+          - {month: "2025-09-01", season: summer, unemployed: 18000}
+          - {month: "2025-11-01", season: winter, unemployed: 26000}
+          - {month: "2025-12-01", season: winter, unemployed: 27000}
+          - {month: "2026-01-01", season: winter, unemployed: 23406}
+          - {month: "2026-02-01", season: winter, unemployed: 23000}
+      - input: ref('fct_unemployment_monthly')
+        rows:
+          - {municipality: "07019", municipality_name: Escorca, month: "2025-01-01", season: winter, unemployed: null, is_suppressed: true}
+          - {municipality: "07019", municipality_name: Escorca, month: "2025-07-01", season: summer, unemployed: 5, is_suppressed: false}
+    expect:
+      rows:
+        - {area: mallorca, year: 2026, summer_months: 0, winter_months: 2, winter_summer_ratio: null}
+        - {area: mallorca, year: 2025, summer_months: 4, winter_months: 4, winter_summer_ratio: "1.600"}
+        - {area: "07019", year: 2025, summer_months: 1, winter_months: 0, winter_summer_ratio: null}
+
+  - name: bike_station_hour_pivots_its_metrics_and_flags_an_empty_moment
+    description: >-
+      Each metric of a station-hour becomes a column; a minimum of 0 bikes marks the hour as `was_empty` even when the
+      mean is above 0, and the local hour is that of Mallorca.
+    model: fct_bike_stations_hourly
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('stg_bicipalma__observations')
+        rows:
+          - {entity: station_1, ts: "2026-11-26 16:00:00+00", local_date: "2026-11-26", metric: bikes_available, value: 2.5, lat: 39.5, lon: 2.6, is_missing: false, is_suspect: false}
+          - {entity: station_1, ts: "2026-11-26 16:00:00+00", local_date: "2026-11-26", metric: bikes_available_min, value: 0, lat: 39.5, lon: 2.6, is_missing: false, is_suspect: false}
+          - {entity: station_1, ts: "2026-11-26 16:00:00+00", local_date: "2026-11-26", metric: bikes_available_max, value: 5, lat: 39.5, lon: 2.6, is_missing: false, is_suspect: false}
+          - {entity: station_1, ts: "2026-11-26 16:00:00+00", local_date: "2026-11-26", metric: docks_available_min, value: 15, lat: 39.5, lon: 2.6, is_missing: false, is_suspect: false}
+          - {entity: station_1, ts: "2026-11-26 16:00:00+00", local_date: "2026-11-26", metric: occupancy, value: 12.5, lat: 39.5, lon: 2.6, is_missing: false, is_suspect: false}
+      - input: ref('stg_silver__entities')
+        rows:
+          - {source: bicipalma, entity: station_1, name: 01 PARC DE SES VELES}
+    expect:
+      rows:
+        - {station: station_1, station_name: 01 PARC DE SES VELES, local_hour: 17, bikes_available: 2.50, bikes_available_min: 0, bikes_available_max: 5, occupancy_pct: 12.5, was_empty: true, was_full: false}
+  - name: marine_heatwave_needs_five_days_and_joins_short_gaps
+    description: >
+      Hobday et al. (2016) - at palma, 5 days above the 90th percentile, 2 below and 5 above again are one heatwave
+      of 12 days, the gap included; at soller, 4 days above are none.
+    model: fct_sea_temperature_daily
+    given:
+      - input: ref('int_sea_temperature__daily')
+        rows:
+          - {point: palma, day: "2026-08-01", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-02", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-03", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-04", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-05", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-06", sst_c: 26.5, is_preliminary: false}
+          - {point: palma, day: "2026-08-07", sst_c: 26.5, is_preliminary: false}
+          - {point: palma, day: "2026-08-08", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-09", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-10", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-11", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-12", sst_c: 28.0, is_preliminary: true}
+          - {point: palma, day: "2026-08-13", sst_c: 26.0, is_preliminary: true}
+          - {point: soller, day: "2026-08-01", sst_c: 28.0, is_preliminary: false}
+          - {point: soller, day: "2026-08-02", sst_c: 28.0, is_preliminary: false}
+          - {point: soller, day: "2026-08-03", sst_c: 28.0, is_preliminary: false}
+          - {point: soller, day: "2026-08-04", sst_c: 28.0, is_preliminary: false}
+          - {point: soller, day: "2026-08-05", sst_c: 26.0, is_preliminary: false}
+      - input: ref('dim_sea_temperature_climatology')
+        format: sql
+        rows: |
+          select p.point, d as day_of_year, 26.0::numeric(6, 3) as sst_climatology_c,
+                 27.0::numeric(6, 3) as sst_p90_c, 330::bigint as baseline_values
+          from (values ('palma'), ('soller')) as p (point)
+          cross join generate_series(214, 226) as d  -- 1 to 13 August
+    expect:
+      rows:
+        - {point: palma, day: "2026-08-01", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-02", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-03", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-04", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-05", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-06", sst_anomaly_c: 0.50, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-07", sst_anomaly_c: 0.50, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-08", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-09", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-10", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-11", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-12", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-13", sst_anomaly_c: 0.00, is_marine_heatwave: false}
+        - {point: soller, day: "2026-08-01", sst_anomaly_c: 2.00, is_marine_heatwave: false}
+        - {point: soller, day: "2026-08-02", sst_anomaly_c: 2.00, is_marine_heatwave: false}
+        - {point: soller, day: "2026-08-03", sst_anomaly_c: 2.00, is_marine_heatwave: false}
+        - {point: soller, day: "2026-08-04", sst_anomaly_c: 2.00, is_marine_heatwave: false}
+        - {point: soller, day: "2026-08-05", sst_anomaly_c: 0.00, is_marine_heatwave: false}
+
+  - name: pollen_level_follows_the_rea_thresholds
+    description: >
+      The level is that of the daily mean, not of the peak hour - olive at 60 grains/m3 for one hour and 0 the next
+      is low; the thresholds differ by pollen (40 grains/m3 is low for olive but moderate for grass). A suspect value
+      is left out.
+    model: fct_pollen_dust_daily
+    given:
+      - input: ref('stg_open_meteo__observations')
+        rows:
+          - {entity: palma, local_date: "2026-05-01", metric: olive_pollen, value: 60, is_missing: false, is_suspect: false}
+          - {entity: palma, local_date: "2026-05-01", metric: olive_pollen, value: 0, is_missing: false, is_suspect: false}
+          - {entity: palma, local_date: "2026-05-01", metric: grass_pollen, value: 40, is_missing: false, is_suspect: false}
+          - {entity: palma, local_date: "2026-05-02", metric: olive_pollen, value: 250, is_missing: false, is_suspect: false}
+          - {entity: palma, local_date: "2026-05-02", metric: grass_pollen, value: 0.4, is_missing: false, is_suspect: false}
+          - {entity: palma, local_date: "2026-05-02", metric: dust, value: 30, is_missing: false, is_suspect: false}
+          - {entity: palma, local_date: "2026-05-02", metric: dust, value: 9999, is_missing: false, is_suspect: true}
+    expect:
+      rows:
+        - {point: palma, local_date: "2026-05-01", olive_pollen_mean: 30.0, olive_pollen_level: low, grass_pollen_level: moderate, dust_mean_ugm3: null, is_dust_over_threshold: false}
+        - {point: palma, local_date: "2026-05-02", olive_pollen_mean: 250.0, olive_pollen_level: high, grass_pollen_level: none, dust_mean_ugm3: 30.0, is_dust_over_threshold: true}
+
+  - name: dust_episode_pm10_excess_is_against_the_calm_days_around_it
+    description: >
+      Days 10 and 11 March are one dust episode and 13 March another; the calm 12th splits them. The excess of each
+      is its station PM10 minus that of the calm days within 15 days (9 and 12 March, 20), never of the other episode.
+    model: fct_dust_episodes
+    given:
+      - input: ref('int_dust__daily')
+        rows:
+          - {local_date: "2026-03-09", dust_mean_ugm3: 5, peak_point_dust_ugm3: 6, peak_point: palma, dust_max_ugm3: 8, points_over_threshold: 0, is_dust_day: false}
+          - {local_date: "2026-03-10", dust_mean_ugm3: 40, peak_point_dust_ugm3: 45, peak_point: palma, dust_max_ugm3: 70, points_over_threshold: 6, is_dust_day: true}
+          - {local_date: "2026-03-11", dust_mean_ugm3: 60, peak_point_dust_ugm3: 80, peak_point: inca, dust_max_ugm3: 120, points_over_threshold: 6, is_dust_day: true}
+          - {local_date: "2026-03-12", dust_mean_ugm3: 10, peak_point_dust_ugm3: 12, peak_point: palma, dust_max_ugm3: 15, points_over_threshold: 0, is_dust_day: false}
+          - {local_date: "2026-03-13", dust_mean_ugm3: 30, peak_point_dust_ugm3: 31, peak_point: palma, dust_max_ugm3: 40, points_over_threshold: 4, is_dust_day: true}
+      - input: ref('fct_air_quality_model_bias_daily')
+        rows:
+          - {station: bellver, metric: pm10, local_date: "2026-03-09", station_mean_ugm3: 18, model_mean_ugm3: 15}
+          - {station: bellver, metric: pm10, local_date: "2026-03-10", station_mean_ugm3: 50, model_mean_ugm3: 45}
+          - {station: bellver, metric: pm10, local_date: "2026-03-11", station_mean_ugm3: 70, model_mean_ugm3: 55}
+          - {station: bellver, metric: pm10, local_date: "2026-03-12", station_mean_ugm3: 22, model_mean_ugm3: 20}
+          - {station: bellver, metric: pm10, local_date: "2026-03-13", station_mean_ugm3: 90, model_mean_ugm3: 40}
+          - {station: bellver, metric: nitrogen_dioxide, local_date: "2026-03-10", station_mean_ugm3: 99, model_mean_ugm3: 1}
+    expect:
+      rows:
+        - {start_date: "2026-03-10", end_date: "2026-03-11", days: 2, peak_day: "2026-03-11", peak_point: inca, peak_dust_ugm3: 80, stations: 1, station_pm10_ugm3: 60.0, baseline_pm10_ugm3: 20.0, pm10_excess_ugm3: 40.0, model_bias_ugm3: -10.0}
+        - {start_date: "2026-03-13", end_date: "2026-03-13", days: 1, peak_day: "2026-03-13", peak_point: palma, peak_dust_ugm3: 31, stations: 1, station_pm10_ugm3: 90.0, baseline_pm10_ugm3: 20.0, pm10_excess_ugm3: 70.0, model_bias_ugm3: -50.0}

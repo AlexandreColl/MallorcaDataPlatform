@@ -1,7 +1,7 @@
 {
   "uid": "mallorca-climate-water",
   "title": "Mallorca · Clima y agua",
-  "description": "Lluvia y temperatura de las estaciones oficiales de AEMET frente a las reservas de agua subterránea de Mallorca: cuánto llueve, cuánto calor hace y cómo responden los acuíferos.",
+  "description": "Lluvia y temperatura de las estaciones oficiales de AEMET frente a las reservas de agua subterránea de Mallorca: cuánto llueve, cuánto calor hace, cómo responden los acuíferos y cómo de caliente está el mar (satélite NOAA OISST).",
   "tags": [
     "mallorca",
     "clima",
@@ -1204,6 +1204,651 @@
         ]
       },
       "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "El mar: anomalía y olas de calor marinas",
+      "description": "Temperatura del mar por satélite (NOAA OISST v2.1) en 8 puntos de la costa: anomalía de cada mes frente a la climatología 1991-2020 de los mismos días (barras) y días de ola de calor marina, media de los puntos (línea, eje derecho). Ola de calor marina: 5 días o más seguidos por encima del percentil 90 de ese día del año (Hobday et al., 2016).",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 42
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "warehouse"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "warehouse"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT month::timestamptz AS time, sst_anomaly_c AS \"Anomalía del mar (°C)\", heatwave_days AS \"Días de ola de calor\" FROM gold.fct_sea_temperature_monthly WHERE $__timeFilter(month::timestamptz) ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "showPoints": "never",
+            "gradientMode": "scheme",
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "unit": "celsius",
+          "decimals": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794F2",
+                "value": null
+              },
+              {
+                "color": "#FF7383",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Días de ola de calor"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "suffix: d"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 31
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#C4162A"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "Olas de calor marinas",
+      "description": "Las olas de calor marinas de cada punto de la costa en el periodo, las más recientes primero: días, pico y categoría de Hobday et al. (2018), que mide el pico en múltiplos de la distancia entre el percentil 90 y la climatología.",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 42
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "warehouse"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "warehouse"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT h.start_date::text AS \"Inicio\", h.end_date::text AS \"Fin\", coalesce(l.name, h.point) AS \"Punto\", h.days AS \"Días\", h.peak_sst_c AS \"Pico (°C)\", h.max_intensity_c AS \"Sobre lo normal (°C)\", h.category AS \"Categoría\" FROM gold.fct_marine_heatwaves h LEFT JOIN gold.dim_locations l ON l.source = 'noaa_oisst' AND l.entity = h.point WHERE h.end_date >= $__timeFrom()::date AND h.start_date <= $__timeTo()::date ORDER BY h.start_date DESC, 3"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Días"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Categoría"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "moderate": {
+                        "text": "moderada",
+                        "color": "#FF9830"
+                      },
+                      "strong": {
+                        "text": "fuerte",
+                        "color": "#F2495C"
+                      },
+                      "severe": {
+                        "text": "severa",
+                        "color": "#C4162A"
+                      },
+                      "extreme": {
+                        "text": "extrema",
+                        "color": "#8F3BB8"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "id": 15,
+      "type": "geomap",
+      "title": "Calidad de las aguas de baño (última temporada)",
+      "description": "Cada agua de baño de Mallorca con su clase de la directiva 2006/7/CE en la última temporada del rango, calculada en gold con las muestras de E. coli y enterococos de cuatro temporadas de Náyade (Ministerio de Sanidad): azul excelente, verde buena, amarillo suficiente, rojo insuficiente; gris, sin clase todavía.",
+      "gridPos": {
+        "h": 13,
+        "w": 14,
+        "x": 0,
+        "y": 51
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "warehouse"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "warehouse"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT name AS \"Playa\", municipality_name AS \"Municipio\", lat, lon, coalesce(quality_class, 0) AS quality_class, coalesce(quality, 'sin clase') AS \"Clase\", samples AS \"Muestras\", worst_e_coli AS \"Peor E. coli\", worst_enterococci AS \"Peores enterococos\", restrictions AS \"Restricciones\" FROM gold.fct_bathing_water_seasons WHERE season = (SELECT max(season) FROM gold.fct_bathing_water_seasons WHERE season <= extract(year FROM $__timeTo()::timestamptz)::int)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#8E8E8E",
+                "value": null
+              },
+              {
+                "color": "#F2495C",
+                "value": 1
+              },
+              {
+                "color": "#FADE2A",
+                "value": 2
+              },
+              {
+                "color": "#73BF69",
+                "value": 3
+              },
+              {
+                "color": "#5794F2",
+                "value": 4
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "excellent": {
+                  "text": "excelente"
+                },
+                "good": {
+                  "text": "buena"
+                },
+                "sufficient": {
+                  "text": "suficiente"
+                },
+                "poor": {
+                  "text": "insuficiente"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "view": {
+          "id": "coords",
+          "lat": 39.62,
+          "lon": 2.95,
+          "zoom": 9
+        },
+        "controls": {
+          "showZoom": true,
+          "mouseWheelZoom": true,
+          "showAttribution": true
+        },
+        "basemap": {
+          "type": "osm-standard",
+          "name": "OpenStreetMap",
+          "config": {}
+        },
+        "tooltip": {
+          "mode": "details"
+        },
+        "layers": [
+          {
+            "type": "markers",
+            "name": "Aguas de baño por clase",
+            "tooltip": true,
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "fixed": 6
+                },
+                "color": {
+                  "field": "quality_class",
+                  "fixed": "#8E8E8E"
+                },
+                "opacity": 0.9,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/circle.svg"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "type": "barchart",
+      "title": "Aguas de baño de cada clase por temporada",
+      "description": "Aguas de baño de Mallorca en cada clase de la directiva por temporada. Una playa necesita 16 muestras en dos temporadas por lo menos para tener clase, y Náyade solo guarda las cuatro últimas: la primera temporada cargada queda sin clasificar.",
+      "gridPos": {
+        "h": 13,
+        "w": 10,
+        "x": 14,
+        "y": 51
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "warehouse"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "warehouse"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT season::text AS \"Temporada\", excellent AS \"Excelente\", good AS \"Buena\", sufficient AS \"Suficiente\", poor AS \"Insuficiente\", round(100 * excellent_share, 1) AS \"% excelentes\" FROM gold.fct_bathing_water_island_yearly WHERE classified > 0 ORDER BY season"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Excelente"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Buena"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#73BF69"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Suficiente"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FADE2A"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Insuficiente"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "% excelentes"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": true
+                }
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "vertical",
+        "stacking": "normal",
+        "xField": "Temporada",
+        "showValue": "auto",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "type": "barchart",
+      "title": "Clasificación oficial de los puntos de muestreo",
+      "description": "Puntos de muestreo de Mallorca en cada clase según el informe anual del Ministerio de Sanidad (desde 2012), y cuántas aguas de baño tienen la misma clase calculada en gold con sus muestras de Náyade (desde 2024).",
+      "gridPos": {
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 64
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "warehouse"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "warehouse"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT season::text AS \"Temporada\", official_excellent AS \"Excelente\", official_good AS \"Buena\", official_sufficient AS \"Suficiente\", official_poor AS \"Insuficiente\", round(100 * official_excellent_share, 1) AS \"% excelentes\", nullif(matching_official, 0) AS \"Coinciden con la calculada\", nullif(compared_with_official, 0) AS \"Comparadas\" FROM gold.fct_bathing_water_island_yearly WHERE official_points > 0 ORDER BY season"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Excelente"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Buena"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#73BF69"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Suficiente"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FADE2A"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Insuficiente"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "% excelentes"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": false,
+                  "viz": true
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Coinciden con la calculada"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": false,
+                  "viz": true
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Comparadas"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": false,
+                  "viz": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "vertical",
+        "stacking": "normal",
+        "xField": "Temporada",
+        "showValue": "never",
         "legend": {
           "displayMode": "list",
           "placement": "bottom",

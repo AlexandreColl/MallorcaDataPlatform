@@ -11,18 +11,21 @@ export const en: Messages = {
       label: "Home",
       title: "Mallorca in data",
       description:
-        "Water, climate, tourism and energy on the island, compared with what is normal for each month. Fifteen " +
+        "Water, climate, tourism and energy on the island, compared with what is normal for each month. Twenty " +
         "open sources, with their quality checked on every load.",
     },
     tourism: {
       label: "Tourism and resources",
       title: "Tourism and resources",
-      description: "How many tourists arrive each month, and what happens to water and electricity at the same time.",
+      description:
+        "How many tourists arrive each month, and what happens to water, electricity and unemployment at the same time.",
     },
     climate: {
       label: "Climate and water",
       title: "Climate and water",
-      description: "Aquifer reserves, rainfall of the hydrological year and temperature against normal.",
+      description:
+        "Aquifer reserves, rainfall of the hydrological year, air and sea temperature against normal and bathing " +
+        "water quality.",
     },
     mobility: {
       label: "Mobility",
@@ -34,7 +37,7 @@ export const en: Messages = {
     weather: {
       label: "Weather and environment",
       title: "Weather and environment",
-      description: "Temperature, air quality, waves, weather episodes and earthquakes.",
+      description: "Temperature, air quality, pollen, Saharan dust, waves, weather episodes and earthquakes.",
     },
     explorer: {
       label: "Explorer",
@@ -58,8 +61,8 @@ export const en: Messages = {
     language: "Language",
     catalogue: "Catalogue",
     footer:
-      "Open data from AEMET, SOCIB, Puertos del Estado, EEA, REData, IGN, INE, EMT, CTM, SEGITTUR, " +
-      "Govern de les Illes Balears and Open-Meteo. Map © OpenStreetMap.",
+      "Open data from AEMET, SOCIB, Puertos del Estado, NOAA, EEA, REData, IGN, INE, EMT, CTM, SEGITTUR, " +
+      "Govern de les Illes Balears, Ministerio de Sanidad and Open-Meteo. Map © OpenStreetMap.",
   },
   data: {
     loadError: (error: string) => `The data could not be loaded: ${error}`,
@@ -106,6 +109,7 @@ export const en: Messages = {
     electricity: "Electricity demand",
     temperature: "Mean temperature",
     airport: "Airport passengers",
+    cruise: "Cruise passengers (Balearic ports)",
     occupancy: "Hotel occupancy",
     aquifers: "Aquifers below 30 %",
     ofAquifers: "of 18",
@@ -165,6 +169,10 @@ export const en: Messages = {
       population_men: "Population (men)",
       population_women: "Population (women)",
       airport_passengers: "Airport passengers",
+      cruise_passengers: "Cruise passengers",
+      cruise_calls: "Cruise calls",
+      port_passengers: "Port passengers",
+      unemployed: "Registered unemployment",
       international_tourists: "International tourists",
       international_tourist_nights: "International tourist nights",
       international_tourist_spending: "International tourist spending",
@@ -290,19 +298,35 @@ export const en: Messages = {
       `The path of each line in its operator’s colour; the thicker it is, the more departures it has ${day ? `on ${day}` : "on the last day"}. ` +
       "Click a line to see its figures.",
     stopPopup: (calls: string, lines: string) => `${calls} stop calls · ${lines} lines`,
+    bikePopup: (bikes: string, ebikes: string) => `${bikes} free bikes on average (${ebikes} electric)`,
+    bikeOccupancy: (pct: string, docks: string) => `Mean occupancy ${pct} % · ${docks} working docks`,
+    bikeEmptyFull: (empty: string, full: string, hours: string) => `No bikes for ${empty} h, full for ${full} h, of ${hours} h`,
+    bikesIntro: "Free bikes and docks of the whole BiciPalma network, hour by hour, from the state of each station every 5 minutes.",
+    bikesUpTo: (day: string) => `Data up to ${day}.`,
     views: {
       density: "Density",
       service: "Service per inhabitant",
       growth: "Growth in 10 years",
+      tourism: "Tourist dwellings",
+      unemployment: "Unemployment",
       none: "No colour",
     },
     densityTop: "≥ 500 inh./km²",
     serviceTop: "≥ 800 stop calls per 1,000 inh.",
+    tourismTop: "≥ 100 tourist dwellings per 1,000 inh.",
+    unemploymentTop: "≥ 30 unemployed per 1,000 inh.",
     colourBy: "Colour of the municipalities",
     placePopulation: (people: string, density: string) => `${people} inh. · ${density} inh./km²`,
     noGrowth: "No figure from 10 years ago",
     growthSince: (change: string, year: number) => `${change} % since ${year}`,
     placeService: (stops: string, perThousand: string) => `${stops} stops · ${perThousand} stop calls per 1,000 inh.`,
+    placeTourism: (dwellings: string, perThousand: string, month: string) =>
+      `${dwellings} tourist dwellings in ${month} · ${perThousand} per 1,000 inh.`,
+    noTourism: "No count of tourist dwellings",
+    placeUnemployment: (people: string, perThousand: string, month: string) =>
+      `${people} registered unemployed in ${month} · ${perThousand} per 1,000 inh.`,
+    placeSuppressed: (month: string) => `Fewer than 5 registered unemployed in ${month}`,
+    noUnemployment: "No unemployment figure",
     trend: (from: number, to: number, rate: string) => `${from}–${to}: ${rate} %/year`,
     projection: (year: number) => `Projection to ${year}`,
     restOfIsland: "Rest of the island",
@@ -339,6 +363,30 @@ export const en: Messages = {
     hotelsChart: "Hotel occupancy and spending per tourist, with their trend",
     occupancyPct: "Hotel occupancy (%)",
     spendingEur: "Spending per tourist (€)",
+    cruisesTitle: "Cruise passengers and the airport",
+    cruisesSubtitle:
+      "Cruise passengers of the five ports of the Balearic port authority (Palma is about two thirds), against " +
+      "those of Palma airport; dashed, the trend. Each port of call counts its passengers, and the figure is the " +
+      "one the port declares, not an independent count.",
+    cruisesChart: "Balearic cruise passengers and Palma airport passengers, with their trend",
+    cruisePassengers: "Cruise passengers",
+    airportPassengers: "Palma airport",
+    touristsUnemployment: "Tourists and unemployment",
+    airportUnemployment: "Airport and unemployment",
+    cruisesUnemployment: "Cruise passengers and unemployment",
+    unemploymentTitle: "Registered unemployment and the airport",
+    unemploymentSubtitle:
+      "People registered as unemployed with SEPE in the 53 municipalities on the last day of each month, against " +
+      "Palma airport passengers; dashed, the trend. Unemployment falls when the season opens.",
+    unemploymentChart: "Registered unemployment in Mallorca and Palma airport passengers, with their trend",
+    unemployed: "Registered unemployment",
+    seasonalityTitle: "Winter against summer unemployment",
+    seasonalitySubtitle: (latest: string | null) =>
+      "Mean unemployment from November to February over that from June to September of each year: 1.5 is 50 % " +
+      `more unemployed in winter. Since the 2022 labour reform, seasonal permanent workers between seasons do not ` +
+      `count as unemployed.${latest ? ` Latest complete year: ${latest}.` : ""}`,
+    seasonalityChart: "Winter over summer unemployment in Mallorca, each year",
+    winterSummer: "Winter / summer",
   },
   climate: {
     reserves: "Reserves",
@@ -357,6 +405,41 @@ export const en: Messages = {
     rainSubtitle: "Rain accumulated since September at AEMET’s stations, year by year.",
     temperatureTitle: "Temperature against normal",
     temperatureSubtitle: "The difference between each month’s mean temperature and that of the same month in other years.",
+    seaTitle: "The sea against normal",
+    seaSubtitle:
+      "Anomaly of the satellite sea temperature (NOAA OISST) against 1991-2020 at 8 coastal points, and marine " +
+      "heatwave days: 5 or more in a row above the 90th percentile.",
+    seaChart: "Sea temperature anomaly and marine heatwave days of each month",
+    seaAnomaly: "Sea anomaly",
+    heatwaveDays: "Heatwave days",
+  },
+  bathing: {
+    classes: { 4: "Excellent", 3: "Good", 2: "Sufficient", 1: "Poor" },
+    unclassified: "Not classified",
+    upgraded: (previous: string) => `Up from ${previous}`,
+    downgraded: (previous: string) => `Down from ${previous}`,
+    unchanged: "Same as the previous season",
+    classLine: (season: string) => `Class in ${season}`,
+    tooFewSamples: (samples: number) => `Only ${samples} samples in four seasons (16 are needed)`,
+    samplesLine: (samples: number, last: string) => `${samples} samples; the latest on ${last}`,
+    worstLine: (eColi: string, enterococci: string) =>
+      `Worst result: ${eColi} E. coli and ${enterococci} enterococci per 100 ml`,
+    restrictionsLine: (restrictions: number, bans: number) =>
+      `${restrictions} bathing ${restrictions === 1 ? "restriction" : "restrictions"}` +
+      (bans > 0 ? `, ${bans} of them a ban` : ""),
+    mapTitle: "Bathing water quality",
+    mapSubtitle: (season: string) =>
+      `Each beach with its class under the EU directive in ${season}, computed from four seasons of samples in ` +
+      "Náyade (Spanish Ministry of Health). Click a beach to see its card.",
+    trendTitle: "Excellent bathing waters",
+    trendSubtitle:
+      "Beaches in each class per season and share of excellent ones among those classified (a beach needs 16 " +
+      "samples, about two seasons), against that of the sampling points in the Ministry of Health's official " +
+      "report since 2012.",
+    trendChart: "Beaches in each class and share of excellent ones per season",
+    excellentShare: "Excellent (computed)",
+    officialShare: "Excellent (official)",
+    officialLine: (season: string, quality: string) => `Official class (${season} report): ${quality}`,
   },
   mobilityPage: {
     dailyCallsChart: "Scheduled stop calls per day on each network",
@@ -366,7 +449,7 @@ export const en: Messages = {
     mapTitle: "Population and service by municipality",
     mapSubtitle: (year: string, day: string) =>
       `INE municipal register on 1 January ${year} and scheduled stop calls at each stop on ${day} (the bigger, the ` +
-      "more service); click a municipality or a stop to see its figures.",
+      "more service), with the BiciPalma stations; click a municipality, a stop or a station to see its figures.",
     busiestStopsTitle: "Stops with most service",
     busiestStopsSubtitle: "The ten with most scheduled stop calls across both networks.",
     stop: "Stop",
@@ -390,9 +473,20 @@ export const en: Messages = {
     inhabitants: "Inh.",
     tenYears: "10 years",
     callsPerThousand: "Calls per 1,000",
+    dwellingsPerThousand: "Tourist dw. per 1,000",
+    unemployedPerThousand: "Unemployed per 1,000",
     pressureTitle: "People actually present",
     dailyCallsTitle: "Scheduled stop calls per day",
     dailyCallsSubtitle: "The sum of the vehicles that call at each stop, from the GTFS timetables.",
+    bikesTitle: "BiciPalma hour by hour",
+    bikesChart: "Free bikes, e-bikes and empty BiciPalma stations every hour",
+    bikesSeries: { bikes: "Free bikes", ebikes: "E-bikes", empty: "Empty stations" },
+    emptiestTitle: "Stations that run out most",
+    emptiestSubtitle: "Hours of the latest day in which they ran out of bikes or of free docks at some moment.",
+    station: "Station",
+    hoursEmpty: "No bikes",
+    hoursFull: "Full",
+    occupancy: "Occupancy",
   },
   weather: {
     dailyTemperatureChart: "Daily mean temperature from each source",
@@ -445,6 +539,32 @@ export const en: Messages = {
     noBuoyHours: "No comparable hours yet",
     buoy: "Buoy",
     buoyModelMean: "Mean buoy / model",
+    pollenChart: "Olive and grass pollen, daily mean of the island",
+    pollenTitle: "Olive and grass pollen",
+    pollenSubtitle:
+      "Daily mean of the island’s points in grains/m³ over the last year (CAMS model). The dashed lines mark where " +
+      "the moderate level of the Spanish Aerobiology Network starts: 51 for olive and 26 for grass.",
+    olive: "Olive",
+    grass: "Grass",
+    dustChart: "Saharan dust, daily mean of the island",
+    dustTitle: "Saharan dust in the last year",
+    dustSubtitle:
+      "Daily mean of the dust near the ground at the island’s points, in µg/m³ (CAMS model). From 25 µg/m³, half " +
+      "the daily PM10 limit, the day counts as an episode.",
+    dustEpisodesTitle: "Saharan dust episodes",
+    dustEpisodesSubtitle:
+      "Those of the last 3 years, newest first: the dust of the heaviest day and how much the PM10 of the official " +
+      "stations rises against the days without dust around it.",
+    noDustEpisodes: "No episode in the last 3 years",
+    days: "Days",
+    dust: "Dust",
+    pm10Excess: "Extra PM10",
+    dustStationsTitle: "Dust at the stations",
+    dustStationsSubtitle:
+      "Mean PM10 of each EEA station in µg/m³ on Saharan dust days and on the rest, and the bias of the CAMS model, " +
+      "which fills its gaps, on dust days.",
+    withWithout: "With / without dust",
+    camsBias: "CAMS bias",
   },
   explorer: {
     mean: "Mean",
@@ -504,6 +624,7 @@ export const en: Messages = {
       tourism: "Tourism",
       water: "Water",
       population: "Population",
+      labour: "Labour",
     },
     meets: "Met",
     breaches: (oldData: boolean, failures: boolean) =>

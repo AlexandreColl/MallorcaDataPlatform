@@ -6,6 +6,14 @@ from fastapi.testclient import TestClient
 
 from api import __version__
 from api.main import create_app
+from api.schemas import (
+    BathingWaterSeason,
+    BathingWaterYear,
+    MunicipalUnemployment,
+    ResourcesMonth,
+    TourismMonth,
+    UnemploymentSeasonality,
+)
 from api.settings import Settings
 
 TS = datetime(2026, 10, 27, 10, tzinfo=UTC)
@@ -185,12 +193,37 @@ def test_monthly_marts_filter_by_month(db):
     assert params == {"start": date(2026, 1, 1), "end": date(2026, 8, 1)}
 
 
-@pytest.mark.parametrize("path", ["/v1/climate/monthly", "/v1/tourism/monthly", "/v1/resources/monthly"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/v1/climate/monthly",
+        "/v1/tourism/monthly",
+        "/v1/resources/monthly",
+        "/v1/sea/temperature/monthly",
+        "/v1/unemployment/monthly",
+    ],
+)
 def test_every_monthly_mart_answers(db, path):
     response = client(db).get(path)
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_tourism_months_carry_the_cruise_passengers():
+    month = dict.fromkeys(TourismMonth.model_fields) | {
+        "month": date(2026, 8, 1),
+        "cruise_passengers": 393270.0,
+        "cruise_calls": 122.0,
+        "cruise_passengers_yoy": 0.0739,
+    }
+    db = FakeDatabase({"gold.fct_tourism_monthly": [month]})
+
+    body = client(db).get("/v1/tourism/monthly", params={"from": "2026-08-01"}).json()
+
+    assert body[0]["cruise_passengers"] == 393270
+    assert body[0]["cruise_calls"] == 122
+    assert body[0]["airport_passengers"] is None
 
 
 def test_anomalies_filters(db):
@@ -229,11 +262,17 @@ def test_openapi_documents_every_endpoint(db):
         "/v1/health", "/v1/sources", "/v1/sources/{source}", "/v1/observations", "/v1/anomalies", "/v1/corrections",
         "/v1/observations/export",
         "/v1/series", "/v1/series/daily",
-        "/v1/water/reserves", "/v1/water/aquifers", "/v1/climate/monthly", "/v1/tourism/monthly",
-        "/v1/resources/monthly", "/v1/locations", "/v1/mobility/daily", "/v1/mobility/stops", "/v1/mobility/routes",
+        "/v1/water/reserves", "/v1/water/aquifers",         "/v1/water/bathing", "/v1/water/bathing/island",
+        "/v1/climate/monthly", "/v1/tourism/monthly",
+        "/v1/tourism/dwellings", "/v1/resources/monthly", "/v1/unemployment/monthly",
+        "/v1/unemployment/municipalities", "/v1/unemployment/seasonality", "/v1/locations", "/v1/mobility/daily",
+        "/v1/mobility/stops",
+        "/v1/mobility/routes", "/v1/mobility/bike-stations", "/v1/mobility/bikes/hourly",
         "/v1/weather/daily",
         "/v1/weather/episodes", "/v1/weather/model-bias", "/v1/weather/stations", "/v1/air-quality/latest",
-        "/v1/sea/hourly", "/v1/sea/model-bias", "/v1/earthquakes", "/v1/warnings", "/v1/warnings/zones",
+        "/v1/air-quality/pollen-dust", "/v1/air-quality/dust-episodes", "/v1/air-quality/dust-pm10",
+        "/v1/sea/hourly", "/v1/sea/model-bias", "/v1/sea/temperature/daily", "/v1/sea/temperature/monthly",
+        "/v1/sea/heatwaves", "/v1/earthquakes", "/v1/warnings", "/v1/warnings/zones",
         "/v1/population",
         "/v1/population/pressure",
         "/v1/municipalities",
@@ -261,18 +300,32 @@ def test_settings_from_environment():
         ("/v1/mobility/daily", "gold.fct_island_transit_daily"),
         ("/v1/mobility/stops", "gold.fct_observations"),
         ("/v1/mobility/routes", "gold.dim_routes"),
+        ("/v1/mobility/bike-stations", "gold.fct_bike_stations_daily"),
+        ("/v1/mobility/bikes/hourly", "gold.fct_bike_stations_hourly"),
         ("/v1/weather/daily", "gold.fct_weather_daily"),
         ("/v1/weather/stations", "gold.fct_weather_daily"),
         ("/v1/warnings", "gold.fct_weather_warnings"),
         ("/v1/warnings/zones", "gold.dim_warning_zones"),
         ("/v1/population", "gold.fct_population_yearly"),
+        ("/v1/tourism/dwellings", "gold.fct_tourist_dwellings"),
+        ("/v1/water/bathing", "gold.fct_bathing_water_seasons"),
+        ("/v1/water/bathing/island", "gold.fct_bathing_water_island_yearly"),
+        ("/v1/unemployment/monthly", "gold.fct_unemployment_island_monthly"),
+        ("/v1/unemployment/municipalities", "gold.fct_unemployment_monthly"),
+        ("/v1/unemployment/seasonality", "gold.agg_unemployment_seasonality"),
         ("/v1/population/pressure", "gold.fct_human_pressure_daily"),
         ("/v1/municipalities", "gold.dim_municipalities"),
         ("/v1/weather/episodes", "gold.fct_weather_episodes"),
         ("/v1/weather/model-bias", "gold.agg_model_bias_by_station"),
         ("/v1/air-quality/latest", "gold.air_quality_hourly"),
+        ("/v1/air-quality/pollen-dust", "gold.fct_pollen_dust_daily"),
+        ("/v1/air-quality/dust-episodes", "gold.fct_dust_episodes"),
+        ("/v1/air-quality/dust-pm10", "gold.agg_dust_pm10_by_station"),
         ("/v1/sea/hourly", "gold.fct_sea_conditions_hourly"),
         ("/v1/sea/model-bias", "gold.agg_wave_model_bias_by_buoy"),
+        ("/v1/sea/temperature/daily", "gold.fct_sea_temperature_daily"),
+        ("/v1/sea/temperature/monthly", "gold.fct_sea_temperature_monthly"),
+        ("/v1/sea/heatwaves", "gold.fct_marine_heatwaves"),
         ("/v1/earthquakes", "gold.fct_earthquakes"),
         ("/v1/quality/rules", "gold.data_quality_summary"),
         ("/v1/anomalies/daily", "silver.anomalies"),
@@ -316,6 +369,24 @@ def test_stops_filter_by_network_and_reject_an_unknown_one():
     assert api.get("/v1/mobility/stops", params={"network": "tram"}).status_code == 422
 
 
+def test_bike_stations_come_with_their_day_and_the_system_by_hour_defaults_to_a_week():
+    station = {
+        "station": "station_91733840", "name": "01 PARC DE SES VELES", "lat": 39.566056, "lon": 2.659389,
+        "local_date": date(2026, 11, 26), "hours_observed": 24, "bikes_available": Decimal("9.75"),
+        "bikes_available_min": 4, "bikes_available_max": 14, "ebikes_available": Decimal("1.20"),
+        "docks_available": Decimal("10.25"), "occupancy_pct": Decimal("48.8"), "working_docks": 20, "hours_empty": 0,
+        "hours_full": 1, "largest_hourly_swing": 5,
+    }  # fmt: skip
+    db = FakeDatabase({"gold.fct_bike_stations_daily": [station]})
+    api = client(db)
+
+    (body,) = api.get("/v1/mobility/bike-stations").json()
+    assert (body["name"], body["occupancy_pct"], body["hours_full"]) == ("01 PARC DE SES VELES", 48.8, 1)
+    api.get("/v1/mobility/bikes/hourly")
+    start, end = db.calls[-1][1]["start"], db.calls[-1][1]["end"]
+    assert (end - start).days == 6  # 7 days, both included
+
+
 def test_warnings_default_to_the_next_days_and_zones_come_with_their_polygon():
     zone = {"zone": "645403", "name": "Interior de Mallorca", "kind": "land", "polygon": "[[2.93,39.81],[2.95,39.76]]"}
     db = FakeDatabase({"gold.dim_warning_zones": [zone]})
@@ -346,6 +417,208 @@ def test_population_filters_by_year_and_municipalities_come_with_their_rings():
     assert api.get("/v1/population", params={"from": 2025, "to": 2015}).status_code == 422
     assert api.get("/v1/population", params={"from": 1990}).status_code == 422
     assert len(api.get("/v1/municipalities").json()[0]["polygon"]) == 2
+
+
+def test_municipal_unemployment_defaults_to_the_last_twelve_months():
+    escorca = dict.fromkeys(MunicipalUnemployment.model_fields) | {
+        "municipality": "07019",
+        "municipality_name": "Escorca",
+        "month": date(2026, 10, 1),
+        "is_suppressed": True,
+    }
+    db = FakeDatabase({"gold.fct_unemployment_monthly": [escorca]})
+    api = client(db)
+
+    body = api.get("/v1/unemployment/municipalities").json()
+
+    sql, params = db.calls[-1]
+    assert params == {"start": None, "end": None}
+    assert "interval '11 months'" in sql
+    assert body[0]["is_suppressed"] is True
+    assert body[0]["unemployed"] is None  # "<5" in the SEPE file: never stored as 5
+    api.get("/v1/unemployment/municipalities", params={"from": "2006-01-01", "to": "2006-12-01"})
+    assert db.calls[-1][1] == {"start": date(2006, 1, 1), "end": date(2006, 12, 1)}
+
+
+def test_unemployment_seasonality_filters_by_area():
+    mallorca = dict.fromkeys(UnemploymentSeasonality.model_fields) | {
+        "area": "mallorca",
+        "area_name": "Mallorca",
+        "year": 2025,
+        "summer_months": 4,
+        "winter_months": 4,
+        "winter_summer_ratio": 1.142,
+    }
+    db = FakeDatabase({"gold.agg_unemployment_seasonality": [mallorca]})
+    api = client(db)
+
+    assert api.get("/v1/unemployment/seasonality").json()[0]["winter_summer_ratio"] == 1.142
+    assert db.calls[-1][1] == {"area": None}
+    api.get("/v1/unemployment/seasonality", params={"area": "07042"})
+    assert db.calls[-1][1] == {"area": "07042"}
+    assert api.get("/v1/unemployment/seasonality", params={"area": "08019"}).status_code == 422
+
+
+def test_resources_months_carry_the_unemployment():
+    month = dict.fromkeys(ResourcesMonth.model_fields) | {
+        "month": date(2026, 8, 1),
+        "hydrological_year": 2026,
+        "unemployed": 21879,
+        "unemployed_anomaly": -0.437,
+    }
+    db = FakeDatabase({"gold.fct_resources_monthly": [month]})
+
+    body = client(db).get("/v1/resources/monthly").json()
+
+    assert (body[0]["unemployed"], body[0]["unemployed_anomaly"]) == (21879, -0.437)
+
+
+def test_bathing_waters_default_to_the_latest_season():
+    tamarells = dict.fromkeys(BathingWaterSeason.model_fields) | {
+        "bathing_water": "1038",
+        "municipality": "07042",
+        "sampling_points": 3,
+        "lat": 39.9,
+        "lon": 3.08,
+        "season": 2026,
+        "samples": 27,
+        "samples_not_fit": 2,
+        "restrictions": 2,
+        "bans": 0,
+        "restricted_days": 4,
+        "assessed_samples": 108,
+        "assessed_seasons": 4,
+        "quality_class": 3,
+        "quality": "good",
+    }
+    db = FakeDatabase({"gold.fct_bathing_water_seasons": [tamarells]})
+    api = client(db)
+
+    body = api.get("/v1/water/bathing").json()
+
+    assert db.calls[-1][1] == {"season": None}
+    assert (body[0]["quality_class"], body[0]["quality"]) == (3, "good")
+    api.get("/v1/water/bathing", params={"season": 2024})
+    assert db.calls[-1][1] == {"season": 2024}
+    assert api.get("/v1/water/bathing", params={"season": 1066}).status_code == 422
+
+
+def test_bathing_water_years_carry_the_share_of_excellent_waters():
+    year = dict.fromkeys(BathingWaterYear.model_fields) | {
+        "season": 2026,
+        "bathing_waters": 87,
+        "classified": 87,
+        "excellent": 80,
+        "good": 5,
+        "sufficient": 1,
+        "poor": 1,
+        "excellent_share": 0.92,
+        "downgraded": 2,
+        "upgraded": 1,
+        "samples": 1065,
+        "samples_not_fit": 30,
+        "restrictions": 20,
+        "bans": 5,
+        "restricted_days": 60,
+        "official_points": 113,
+        "official_excellent": 79,
+        "official_good": 27,
+        "official_sufficient": 4,
+        "official_poor": 3,
+        "official_excellent_share": 0.699,
+        "compared_with_official": 87,
+        "matching_official": 75,
+    }
+    db = FakeDatabase({"gold.fct_bathing_water_island_yearly": [year]})
+
+    assert client(db).get("/v1/water/bathing/island").json()[0]["excellent_share"] == 0.92
+
+
+def test_tourist_dwellings_filter_by_reference_month():
+    pollenca = {
+        "municipality": "07042",
+        "municipality_name": "Pollença",
+        "reference_month": date(2026, 5, 1),
+        "tourist_dwellings": 2344,
+        "tourist_beds": 14306,
+        "beds_per_dwelling": 6.1,
+        "population_year": 2025,
+        "dwellings_per_1000_inhabitants": 136.3,
+        "beds_per_100_inhabitants": 83.2,
+        "previous_month": date(2025, 11, 1),
+        "dwellings_change": -41,
+        "dwellings_change_pct": -0.0172,
+    }
+    db = FakeDatabase({"gold.fct_tourist_dwellings": [pollenca]})
+    api = client(db)
+
+    body = api.get("/v1/tourism/dwellings").json()
+    assert db.calls[-1][1] == {"start": None, "end": None}
+    assert body[0]["reference_month"] == "2026-05-01"
+    assert body[0]["dwellings_per_1000_inhabitants"] == 136.3
+    api.get("/v1/tourism/dwellings", params={"from": "2024-01-01", "to": "2025-12-01"})
+    assert db.calls[-1][1] == {"start": date(2024, 1, 1), "end": date(2025, 12, 1)}
+
+
+def test_sea_temperature_days_and_heatwaves_default_to_the_last_90_and_365_days():
+    heatwave = {
+        "heatwave_id": "abc",
+        "point": "bahia_de_palma",
+        "name": "Bahía de Palma",
+        "start_date": date(2025, 6, 20),
+        "end_date": date(2025, 7, 10),
+        "days": 21,
+        "peak_day": date(2025, 7, 1),
+        "peak_sst_c": 28.9,
+        "max_intensity_c": 3.4,
+        "mean_intensity_c": 2.1,
+        "cumulative_intensity_c_days": 44.1,
+        "category": "strong",
+        "has_preliminary_days": False,
+    }
+    db = FakeDatabase({"gold.fct_marine_heatwaves": [heatwave]})
+    api = client(db)
+
+    api.get("/v1/sea/temperature/daily")
+    start, end = db.calls[-1][1]["start"], db.calls[-1][1]["end"]
+    assert (end - start).days == 89
+    body = api.get("/v1/sea/heatwaves").json()
+    start, end = db.calls[-1][1]["start"], db.calls[-1][1]["end"]
+    assert (end - start).days == 364
+    assert body[0]["category"] == "strong"
+    assert body[0]["start_date"] == "2025-06-20"
+    api.get("/v1/sea/heatwaves", params={"from": "1991-01-01", "to": "2020-12-31"})
+    assert db.calls[-1][1] == {"start": date(1991, 1, 1), "end": date(2020, 12, 31)}
+
+
+def test_pollen_and_dust_default_to_the_last_year_and_the_episodes_to_three():
+    day = {
+        "point": "palma",
+        "name": "Palma",
+        "local_date": date(2026, 5, 14),
+        "olive_pollen_mean": 61.2,
+        "olive_pollen_max": 138.1,
+        "olive_pollen_level": "moderate",
+        "grass_pollen_mean": 7.5,
+        "grass_pollen_max": 15.7,
+        "grass_pollen_level": "low",
+        "dust_mean_ugm3": 3.0,
+        "dust_max_ugm3": 6.0,
+        "is_dust_over_threshold": False,
+        "uv_index_max": 8.9,
+    }
+    db = FakeDatabase({"gold.fct_pollen_dust_daily": [day]})
+    api = client(db)
+
+    body = api.get("/v1/air-quality/pollen-dust").json()
+    start, end = db.calls[-1][1]["start"], db.calls[-1][1]["end"]
+    assert (end - start).days == 364
+    assert body[0]["olive_pollen_level"] == "moderate"
+    api.get("/v1/air-quality/dust-episodes")
+    start, end = db.calls[-1][1]["start"], db.calls[-1][1]["end"]
+    assert (end - start).days == 3 * 365 - 1
+    api.get("/v1/air-quality/dust-episodes", params={"from": "2018-01-01", "to": "2026-11-27"})
+    assert db.calls[-1][1] == {"start": date(2018, 1, 1), "end": date(2026, 11, 27)}
 
 
 def test_station_temperatures_of_the_latest_day_or_a_chosen_one():

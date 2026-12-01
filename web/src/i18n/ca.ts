@@ -11,18 +11,20 @@ export const ca: Messages = {
       label: "Inici",
       title: "Mallorca en dades",
       description:
-        "Aigua, clima, turisme i energia de l’illa, comparats amb el que és normal per a cada mes. Quinze fonts " +
+        "Aigua, clima, turisme i energia de l’illa, comparats amb el que és normal per a cada mes. Vint fonts " +
         "obertes, amb la qualitat comprovada a cada càrrega.",
     },
     tourism: {
       label: "Turisme i recursos",
       title: "Turisme i recursos",
-      description: "Quants turistes arriben cada mes i què passa alhora amb l’aigua i l’electricitat.",
+      description: "Quants turistes arriben cada mes i què passa alhora amb l’aigua, l’electricitat i l’atur.",
     },
     climate: {
       label: "Clima i aigua",
       title: "Clima i aigua",
-      description: "Reserves dels aqüífers, pluja de l’any hidrològic i temperatura respecte del que és normal.",
+      description:
+        "Reserves dels aqüífers, pluja de l’any hidrològic, temperatura de l’aire i de la mar respecte del que és " +
+        "normal i qualitat de les aigües de bany.",
     },
     mobility: {
       label: "Mobilitat",
@@ -34,7 +36,7 @@ export const ca: Messages = {
     weather: {
       label: "Temps i entorn",
       title: "Temps i entorn",
-      description: "Temperatura, qualitat de l’aire, onatge, episodis meteorològics i sismes.",
+      description: "Temperatura, qualitat de l’aire, pol·len, pols sahariana, onatge, episodis meteorològics i sismes.",
     },
     explorer: {
       label: "Explorador",
@@ -60,8 +62,8 @@ export const ca: Messages = {
     language: "Llengua",
     catalogue: "Catàleg",
     footer:
-      "Dades obertes d’AEMET, SOCIB, Ports de l’Estat, EEA, REData, IGN, INE, EMT, CTM, SEGITTUR, " +
-      "Govern de les Illes Balears i Open-Meteo. Mapa © OpenStreetMap.",
+      "Dades obertes d’AEMET, SOCIB, Ports de l’Estat, NOAA, EEA, REData, IGN, INE, EMT, CTM, SEGITTUR, " +
+      "Govern de les Illes Balears, Ministeri de Sanitat i Open-Meteo. Mapa © OpenStreetMap.",
   },
   data: {
     loadError: (error: string) => `No s’han pogut carregar les dades: ${error}`,
@@ -108,6 +110,7 @@ export const ca: Messages = {
     electricity: "Demanda elèctrica",
     temperature: "Temperatura mitjana",
     airport: "Passatgers de l’aeroport",
+    cruise: "Creueristes (ports de les Balears)",
     occupancy: "Ocupació hotelera",
     aquifers: "Aqüífers per sota del 30 %",
     ofAquifers: "de 18",
@@ -167,6 +170,10 @@ export const ca: Messages = {
       population_men: "Població (homes)",
       population_women: "Població (dones)",
       airport_passengers: "Passatgers de l’aeroport",
+      cruise_passengers: "Creueristes",
+      cruise_calls: "Escales de creuers",
+      port_passengers: "Passatgers dels ports",
+      unemployed: "Atur registrat",
       international_tourists: "Turistes internacionals",
       international_tourist_nights: "Pernoctacions de turistes internacionals",
       international_tourist_spending: "Despesa de turistes internacionals",
@@ -292,19 +299,35 @@ export const ca: Messages = {
       `Recorregut de cada línia amb el color del seu operador; com més gruixuda, més sortides té ${day ? `el ${day}` : "el darrer dia"}. ` +
       "Fes clic en una línia per veure’n les xifres.",
     stopPopup: (calls: string, lines: string) => `${calls} passos · ${lines} línies`,
+    bikePopup: (bikes: string, ebikes: string) => `${bikes} bicis lliures de mitjana (${ebikes} elèctriques)`,
+    bikeOccupancy: (pct: string, docks: string) => `Ocupació mitjana del ${pct} % · ${docks} ancoratges en ús`,
+    bikeEmptyFull: (empty: string, full: string, hours: string) => `Sense bicis ${empty} h i plena ${full} h, de ${hours} h`,
+    bikesIntro: "Bicis i ancoratges lliures de tota la xarxa de BiciPalma, hora a hora, a partir de l’estat de cada estació cada 5 minuts.",
+    bikesUpTo: (day: string) => `Dades fins al ${day}.`,
     views: {
       density: "Densitat",
       service: "Servei per habitant",
       growth: "Creixement en 10 anys",
+      tourism: "Habitatges turístics",
+      unemployment: "Atur registrat",
       none: "Sense color",
     },
     densityTop: "≥ 500 hab./km²",
     serviceTop: "≥ 800 passos per 1.000 hab.",
+    tourismTop: "≥ 100 habitatges turístics per 1.000 hab.",
+    unemploymentTop: "≥ 30 aturats per 1.000 hab.",
     colourBy: "Color dels municipis",
     placePopulation: (people: string, density: string) => `${people} hab. · ${density} hab./km²`,
     noGrowth: "Sense dada de fa 10 anys",
     growthSince: (change: string, year: number) => `${change} % des del ${year}`,
     placeService: (stops: string, perThousand: string) => `${stops} parades · ${perThousand} passos per 1.000 hab.`,
+    placeTourism: (dwellings: string, perThousand: string, month: string) =>
+      `${dwellings} habitatges turístics a ${month} · ${perThousand} per 1.000 hab.`,
+    noTourism: "Sense recompte d’habitatges turístics",
+    placeUnemployment: (people: string, perThousand: string, month: string) =>
+      `${people} en atur registrat a ${month} · ${perThousand} per 1.000 hab.`,
+    placeSuppressed: (month: string) => `Menys de 5 en atur registrat a ${month}`,
+    noUnemployment: "Sense dada d’atur registrat",
     trend: (from: number, to: number, rate: string) => `${from}–${to}: ${rate} %/any`,
     projection: (year: number) => `Projecció al ${year}`,
     restOfIsland: "Resta de l’illa",
@@ -343,6 +366,30 @@ export const ca: Messages = {
     hotelsChart: "Ocupació hotelera i despesa per turista, amb la seva tendència",
     occupancyPct: "Ocupació hotelera (%)",
     spendingEur: "Despesa per turista (€)",
+    cruisesTitle: "Creueristes i aeroport",
+    cruisesSubtitle:
+      "Passatgers de creuer dels cinc ports de l’Autoritat Portuària de Balears (Palma n’és uns dos terços), " +
+      "davant els de l’aeroport de Palma; en discontinu, la tendència. Cada port d’escala compta els seus " +
+      "passatgers, i la xifra és la que declara el port, no un recompte independent.",
+    cruisesChart: "Creueristes de les Balears i passatgers de l’aeroport de Palma, amb la seva tendència",
+    cruisePassengers: "Creueristes",
+    airportPassengers: "Aeroport de Palma",
+    touristsUnemployment: "Turistes i atur registrat",
+    airportUnemployment: "Aeroport i atur registrat",
+    cruisesUnemployment: "Creueristes i atur registrat",
+    unemploymentTitle: "Atur registrat i aeroport",
+    unemploymentSubtitle:
+      "Persones en atur registrat al SEPE als 53 municipis el darrer dia de cada mes, davant els passatgers de " +
+      "l’aeroport de Palma; en discontínua, la tendència. L’atur baixa quan obre la temporada.",
+    unemploymentChart: "Atur registrat a Mallorca i passatgers de l’aeroport de Palma, amb la seva tendència",
+    unemployed: "Atur registrat",
+    seasonalityTitle: "Atur d’hivern davant el d’estiu",
+    seasonalitySubtitle: (latest: string | null) =>
+      "Atur mitjà de novembre a febrer entre el de juny a setembre de cada any: 1,5 són un 50 % més d’aturats a " +
+      `l’hivern. Des de la reforma laboral de 2022 els fixos discontinus sense activitat no compten com a ` +
+      `aturats.${latest ? ` Darrer any complet: ${latest}.` : ""}`,
+    seasonalityChart: "Quocient entre l’atur d’hivern i el d’estiu a Mallorca, cada any",
+    winterSummer: "Hivern / estiu",
   },
   climate: {
     reserves: "Reserves",
@@ -361,6 +408,41 @@ export const ca: Messages = {
     rainSubtitle: "Pluja acumulada des de setembre a les estacions d’AEMET, any rere any.",
     temperatureTitle: "Temperatura respecte del normal",
     temperatureSubtitle: "Diferència entre la temperatura mitjana de cada mes i la d’aquest mes en altres anys.",
+    seaTitle: "La mar respecte del normal",
+    seaSubtitle:
+      "Anomalia de la temperatura de la mar per satèl·lit (NOAA OISST) respecte de 1991-2020 a 8 punts de la costa, " +
+      "i dies d’onada de calor marina: 5 o més seguits per damunt del percentil 90.",
+    seaChart: "Anomalia de la temperatura de la mar i dies d’onada de calor marina de cada mes",
+    seaAnomaly: "Anomalia de la mar",
+    heatwaveDays: "Dies d’onada de calor",
+  },
+  bathing: {
+    classes: { 4: "Excel·lent", 3: "Bona", 2: "Suficient", 1: "Insuficient" },
+    unclassified: "Sense classificar",
+    upgraded: (previous: string) => `Puja des de ${previous}`,
+    downgraded: (previous: string) => `Baixa des de ${previous}`,
+    unchanged: "Igual que la temporada anterior",
+    classLine: (season: string) => `Classe el ${season}`,
+    tooFewSamples: (samples: number) => `Només ${samples} mostres en quatre temporades (en calen 16)`,
+    samplesLine: (samples: number, last: string) => `${samples} mostres; la darrera, el ${last}`,
+    worstLine: (eColi: string, enterococci: string) =>
+      `Pitjor resultat: ${eColi} E. coli i ${enterococci} enterococs per 100 ml`,
+    restrictionsLine: (restrictions: number, bans: number) =>
+      `${restrictions} ${restrictions === 1 ? "restricció" : "restriccions"} del bany` +
+      (bans > 0 ? `, ${bans} amb prohibició` : ""),
+    mapTitle: "Qualitat de les aigües de bany",
+    mapSubtitle: (season: string) =>
+      `Cada platja amb la seva classe de la directiva europea el ${season}, calculada amb les mostres de quatre ` +
+      "temporades de Náyade (Ministeri de Sanitat). Pitja una platja per veure’n la fitxa.",
+    trendTitle: "Aigües de bany excel·lents",
+    trendSubtitle:
+      "Platges de cada classe per temporada i percentatge d’excel·lents entre les classificades (una platja necessita " +
+      "16 mostres, unes dues temporades), respecte del dels punts de mostreig a l’informe oficial de Sanitat des " +
+      "del 2012.",
+    trendChart: "Platges de cada classe i percentatge d’excel·lents per temporada",
+    excellentShare: "Excel·lents (calculat)",
+    officialShare: "Excel·lents (oficial)",
+    officialLine: (season: string, quality: string) => `Classe oficial (informe del ${season}): ${quality}`,
   },
   mobilityPage: {
     dailyCallsChart: "Passos programats per dia a cada xarxa",
@@ -370,7 +452,7 @@ export const ca: Messages = {
     mapTitle: "Població i servei per municipi",
     mapSubtitle: (year: string, day: string) =>
       `Padró de l’INE a 1 de gener del ${year} i passos programats a cada parada el ${day} (com més gran, més ` +
-      "servei); fes clic en un municipi o en una parada per veure’n les xifres.",
+      "servei), amb les estacions de BiciPalma; fes clic en un municipi, una parada o una estació per veure’n les xifres.",
     busiestStopsTitle: "Parades amb més servei",
     busiestStopsSubtitle: "Les deu amb més passos programats de les dues xarxes.",
     stop: "Parada",
@@ -394,9 +476,20 @@ export const ca: Messages = {
     inhabitants: "Hab.",
     tenYears: "10 anys",
     callsPerThousand: "Passos per 1.000",
+    dwellingsPerThousand: "Hab. turístics per 1.000",
+    unemployedPerThousand: "Atur per 1.000",
     pressureTitle: "Població real present",
     dailyCallsTitle: "Passos programats per dia",
     dailyCallsSubtitle: "Suma dels vehicles que passen per cada parada, segons els horaris GTFS.",
+    bikesTitle: "BiciPalma hora a hora",
+    bikesChart: "Bicis lliures, elèctriques i estacions buides de BiciPalma cada hora",
+    bikesSeries: { bikes: "Bicis lliures", ebikes: "Elèctriques", empty: "Estacions buides" },
+    emptiestTitle: "Estacions que més es buiden",
+    emptiestSubtitle: "Hores del darrer dia en què es van quedar sense bicis o sense ancoratges lliures en algun moment.",
+    station: "Estació",
+    hoursEmpty: "Sense bicis",
+    hoursFull: "Plena",
+    occupancy: "Ocupació",
   },
   weather: {
     dailyTemperatureChart: "Temperatura mitjana diària de cada font",
@@ -449,6 +542,33 @@ export const ca: Messages = {
     noBuoyHours: "Encara no hi ha hores comparables",
     buoy: "Boia",
     buoyModelMean: "Mitjana boia / model",
+    pollenChart: "Pol·len d’olivera i gramínies, mitjana diària de l’illa",
+    pollenTitle: "Pol·len d’olivera i gramínies",
+    pollenSubtitle:
+      "Mitjana diària dels punts de l’illa en grans/m³ el darrer any (model CAMS). Les línies discontínues " +
+      "marquen on comença el nivell moderat de la Xarxa Espanyola d’Aerobiologia: 51 per a l’olivera i 26 per a " +
+      "les gramínies.",
+    olive: "Olivera",
+    grass: "Gramínies",
+    dustChart: "Pols sahariana, mitjana diària de l’illa",
+    dustTitle: "Pols sahariana del darrer any",
+    dustSubtitle:
+      "Mitjana diària de la pols prop del terra als punts de l’illa, en µg/m³ (model CAMS). A partir de 25 µg/m³, " +
+      "la meitat del límit diari de PM10, el dia compta com a episodi.",
+    dustEpisodesTitle: "Episodis de pols sahariana",
+    dustEpisodesSubtitle:
+      "Els dels darrers 3 anys, del més recent al més antic: la pols del dia més carregat i quant puja el PM10 de " +
+      "les estacions oficials respecte dels dies sense pols del voltant.",
+    noDustEpisodes: "Cap episodi els darrers 3 anys",
+    days: "Dies",
+    dust: "Pols",
+    pm10Excess: "PM10 de més",
+    dustStationsTitle: "La pols a les estacions",
+    dustStationsSubtitle:
+      "PM10 mitjà de cada estació de l’EEA en µg/m³ els dies amb pols sahariana i la resta, i el biaix del model " +
+      "CAMS, que n’omple els buits, els dies amb pols.",
+    withWithout: "Amb / sense pols",
+    camsBias: "Biaix CAMS",
   },
   explorer: {
     mean: "Mitjana",
@@ -508,6 +628,7 @@ export const ca: Messages = {
       tourism: "Turisme",
       water: "Aigua",
       population: "Població",
+      labour: "Treball",
     },
     meets: "Compleix",
     breaches: (oldData: boolean, failures: boolean) =>

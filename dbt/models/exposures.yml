@@ -38,6 +38,7 @@ exposures:
     depends_on:
       - ref('fct_resources_monthly')
       - ref('fct_tourism_monthly')
+      - ref('agg_unemployment_seasonality')
 
   - name: grafana_climate_water
     label: Grafana · Mallorca · Clima y agua
@@ -46,7 +47,8 @@ exposures:
     url: http://localhost:3000/d/mallorca-climate-water
     description: >
       Rainfall and temperature of the AEMET stations against the groundwater reserves: monthly response of the
-      aquifers, hydrological years and the state of each aquifer.
+      aquifers, hydrological years, the state of each aquifer, and the satellite sea temperature anomaly with the
+      marine heatwaves.
     owner:
       name: AlexandreColl
     depends_on:
@@ -55,13 +57,19 @@ exposures:
       - ref('fct_water_reserves_monthly')
       - ref('fct_observations')
       - ref('dim_aquifers')
+      - ref('fct_sea_temperature_monthly')
+      - ref('fct_marine_heatwaves')
+      - ref('dim_locations')
+      - ref('fct_bathing_water_seasons')
+      - ref('fct_bathing_water_island_yearly')
+      - ref('fct_bathing_water_official_classes')
 
   - name: grafana_mobility
     label: Grafana · Mallorca · Movilidad
     type: dashboard
     maturity: medium
     url: http://localhost:3000/d/mallorca-mobility
-    description: Scheduled public transport of EMT Palma and CTM per day and per stop.
+    description: Scheduled public transport of EMT Palma and CTM per day and per stop, and BiciPalma hour by hour.
     owner:
       name: AlexandreColl
     depends_on:
@@ -69,6 +77,7 @@ exposures:
       - ref('fct_island_transit_daily')
       - ref('agg_daily_metrics')
       - ref('dim_locations')
+      - ref('fct_bike_stations_hourly')
 
   - name: grafana_weather_environment
     label: Grafana · Mallorca · Tiempo y entorno
@@ -76,14 +85,16 @@ exposures:
     maturity: high
     url: http://localhost:3000/d/mallorca-weather
     description: >
-      Day-to-day weather (stations and model, with the model bias and weather episodes), air quality, sea and
-      earthquakes, plus a metric explorer.
+      Day-to-day weather (stations and model, with the model bias and weather episodes), air quality with pollen
+      and Saharan dust episodes, sea and earthquakes, plus a metric explorer.
     owner:
       name: AlexandreColl
     depends_on:
       - ref('fct_observations')
       - ref('dim_sources')
       - ref('air_quality_hourly')
+      - ref('fct_pollen_dust_daily')
+      - ref('fct_dust_episodes')
       - ref('fct_sea_conditions_hourly')
       - ref('fct_model_bias_daily')
       - ref('fct_weather_episodes')
@@ -136,21 +147,36 @@ exposures:
       - ref('fct_bus_network_daily')
       - ref('fct_island_transit_daily')
       - ref('dim_routes')
+      - ref('fct_bike_stations_daily')
+      - ref('fct_bike_stations_hourly')
       - ref('agg_daily_metrics')
       - ref('fct_weather_daily')
       - ref('fct_weather_episodes')
       - ref('agg_model_bias_by_station')
       - ref('agg_wave_model_bias_by_buoy')
       - ref('air_quality_hourly')
+      - ref('fct_pollen_dust_daily')
+      - ref('fct_dust_episodes')
+      - ref('agg_dust_pm10_by_station')
       - ref('fct_sea_conditions_hourly')
       - ref('fct_earthquakes')
       - ref('data_quality_summary')
       - ref('fct_anomaly_evaluations')
       - ref('fct_weather_warnings')
+      - ref('fct_sea_temperature_monthly')
+      - ref('fct_sea_temperature_daily')
+      - ref('fct_marine_heatwaves')
       - ref('dim_warning_zones')
       - ref('fct_population_yearly')
+      - ref('fct_tourist_dwellings')
       - ref('fct_human_pressure_daily')
       - ref('dim_municipalities')
+      - ref('fct_unemployment_monthly')
+      - ref('fct_unemployment_island_monthly')
+      - ref('agg_unemployment_seasonality')
+      - ref('fct_bathing_water_seasons')
+      - ref('fct_bathing_water_island_yearly')
+      - ref('fct_bathing_water_official_classes')
 
   - name: web
     label: Web front end · Mallorca en datos
@@ -175,6 +201,8 @@ exposures:
       - ref('fct_bus_network_daily')
       - ref('fct_island_transit_daily')
       - ref('dim_routes')
+      - ref('fct_bike_stations_daily')
+      - ref('fct_bike_stations_hourly')
       - ref('agg_daily_metrics')
       - ref('fct_observations')
       - ref('fct_weather_daily')
@@ -182,16 +210,26 @@ exposures:
       - ref('agg_model_bias_by_station')
       - ref('agg_wave_model_bias_by_buoy')
       - ref('air_quality_hourly')
+      - ref('fct_pollen_dust_daily')
+      - ref('fct_dust_episodes')
       - ref('fct_sea_conditions_hourly')
       - ref('fct_earthquakes')
       - ref('data_quality_summary')
       - ref('fct_anomaly_evaluations')
       - ref('fct_observations_corrected')
       - ref('fct_weather_warnings')
+      - ref('fct_sea_temperature_monthly')
       - ref('dim_warning_zones')
       - ref('fct_population_yearly')
+      - ref('fct_tourist_dwellings')
       - ref('fct_human_pressure_daily')
       - ref('dim_municipalities')
+      - ref('fct_unemployment_monthly')
+      - ref('fct_unemployment_island_monthly')
+      - ref('agg_unemployment_seasonality')
+      - ref('fct_bathing_water_seasons')
+      - ref('fct_bathing_water_island_yearly')
+      - ref('fct_bathing_water_official_classes')
 
   - name: corrections_phase
     label: Corrections with support sources (phase 4)

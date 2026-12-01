@@ -15,7 +15,7 @@ cambio. La decisión está en el [ADR 0020](adr/0020-gobierno-del-dato-en-el-cat
 
 | Campo | Qué dice | Valores |
 |---|---|---|
-| `domain` | Área temática: la unidad de la que respondería un dueño del dato | `weather`, `air`, `sea`, `energy`, `seismic`, `mobility`, `tourism`, `water`, `population` |
+| `domain` | Área temática: la unidad de la que respondería un dueño del dato | `weather`, `air`, `sea`, `energy`, `seismic`, `mobility`, `tourism`, `water`, `population`, `labour` |
 | `owner` | El organismo que publica el dato y responde de su contenido. La plataforma solo lo copia, lo valida y lo transforma | Texto |
 | `license` | La licencia o las condiciones de reutilización, tal como las publica el dueño | Texto |
 | `terms_url` | La página del dueño con esas condiciones | URL |
@@ -42,16 +42,21 @@ Los tests de dbt exigen que cada fuente tenga su ficha completa:
 | Open-Meteo, Open-Meteo Marine | Open-Meteo | CC BY 4.0 | Abierto | 48 h | 90 % |
 | SOCIB | SOCIB | Acceso abierto con cita obligatoria | Abierto | 48 h | 80 % |
 | REDMAR (mareógrafos) | Puertos del Estado | Datos públicos y gratuitos con cita obligatoria | Abierto | 48 h | 80 % |
+| NOAA OISST (satélite) | NOAA NCEI (vía el ERDDAP de NOAA CoastWatch y la copia de NOAA PSL) | Dominio público (datos del Gobierno de EE. UU.; cita recomendada) | Abierto | 4 días | 90 % |
 | EEA | Agencia Europea de Medio Ambiente (datos del Govern) | CC BY 4.0 | Abierto | 48 h | 90 % |
 | REData | Red Eléctrica | Reutilización con cita | Abierto | 48 h | 80 % |
 | AEMET (estaciones) | AEMET | Reutilización con cita (nota legal) | Clave | 5 días | 90 % |
 | AEMET (avisos) | AEMET | Reutilización con cita (nota legal) | Clave | 48 h | 90 % |
 | EMT Palma | EMT Palma | Sin licencia publicada en el repositorio | Abierto | 48 h | 90 % |
 | CTM | Consorci de Transports de Mallorca | CC BY 4.0 | Abierto | 48 h | 90 % |
-| Dataestur | Segittur | Reutilización con cita | Abierto | 100 días | 90 % |
+| Dataestur | Segittur (puertos: Puertos del Estado) | Reutilización con cita | Abierto | 100 días | 90 % |
 | Reservas hídricas | Govern de les Illes Balears | CC BY (política de datos abiertos del Govern) | Abierto | 100 días | 90 % |
 | Ibestat (presión humana) | Ibestat | Reutilización con cita | Abierto | 120 días | 90 % |
 | INE (padrón) | INE | CC BY 4.0 | Abierto | 2 años | 90 % |
+| INE (viviendas turísticas) | INE | CC BY 4.0 | Abierto | 400 días | 90 % |
+| Náyade (aguas de baño) | Ministerio de Sanidad | Reutilización citando la fuente y la fecha de actualización (aviso legal del Ministerio, Ley 37/2007) | Abierto | 240 días | 90 % |
+| SEPE (paro registrado) | Servicio Público de Empleo Estatal | Reutilización con cita (condiciones generales de datos.gob.es): «Origen de los datos: Servicio Público de Empleo Estatal» | Abierto | 120 días | 90 % |
+| BiciPalma | SMAP (Ajuntament de Palma); feed GBFS de Nextbike | CC0 1.0 | Abierto | 48 h | 90 % |
 | IGN (sismos) | Instituto Geográfico Nacional | CC BY 4.0 | Abierto | Sin SLA: solo hay datos cuando hay sismos | 90 % |
 | GOIB (histórico) | Govern de les Illes Balears | CC BY (política de datos abiertos del Govern) | Abierto | Histórico cerrado en 2021 | 90 % |
 
@@ -59,7 +64,9 @@ Los tests de dbt exigen que cada fuente tenga su ficha completa:
 REData y SOCIB. En esos casos la ficha lo dice en lugar de inventarla. Se aplican las condiciones por defecto de la
 reutilización de información del sector público (Ley 37/2007): citar la fuente, no desnaturalizar el dato y no
 sugerir que el dueño patrocina el uso. SOCIB exige además citar su repositorio, y Puertos del Estado, que se le
-avise antes de un uso comercial; en los demás casos también habría que confirmarlo con cada dueño.
+avise antes de un uso comercial; en los demás casos también habría que confirmarlo con cada dueño. NOAA OISST es
+dominio público, como los datos del Gobierno de EE. UU.: NOAA pide citar el producto (Huang et al., 2021) y su ERDDAP
+advierte de que no da garantías sobre el dato.
 
 **Datos personales.** Ninguna fuente tiene datos personales:
 

@@ -91,7 +91,7 @@ tabla Delta del lake, con la misma clave ([ADR 0002](adr/0002-medallion.md)).
 **Clave primaria:** `(source, entity, metric, ts)`. Está definida una sola vez, en `core/models.py`, y la usan el
 `MERGE` de Delta, el upsert de Postgres, la regla de duplicados y la deduplicación.
 
-**Por qué es largo.** Quince fuentes con decenas de métricas distintas caben en un solo esquema. Una fuente nueva no
+**Por qué es largo.** Diecinueve fuentes con decenas de métricas distintas caben en un solo esquema. Una fuente nueva no
 cambia ninguna tabla, y la calidad, la idempotencia y la frescura se resuelven una vez para todas
 ([ADR 0001](adr/0001-nucleo-fijo-y-conectores.md)). El precio es que una consulta que cruza métricas tiene que
 pivotar. Eso se hace una sola vez, en gold.
@@ -124,12 +124,12 @@ con un grano declarado y dimensiones compartidas entre dominios.
 | `dim_locations` | `source, entity` | Derivada de silver: nombre (de `silver.entities`), coordenadas y cobertura temporal | Tipo 1 en la tabla y tipo 2 en el snapshot `snap_locations`: si una estación se reubica, la versión anterior se cierra |
 | `dim_routes` | `source, route` | `silver.routes`: nombre, tipo (bus, tren, metro), color y recorrido en GeoJSON | Tipo 1: cada ejecución sustituye las líneas de la red |
 | `dim_metrics` | `source, metric` | Derivada de silver: unidad, número de entidades y cobertura | Tipo 1. La clave primaria impide que una métrica tenga dos unidades |
-| `dim_date` | `date_day` | Calendario de `dbt_utils.date_spine`, desde 1996 (el primer padrón) hasta un año después de hoy: semana ISO, fin de semana y estación meteorológica | Fija |
+| `dim_date` | `date_day` | Calendario de `dbt_utils.date_spine`, desde el 1-9-1981 (el primer día de NOAA OISST) hasta un año después de hoy: semana ISO, fin de semana y estación meteorológica | Fija |
 
 ### Dimensiones de un dominio
 
 No las comparten todos los dominios, pero siguen las mismas reglas. Todas son seeds, CSV que viven en git y que dbt
-carga como tablas, salvo `dim_routes`, que sale de silver.
+carga como tablas, salvo `dim_routes`, que sale de silver, y `dim_sea_temperature_climatology`, que sale de gold.
 
 | Dimensión | Clave | Origen | Historia |
 |---|---|---|---|
@@ -137,6 +137,7 @@ carga como tablas, salvo `dim_routes`, que sale de silver.
 | `dim_aquifers` | `entity` (`aquifer_<código>`, la entidad de la fuente) | Seed: las masas de agua subterránea (MAS) de Mallorca, con su nombre y su unidad hidrogeológica | Tipo 1 |
 | `dim_warning_zones` | `zone` | Seed: las zonas de aviso de AEMET (cinco de tierra y sus aguas costeras), con su polígono | Fija: solo cambia si AEMET las redibuja |
 | `dim_municipalities` | `municipality` | Seed: los 53 municipios, con su código INE, su superficie y su límite simplificado | Fija |
+| `dim_sea_temperature_climatology` | `point, day_of_year` | Derivada de `int_sea_temperature__daily`: la media y el percentil 90 de la temperatura del mar de 1991-2020 para cada punto y día del año (1-366) | Fija mientras no cambie el periodo de referencia (`sst_baseline`) |
 
 `dim_sources.kind` clasifica las fuentes por el tipo de dato: `observation` (una medida real), `model` (un modelo
 numérico), `system` (el sistema eléctrico), `schedule` (un servicio programado), `statistic` (estadística oficial),
@@ -217,15 +218,32 @@ Grafana, la API y quien escriba SQL no tienen que conocer los nombres de las mé
 | `fct_sea_conditions_hourly` | punto de costa y hora | Snapshot periódico, ancho | Tabla | — |
 | `fct_wave_model_comparison_hourly` | boya y hora | Snapshot periódico: la ola medida por la boya junto a la del modelo en el punto más cercano | Tabla | — |
 | `agg_wave_model_bias_by_buoy` | boya | Agregado: sesgo, MAE, RMSE y correlación del modelo de oleaje | Tabla | ✅ |
+| `fct_sea_temperature_daily` | punto de costa y día (UTC) | Snapshot periódico: la temperatura del mar por satélite, su anomalía frente a la climatología del mismo día del año y si es día de ola de calor marina | Tabla | — |
+| `fct_marine_heatwaves` | ola de calor marina de un punto | Transacción (evento): inicio, fin, días, intensidad y categoría, con islas y huecos | Tabla | ✅ |
+| `fct_sea_temperature_monthly` | mes | Snapshot periódico, con la anomalía frente a 1991-2020 y los días de ola de calor | Tabla | ✅ |
+| `fct_sst_model_comparison_daily` | punto de costa y día (UTC) | Snapshot periódico: la temperatura del mar del modelo junto a la del satélite | Tabla | — |
+| `agg_sst_model_bias_by_point` | punto de costa | Agregado: sesgo, MAE, RMSE y correlación de la temperatura del mar del modelo | Tabla | ✅ |
 | `fct_weather_warnings` | aviso: zona, fenómeno y periodo seguido al mismo nivel | Agregado por periodo (*gaps and islands* sobre las horas de AEMET) | Tabla | ✅ |
 | `air_quality_hourly` | localidad y hora | Snapshot periódico, con la banda del índice europeo | Tabla | — |
 | `fct_air_quality_model_bias_daily` | estación, contaminante y día | Snapshot periódico | Tabla | ✅ |
 | `fct_air_quality_monthly` | fuente, estación, contaminante y mes | Snapshot periódico, con cobertura | Tabla | ✅ |
+| `fct_pollen_dust_daily` | punto del modelo y día local | Snapshot periódico: polen (con su nivel), polvo sahariano y UV de CAMS | Tabla | ✅ |
+| `fct_dust_episodes` | episodio de polvo sahariano | Transacción (evento): días seguidos de polvo, con islas y huecos, y el PM10 de las estaciones durante el episodio frente a los días de alrededor | Tabla | ✅ |
+| `agg_dust_pm10_by_station` | estación de la EEA | Agregado: PM10 y sesgo de CAMS los días con polvo y el resto | Tabla | ✅ |
 | `fct_electricity_daily` | día | Snapshot periódico, ancho | Tabla | ✅ |
 | `fct_bus_network_daily`, `fct_island_transit_daily` | día | Snapshot periódico | Tabla | ✅ |
+| `fct_bike_stations_hourly` | estación de BiciPalma y hora UTC | Snapshot periódico, ancho: media, mínimo y máximo de las instantáneas de 5 minutos de la hora. Incremental | Tabla | ✅ |
+| `fct_bike_stations_daily` | estación de BiciPalma y día | Agregado de las horas: ocupación media y horas sin bicis o sin anclajes | Tabla | ✅ |
 | `fct_tourism_monthly`, `fct_water_reserves_monthly`, `fct_climate_monthly`, `fct_resources_monthly` | mes | Snapshot periódico, con la anomalía frente al mismo mes | Tabla | ✅ |
+| `fct_bathing_water_seasons` | agua de baño y temporada | Snapshot periódico: muestras, peores resultados, restricciones y clase de la directiva 2006/7/CE calculada con cuatro temporadas, y su cambio | Tabla | ✅ |
+| `fct_bathing_water_island_yearly` | temporada | Agregado: aguas de baño de cada clase y porcentaje de excelentes, calculados y oficiales | Tabla | ✅ |
+| `fct_bathing_water_official_classes` | punto de muestreo y temporada | Snapshot periódico: clase oficial del informe anual de Sanidad (desde 2012) y su cambio | Tabla | ✅ |
 | `fct_earthquakes` | sismo, en su última revisión | Transacción (evento) | Tabla | — |
 | `fct_population_yearly` | municipio y año | Snapshot periódico: padrón a 1 de enero, densidad y cambio frente al padrón anterior | Tabla | ✅ |
+| `fct_tourist_dwellings` | municipio y mes de referencia | Snapshot periódico irregular: dos recuentos al año del INE, con el cambio frente al recuento anterior y el peso frente al padrón | Tabla | ✅ |
+| `fct_unemployment_monthly` | municipio y mes | Snapshot periódico: paro registrado del SEPE (último día hábil del mes) por sexo y edad y por sector, por 1.000 habitantes, interanual y anomalía frente al mismo mes | Tabla | ✅ |
+| `fct_unemployment_island_monthly` | mes | Snapshot periódico: la suma de los 53 municipios, con los totales «<5» contados aparte | Tabla | ✅ |
+| `agg_unemployment_seasonality` | zona (Mallorca o municipio) y año | Agregado: paro medio de invierno frente al de verano | Tabla | ✅ |
 | `fct_human_pressure_daily` | día | Snapshot periódico: personas presentes en la isla frente a las empadronadas | Tabla | ✅ |
 | `data_quality_summary`, `source_health` | regla / fuente | Estado actual | Tabla | — |
 | `fct_anomaly_evaluations` | ejecución del benchmark, fuente, detector y tipo de fallo | Transacción (evento): cada ejecución de `make evaluate`, con la más reciente de cada fuente marcada (`is_latest`) | Tabla | ✅ |
@@ -306,9 +324,11 @@ Hay tres controles, de lo más técnico a lo acordado:
 | EMT Palma, CTM | Feed GTFS diario | 36 h | 48 h |
 | AEMET (avisos) | Cada emisión de avisos | 36 h | 48 h |
 | AEMET | Valores diarios, con 2-3 días de retraso | 5 días | 5 días |
+| NOAA OISST | Diaria: provisional al día siguiente, definitiva unos 16 días después | 48 h | 4 días |
 | Dataestur, reservas hídricas | Mensual, con 1-3 meses de retraso | 40 días | 100 días |
 | Ibestat (presión humana) | Mensual, unos dos meses tarde | 40 días | 120 días |
 | INE (padrón) | Anual, en diciembre | 400 días | 2 años |
+| INE (viviendas turísticas) | Dos recuentos al año, unos seis meses tarde | 240 días | 400 días |
 | IGN | Solo cuando hay sismos | Sin umbral | Sin SLA |
 | GOIB (histórico) | Cerrado en junio de 2021 | Sin umbral | Sin SLA |
 

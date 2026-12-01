@@ -5,6 +5,133 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-11-30
+
+### Added
+
+- Connector `nayade`: the samples of the 87 bathing waters of Mallorca (113 sampling points) in Náyade, the
+  national bathing water system of the Spanish Ministry of Health: E. coli and intestinal enterococci (cfu/100 ml),
+  the advice given with each sample and the bathing restrictions, for the four seasons Náyade shows (since April
+  2023). Náyade has no API: the connector reads its form pages (latin1 HTML, no session needed) with the standard
+  library's HTML parser and converts the UTM coordinates of the points to degrees. An event source: no gaps rule for
+  the months without samples. History loaded (12,295 values). In the catalogue in three languages, with the
+  Ministry's reuse terms.
+- `nayade`: dataset `classification`, the official class of each sampling point per season from the Ministry's
+  yearly reports that Náyade lists (PDF with pypdf, 2012-2024; the EEA's services were down). Only the Mallorca
+  section of each report is read, and names of other islands that start like ours are skipped; points match
+  Náyade's by name, and the 14 that left Náyade (Palma Nova and Peguera until 2020...) keep entities of their own.
+  1,474 classes loaded. dbt: `fct_bathing_water_official_classes`, the official class next to the computed one in
+  `fct_bathing_water_seasons` (`matches_official`) and the official counts in `fct_bathing_water_island_yearly`.
+  API, web (official line in each beach's card and the official share of excellent points since 2012) and Grafana
+  (panel 17).
+- dbt: `fct_bathing_water_seasons` (per bathing water and season: samples, worst results, restrictions and the class
+  of Directive 2006/7/EC computed on four seasons, with a unit test) and `fct_bathing_water_island_yearly` (classes
+  and share of excellent waters per season). API: `GET /v1/water/bathing` and `/v1/water/bathing/island`. Web: a
+  map of the beaches by class with each beach's card and the classes per season on Climate and water. Grafana:
+  panels 15 and 16 of Climate and water.
+- Connector `sepe_unemployment`: the registered unemployment of SEPE (Paro registrado por municipios) in the 53
+  municipalities of Mallorca, monthly since January 2006: the total, six bands of sex and age and five sectors.
+  One ~10 MB CSV per year with the whole of Spain; bronze keeps only the Balearic lines of the window's months and
+  the SHA-256 of the file. Municipality codes have 4 digits until 2018. History loaded (159,000 values). In the
+  catalogue in three languages, with SEPE's reuse terms (datos.gob.es general conditions, attribution required),
+  and a new `labour` domain.
+- Core: `suppressed_below` per metric in `connector.yaml`, for sources that publish small counts only as a mark
+  (SEPE's `<5` since 2022). Those values are stored as null, never as the threshold; the `not_null` rule does not
+  count them and the gaps rule counts a month with a row as published, so the 6,780 suppressed cells raise no
+  false alarms, while a month missing from the file is still a gap.
+- `sepe_unemployment`: the months the yearly CSV leaves out (May-December 2013 and December 2020) come from SEPE's
+  monthly statistics, the Balearic PDF of each month (the province's XLS there is a damaged OLE file). Every line
+  is checked (the bands and the sectors add up to the total) and the 2013 months match the semester XLS of the
+  open data in all 5,088 cells of Mallorca. The history now has its 250 months, 2006-01 to 2026-10.
+- dbt: `fct_unemployment_monthly` (per municipality: subtotals, unemployment per 1,000 inhabitants of the
+  register, year-on-year change and anomaly against the same month, `is_suppressed`),
+  `fct_unemployment_island_monthly` (Mallorca, with the suppressed municipalities counted apart),
+  `agg_unemployment_seasonality` (winter over summer unemployment per year, island and municipalities, with a unit
+  test) and the unemployment columns of `fct_resources_monthly`. API: `GET /v1/unemployment/monthly`,
+  `/v1/unemployment/municipalities` and `/v1/unemployment/seasonality`, and the new columns of
+  `GET /v1/resources/monthly`. Web: unemployment against tourists, airport and cruise passengers (Pearson with and
+  without the yearly cycle) and two panels on Tourism and resources; an unemployment-per-inhabitant layer, a line
+  in the municipality card and a table column on the Mobility map. Grafana: panels 14 and 15 of Tourism and
+  resources.
+- Open-Meteo: olive and grass pollen, Saharan dust and the UV index from the same CAMS air quality API, with their
+  canonical units (`grains/m3`, `ug/m3`, `uvi`) and physical ranges. Each starts on the first day the API serves it
+  (`options.available_since`: dust 2018-01-01, pollen 2020-10-07, UV 2022-08-04), so older windows neither ask for
+  it nor store empty hours as missing values. Birch, alder, mugwort and ragweed pollen are left out (trees and weeds
+  that are rare on the island; CAMS only brings plumes from elsewhere). The anomaly detectors skip the four metrics:
+  they are zero most of the time and their peaks are the events themselves (on Palma in 2025 the vote would flag
+  13 % of the UV hours and 4 % of the dust and grass pollen ones). History loaded since 2018. In the catalogue in
+  three languages.
+- dbt: `fct_pollen_dust_daily` (pollen, dust and UV per model point and day, with the pollen level of the daily mean
+  from the thresholds of the Red Española de Aerobiología), `int_dust__daily`, `fct_dust_episodes` (Saharan dust
+  episodes, days whose island mean reaches 25 µg/m³, half the EU daily PM10 limit, with gaps and islands, and the
+  PM10 of the EEA stations during each one against the calm days around it) and `agg_dust_pm10_by_station` (station
+  PM10 and CAMS bias on dust days and the rest, for the PM10 corrections that fill gaps with CAMS), with unit tests
+  of the pollen level and of the episode baseline. API: `GET /v1/air-quality/pollen-dust`, `/dust-episodes` and
+  `/dust-pm10`. Web: the pollen season, the Saharan dust of the last year, the dust episodes and the dust at each
+  station on Weather and environment. Grafana: pollen, dust against station PM10 and an episodes table on the
+  Weather and environment dashboard.
+- Dataestur: the cruise passengers of the Balearic port authority (`cruises` dataset, Puertos del Estado's port
+  traffic `PUERTOS_DL`): monthly cruise passengers, cruise calls and all port passengers since January 2005, the
+  five ports together (Palma is about two thirds). The APB's own per-port statistics are only PNG images, and its
+  figures match these. A dataset's `first_month` keeps backfills from asking a table for months it never had
+  (FRONTUR and EGATUR answer HTTP 500 before 2016). In the catalogue in three languages.
+- dbt: cruise passengers, calls, passengers per call and the year-on-year change in `fct_tourism_monthly`, and the
+  cruise anomaly against the same month in `fct_resources_monthly`. API: the new columns in `GET /v1/tourism/monthly`
+  and `GET /v1/resources/monthly`. Web: a cruise passengers KPI and a *Cruise passengers and the airport* panel on
+  Tourism and resources. Grafana: the same panel and the cruise anomaly on the Tourism and resources dashboard.
+
+- Connector `noaa_oisst`: the satellite sea surface temperature of NOAA OISST v2.1 (0.25°, daily since 1981-09-01)
+  at the OISST sea cells nearest to the 8 coastal points of Open-Meteo Marine, read from NOAA CoastWatch's ERDDAP
+  without a key: one 3 × 5 cell box per window, the final product up to its last day (about 16 days late) and the
+  preliminary one after it (one day late), as two metrics so gold keeps the final value when it arrives. The ~1,200
+  days missing from ERDDAP's time axis (most of 1992-1998) come from NOAA PSL's copy over OPeNDAP. Public domain;
+  in the catalogue in three languages with its governance fields (SLA 4 days: the newest day is yesterday's preliminary analysis).
+- dbt: `dim_sea_temperature_climatology` (1991-2020 mean and 90th percentile per point and day of the year, 11-day
+  window and 31-day smoothing), `fct_sea_temperature_daily` (anomaly and marine heatwave days, Hobday et al. 2016,
+  with gaps and islands), `fct_marine_heatwaves` (one row per heatwave, with its Hobday 2018 category),
+  `fct_sea_temperature_monthly`, and the satellite against the Open-Meteo Marine model
+  (`fct_sst_model_comparison_daily`, `agg_sst_model_bias_by_point`), with a unit test of the heatwave rule.
+- API: `GET /v1/sea/temperature/daily`, `GET /v1/sea/temperature/monthly` (cached) and `GET /v1/sea/heatwaves`.
+- Web: a *Sea against normal* panel on Climate and water, next to the air temperature anomaly. Grafana: the sea
+  anomaly with the heatwave days and a table of marine heatwaves on the Climate and water dashboard.
+- `make backfill` takes `CHUNK_DAYS` (days per run, default 365).
+
+- Connector `ine_tourist_housing`: the tourist dwellings, beds and beds per dwelling of the 53 municipalities of
+  Mallorca, from INE's experimental statistic of the listings on the main holiday rental platforms (Tempus table
+  39363, since August 2020), without a key. The national table is filtered to Mallorca with one `tv` per
+  municipality (300 KB instead of 44 MB). The INE counts twice a year on reference months that have moved, so the
+  dataset is `frequency: event` (no gaps rule). In the catalogue in three languages, in dbt
+  (`stg_ine_tourist_housing__observations`, freshness at a 400-day SLA, and `fct_tourist_dwellings` with the change
+  since the previous count and the dwellings per 1,000 inhabitants of the register), in the API
+  (`GET /v1/tourism/dwellings`, cached), in the E2E and in the architecture diagram.
+- Web: a *Tourist dwellings* layer in the municipality map of Mobility and a column in its table of municipalities.
+- Connector `bicipalma`: free bikes, e-bikes and docks of the 106 BiciPalma stations of Palma, from the GBFS 2.3
+  feed Nextbike publishes for the system `nextbike_ea` (CC0, no key), hour by hour: the mean, minimum and maximum of
+  each hour and the mean occupancy. CityBikes serves the same numbers from the same feed, so it is no fallback.
+- Live sources ([ADR 0026](docs/adr/0026-fuentes-en-vivo-sin-historico.md)): a source that only publishes its current
+  state is polled every 5 minutes by a new DAG, `live_poll` (`MDP_LIVE_SCHEDULE`, `make poll`), which keeps each
+  answer untouched in bronze under the source's own timestamp (`<source>/snapshots/<dataset>/day=<day>/`), without
+  Spark (about 2 s and 75 MB per poll). The daily connector reads its window from those snapshots, never from the
+  API (`core/connectors/live.py`, `LiveConnector`). `poll_every` per dataset in the YAML; `make record-fixtures`
+  records one poll of each.
+- Core: `first_day()` and `observed_span()` on every connector. The hours before a live source's first snapshot are
+  not gaps, and a window made only of them is skipped without recording a run.
+- dbt: `stg_bicipalma__observations` (freshness at 48 h), `fct_bike_stations_hourly` (incremental, with whether the
+  station ran out of bikes or docks in the hour) and `fct_bike_stations_daily`; in the catalogue in three languages.
+- API: `GET /v1/mobility/bike-stations` and `GET /v1/mobility/bikes/hourly`.
+- Web: the BiciPalma stations as a layer of the Mobility map, with their card on click, the network hour by hour and
+  the stations that run out most. Grafana: *BiciPalma hora a hora* in the Mobility dashboard.
+
+### Fixed
+
+- E2E: each DAG run may take 25 minutes instead of 15, and the job 70 instead of 45. With 19 connectors the first
+  run took longer than 15 minutes on the CI runner, and more while NOAA's ERDDAP was unreachable from it and its
+  task spent its retries before being skipped as unavailable.
+- The home description and the data model said fifteen sources: there are eighteen with `ine_tourist_housing` and
+  `bicipalma`.
+- `only_missing` took a day as loaded when a successful run had read it before it was over (a manual run of today):
+  that day stays missing, and the next run reads it whole.
+
 ## [0.20.2] - 2026-11-26
 
 ### Changed
@@ -925,7 +1052,8 @@ First release: the platform core with one connector working end to end.
 - Code style: Python 3.14, ruff with every rule enabled, Google-style docstrings, gitmoji + Conventional
   Commits enforced on PR titles, pre-commit hooks.
 
-[Unreleased]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.2...HEAD
+[Unreleased]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.2...v0.21.0
 [0.20.2]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.19.0...v0.20.0

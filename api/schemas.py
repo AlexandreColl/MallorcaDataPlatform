@@ -26,7 +26,7 @@ class Health(BaseModel):
 
     status: str = Field(examples=["ok"])
     database: str = Field(examples=["ok"], description="`ok` or `unavailable`")
-    version: str = Field(examples=["0.20.2"])
+    version: str = Field(examples=["0.21.0"])
 
 
 class Governance(BaseModel):
@@ -221,6 +221,77 @@ class Aquifer(BaseModel):
     change_12m_pts: float | None
 
 
+class BathingWaterSeason(BaseModel):
+    """One bathing water of Mallorca in one season (gold.fct_bathing_water_seasons, Náyade)."""
+
+    bathing_water: str = Field(examples=["1038"], description="Náyade id of the bathing water.")
+    name: str | None = Field(examples=["Playa dels Tamarells (Port de Pollença)"])
+    municipality: str = Field(examples=["07042"], description="INE municipality code.")
+    municipality_name: str | None = Field(examples=["Pollença"])
+    sampling_points: int
+    lat: float
+    lon: float
+    season: int = Field(examples=[2026])
+    samples: int = Field(description="Point-days with a result that season.")
+    last_sample_date: date | None
+    worst_e_coli: int | None = Field(examples=[1291], description="Highest E. coli of the season (cfu/100 ml).")
+    worst_enterococci: int | None = Field(description="Highest intestinal enterococci of the season (cfu/100 ml).")
+    samples_not_fit: int = Field(description="Samples that came with advice against bathing or a ban.")
+    restrictions: int
+    bans: int
+    restricted_days: int
+    assessed_samples: int = Field(description="Samples of the four seasons the class is computed on.")
+    assessed_seasons: int
+    p95_e_coli: float | None
+    p95_enterococci: float | None
+    p90_e_coli: float | None
+    p90_enterococci: float | None
+    quality_class: int | None = Field(
+        examples=[4],
+        description="Directive 2006/7/EC: 4 excellent, 3 good, 2 sufficient, 1 poor; null below 16 samples.",
+    )
+    quality: str | None = Field(examples=["excellent"])
+    previous_quality_class: int | None
+    quality_class_change: int | None = Field(description="Against the previous season: +1 one class better.")
+    official_season: int | None = Field(description="Season of the latest official report up to this one.")
+    official_quality_class: int | None = Field(
+        examples=[3], description="Worst official class of the water's points in that report (Ministerio de Sanidad)."
+    )
+    official_quality: str | None
+    matches_official: bool | None = Field(description="The computed class equals the official one of the season.")
+
+
+class BathingWaterYear(BaseModel):
+    """The bathing waters of Mallorca as a whole in one season (gold.fct_bathing_water_island_yearly, Náyade)."""
+
+    season: int
+    bathing_waters: int
+    classified: int = Field(description="Waters with at least 16 samples in their four-season set.")
+    excellent: int
+    good: int
+    sufficient: int
+    poor: int
+    excellent_share: float | None = Field(examples=[0.92], description="Excellent / classified.")
+    downgraded: int
+    upgraded: int
+    samples: int
+    samples_not_fit: int
+    samples_not_fit_share: float | None
+    restrictions: int
+    bans: int
+    restricted_days: int
+    worst_e_coli: int | None
+    worst_enterococci: int | None
+    official_points: int = Field(description="Sampling points in the official report of the season (since 2012).")
+    official_excellent: int
+    official_good: int
+    official_sufficient: int
+    official_poor: int
+    official_excellent_share: float | None = Field(examples=[0.699], description="Excellent official points / points.")
+    compared_with_official: int = Field(description="Waters with a computed and an official class of the season.")
+    matching_official: int
+
+
 class ClimateMonth(BaseModel):
     """Climate of Mallorca in one month from the AEMET stations (gold.fct_climate_monthly)."""
 
@@ -242,7 +313,7 @@ class ClimateMonth(BaseModel):
 
 
 class TourismMonth(BaseModel):
-    """Balearic tourism in one month (gold.fct_tourism_monthly, Dataestur)."""
+    """Balearic tourism in one month (gold.fct_tourism_monthly, Dataestur; cruises: the five APB ports together)."""
 
     month: date
     international_tourists: float | None
@@ -256,8 +327,13 @@ class TourismMonth(BaseModel):
     hotels_open: float | None
     hotel_staff: float | None
     airport_passengers: float | None
+    cruise_passengers: float | None = Field(description="Cruise passengers of the Balearic port authority")
+    cruise_calls: float | None
+    cruise_passengers_per_call: float | None
+    port_passengers: float | None = Field(description="All passengers of the port authority: ferries and cruises")
     international_tourists_yoy: float | None
     airport_passengers_yoy: float | None
+    cruise_passengers_yoy: float | None
 
 
 class ResourcesMonth(BaseModel):
@@ -269,6 +345,8 @@ class ResourcesMonth(BaseModel):
     tourists_anomaly: float | None
     international_spending_eur: float | None
     airport_passengers: float | None
+    cruise_passengers: float | None
+    cruise_passengers_anomaly: float | None
     hotel_bed_occupancy_pct: float | None
     electricity_demand_gwh: float | None
     electricity_demand_anomaly: float | None
@@ -281,6 +359,9 @@ class ResourcesMonth(BaseModel):
     temperature_mean_c: float | None
     temperature_anomaly_c: float | None
     hot_days: float | None
+    unemployed: int | None = Field(examples=[21480], description="People registered as unemployed (SEPE).")
+    unemployed_per_1000_inhabitants: float | None
+    unemployed_anomaly: float | None = Field(description="Against the mean of the same calendar month.")
 
 
 class MobilityDay(BaseModel):
@@ -309,6 +390,42 @@ class StopService(BaseModel):
     local_date: date
     departures: float | None
     lines: float | None
+
+
+class BikeStation(BaseModel):
+    """One BiciPalma station on the latest day with values (gold.fct_bike_stations_daily)."""
+
+    station: str = Field(examples=["station_91733840"], description="GBFS `station_id` of the operator (Nextbike).")
+    name: str | None = Field(default=None, examples=["01 PARC DE SES VELES"], description=NAME)
+    lat: float
+    lon: float
+    local_date: date
+    hours_observed: int = Field(description="Hours with at least one 5-minute snapshot.")
+    bikes_available: float | None = Field(description="Mean free bikes over the day.")
+    bikes_available_min: int | None
+    bikes_available_max: int | None
+    ebikes_available: float | None = Field(description="Mean free bikes with electric assist.")
+    docks_available: float | None = Field(description="Mean free docks.")
+    occupancy_pct: float | None = Field(description="Mean of bikes / (bikes + free docks), in %.")
+    working_docks: int | None = Field(description="Bikes plus free docks at the hour they added up most.")
+    hours_empty: int = Field(description="Hours in which the station ran out of bikes at some moment.")
+    hours_full: int = Field(description="Hours in which it ran out of free docks.")
+    largest_hourly_swing: int | None = Field(description="Largest maximum minus minimum of bikes in one hour.")
+
+
+class BikesHour(BaseModel):
+    """The whole BiciPalma system in one UTC hour (gold.fct_bike_stations_hourly, added up)."""
+
+    ts: datetime = Field(description="Start of the UTC hour.")
+    local_date: date
+    local_hour: int = Field(description="Hour of the day in Mallorca.")
+    stations: int = Field(description="Stations with a snapshot in the hour.")
+    bikes_available: float | None = Field(description="Free bikes: the stations' hourly means, added up.")
+    ebikes_available: float | None
+    docks_available: float | None
+    occupancy_pct: float | None = Field(description="Bikes / (bikes + free docks) of the whole system, in %.")
+    stations_empty: int = Field(description="Stations that ran out of bikes at some moment of the hour.")
+    stations_full: int = Field(description="Stations that ran out of free docks.")
 
 
 class RouteGeometry(BaseModel):
@@ -397,6 +514,92 @@ class PopulationYear(BaseModel):
     density_per_km2: float | None = Field(description="Inhabitants per km2.")
     population_change: int | None = Field(description="Change against the previous register (1996 for 1998).")
     population_change_pct: float | None = Field(description="Relative change (0.01 = +1 %).")
+
+
+class TouristDwellings(BaseModel):
+    """Tourist dwellings of a municipality of Mallorca in one reference month (gold.fct_tourist_dwellings, INE)."""
+
+    municipality: str = Field(examples=["07042"], description="INE municipality code.")
+    municipality_name: str | None = Field(examples=["Pollença"])
+    reference_month: date = Field(examples=["2026-05-01"], description="Month the listings were counted in.")
+    tourist_dwellings: int | None = Field(examples=[2344])
+    tourist_beds: int | None = Field(examples=[14306])
+    beds_per_dwelling: float | None = Field(examples=[6.1])
+    population_year: int | None = Field(description="Register the ratios use (the latest up to the month).")
+    dwellings_per_1000_inhabitants: float | None
+    beds_per_100_inhabitants: float | None
+    previous_month: date | None = Field(description="Reference month of the previous count.")
+    dwellings_change: int | None = Field(description="Change against the previous count.")
+    dwellings_change_pct: float | None = Field(description="Relative change (0.01 = +1 %).")
+
+
+class UnemploymentMonth(BaseModel):
+    """Registered unemployment of Mallorca in one month (gold.fct_unemployment_island_monthly, SEPE)."""
+
+    month: date
+    season: str | None = Field(
+        examples=["winter"], description="`summer` (June-September), `winter` (November-February)."
+    )
+    municipalities: int
+    suppressed_municipalities: int = Field(description="Municipalities whose total was published as `<5`.")
+    unemployed: int | None = Field(examples=[24876])
+    unemployed_men: int | None
+    unemployed_women: int | None
+    unemployed_under_25: int | None
+    unemployed_45_plus: int | None
+    unemployed_agriculture: int | None
+    unemployed_industry: int | None
+    unemployed_construction: int | None
+    unemployed_services: int | None
+    unemployed_no_previous_job: int | None
+    services_share: float | None = Field(description="Share of the unemployed whose last job was in services.")
+    population: int | None
+    unemployed_per_1000_inhabitants: float | None
+    unemployed_yoy: float | None = Field(description="Against the same month a year earlier (0.01 = +1 %).")
+    same_month_mean: float | None
+    unemployed_anomaly: float | None = Field(description="Against the mean of the same calendar month.")
+
+
+class MunicipalUnemployment(BaseModel):
+    """Registered unemployment of a municipality of Mallorca in one month (gold.fct_unemployment_monthly, SEPE)."""
+
+    municipality: str = Field(examples=["07042"], description="INE municipality code.")
+    municipality_name: str | None = Field(examples=["Pollença"])
+    month: date
+    season: str | None
+    is_suppressed: bool = Field(description="The total was published as `<5` (1 to 4 people): `unemployed` is null.")
+    unemployed: int | None = Field(examples=[275])
+    unemployed_men: int | None
+    unemployed_women: int | None
+    unemployed_under_25: int | None
+    unemployed_45_plus: int | None
+    unemployed_agriculture: int | None
+    unemployed_industry: int | None
+    unemployed_construction: int | None
+    unemployed_services: int | None
+    unemployed_no_previous_job: int | None
+    population_year: int | None = Field(description="Register the ratio uses (the latest up to the month).")
+    population: int | None
+    unemployed_per_1000_inhabitants: float | None = Field(examples=[15.6])
+    unemployed_yoy: float | None
+    unemployed_anomaly: float | None
+
+
+class UnemploymentSeasonality(BaseModel):
+    """Winter against summer unemployment in one year (gold.agg_unemployment_seasonality, SEPE)."""
+
+    area: str = Field(examples=["mallorca"], description="`mallorca` or the INE code of a municipality.")
+    area_name: str | None
+    year: int
+    summer_months: int
+    winter_months: int
+    summer_mean: float | None = Field(description="Mean of June to September.")
+    winter_mean: float | None = Field(description="Mean of January, February, November and December.")
+    lowest_month: int | None
+    highest_month: int | None
+    winter_summer_ratio: float | None = Field(
+        examples=[1.6], description="Winter mean over summer mean; null for incomplete years."
+    )
 
 
 class HumanPressureDay(BaseModel):
@@ -516,6 +719,118 @@ class SeaHour(BaseModel):
     wave_period_s: float | None
     swell_height_m: float | None
     sea_temperature_c: float | None
+
+
+class SeaTemperatureDay(BaseModel):
+    """Satellite sea surface temperature at one coastal point on one day (gold.fct_sea_temperature_daily, OISST)."""
+
+    point: str
+    name: str | None = Field(default=None, examples=["Bahía de Palma"], description=NAME)
+    lat: float | None = Field(description="Centre of the 0.25 degree cell.")
+    lon: float | None
+    day: date = Field(description="UTC day the analysis describes.")
+    sst_c: float | None = Field(examples=[21.54])
+    is_preliminary: bool = Field(description="True until the final value replaces it, about 16 days later.")
+    sst_climatology_c: float | None = Field(description="1991-2020 mean of the same day of the year, smoothed.")
+    sst_p90_c: float | None = Field(description="90th percentile of the same day of the year: the heatwave threshold.")
+    sst_anomaly_c: float | None
+    is_marine_heatwave: bool = Field(description="Part of a marine heatwave (Hobday et al., 2016).")
+    heatwave_id: str | None
+
+
+class MarineHeatwave(BaseModel):
+    """One marine heatwave at a coastal point: 5 or more days above the 90th percentile (gold.fct_marine_heatwaves)."""
+
+    heatwave_id: str
+    point: str
+    name: str | None = Field(default=None, examples=["Bahía de Palma"], description=NAME)
+    start_date: date
+    end_date: date
+    days: int
+    peak_day: date | None
+    peak_sst_c: float | None
+    max_intensity_c: float | None = Field(description="Highest anomaly against the climatology (°C).")
+    mean_intensity_c: float | None
+    cumulative_intensity_c_days: float | None = Field(description="Sum of the daily anomalies (°C x days).")
+    category: Literal["moderate", "strong", "severe", "extreme"] = Field(description="Hobday et al. (2018).")
+    has_preliminary_days: bool
+
+
+PollenLevel = Literal["none", "low", "moderate", "high"]
+
+
+class PollenDustDay(BaseModel):
+    """Pollen, Saharan dust and UV of one model point on one local day (gold.fct_pollen_dust_daily, CAMS)."""
+
+    point: str
+    name: str | None = Field(default=None, examples=["Palma"], description=NAME)
+    local_date: date
+    olive_pollen_mean: float | None = Field(description="Daily mean of olive pollen (grains/m³).")
+    olive_pollen_max: float | None = Field(description="Highest hour of the day (grains/m³).")
+    olive_pollen_level: PollenLevel | None = Field(
+        description="Level of the daily mean (Red Española de Aerobiología): low 1-50, moderate 51-200, high > 200."
+    )
+    grass_pollen_mean: float | None = Field(description="Daily mean of grass pollen (grains/m³).")
+    grass_pollen_max: float | None
+    grass_pollen_level: PollenLevel | None = Field(
+        description="Level of the daily mean (Red Española de Aerobiología): low 1-25, moderate 26-50, high > 50."
+    )
+    dust_mean_ugm3: float | None = Field(description="Daily mean of Saharan dust near the ground (µg/m³).")
+    dust_max_ugm3: float | None
+    is_dust_over_threshold: bool = Field(description="The point alone reaches the dust episode threshold (25 µg/m³).")
+    uv_index_max: float | None = Field(description="Highest UV index of the day (since August 2022).")
+
+
+class DustEpisode(BaseModel):
+    """A Saharan dust episode and the PM10 of the official stations during it (gold.fct_dust_episodes)."""
+
+    episode_id: str
+    start_date: date
+    end_date: date
+    days: int
+    peak_day: date
+    peak_point: str
+    peak_point_name: str | None = Field(default=None, examples=["Palma"], description=NAME)
+    peak_dust_ugm3: float | None = Field(description="Highest daily mean dust of a model point (µg/m³).")
+    mean_dust_ugm3: float | None = Field(description="Mean dust of the island over the episode (µg/m³).")
+    max_hourly_dust_ugm3: float | None
+    stations: int = Field(description="EEA stations with PM10 both in the episode and on the days around it.")
+    station_pm10_ugm3: float | None = Field(description="Their mean PM10 during the episode (µg/m³).")
+    baseline_pm10_ugm3: float | None = Field(description="Their mean PM10 on the days without dust within 15 days.")
+    pm10_excess_ugm3: float | None = Field(description="How much higher the station PM10 is during the episode.")
+    model_pm10_ugm3: float | None = Field(description="CAMS PM10 at the nearest model points during the episode.")
+    model_bias_ugm3: float | None = Field(description="CAMS minus stations during the episode (positive = higher).")
+
+
+class DustPm10Station(BaseModel):
+    """PM10 of an official station on dust days and on the other days (gold.agg_dust_pm10_by_station)."""
+
+    station: str
+    name: str | None = Field(default=None, examples=["Bellver"], description=NAME)
+    model_point: str | None
+    dust_days: int
+    other_days: int
+    pm10_dust_days_ugm3: float | None
+    pm10_other_days_ugm3: float | None
+    pm10_excess_ugm3: float | None = Field(description="Dust days minus the other days (µg/m³).")
+    model_bias_dust_days_ugm3: float | None = Field(description="CAMS minus station on dust days (µg/m³).")
+    model_bias_other_days_ugm3: float | None
+    first_day: date | None
+    last_day: date | None
+
+
+class SeaTemperatureMonth(BaseModel):
+    """The sea around Mallorca in one month, from the satellite (gold.fct_sea_temperature_monthly, OISST)."""
+
+    month: date
+    points: int
+    days_reported: int
+    sst_mean_c: float | None
+    sst_climatology_c: float | None = Field(description="1991-2020 climatology of the same days.")
+    sst_anomaly_c: float | None
+    heatwave_days: float | None = Field(description="Marine heatwave days, mean of the coastal points.")
+    days_with_heatwave: int = Field(description="Days with a marine heatwave at any coastal point.")
+    has_preliminary_days: bool
 
 
 class Earthquake(BaseModel):

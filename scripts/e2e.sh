@@ -6,12 +6,14 @@ set -euo pipefail
 
 COMPOSE=${COMPOSE:-docker compose}
 DAG_ID=mallorca_pipeline
-CONNECTORS='"open_meteo", "open_meteo_marine", "redata", "socib", "redmar", "ign", "emt_palma", "ctm", "dataestur", "water_reserves", "eea_air_quality", "ine_population", "ibestat_iph"'
+CONNECTORS='"open_meteo", "open_meteo_marine", "redata", "socib", "redmar", "noaa_oisst", "ign", "emt_palma", "ctm", "dataestur", "water_reserves", "eea_air_quality", "ine_population", "ine_tourist_housing", "sepe_unemployment", "nayade", "ibestat_iph"'
 # AEMET needs an API key: it joins the E2E only when .env has one (in CI, the AEMET_API_KEY repository secret).
 if grep -Eq '^AEMET_API_KEY=.+' .env 2>/dev/null; then CONNECTORS+=', "aemet", "aemet_warnings"'; fi
 # only_missing false: the second run must load the same window again, to prove it duplicates nothing.
 CONF=${CONF:-"{\"connectors\": [$CONNECTORS], \"days\": 1, \"region\": \"mallorca\", \"only_missing\": false}"}
-TIMEOUT=${TIMEOUT:-900}
+# Per DAG run. 19 connectors take ~15 min on a CI runner, plus a few more when an upstream is down and its task
+# spends its retries and backoff before it is skipped as unavailable (NOAA's ERDDAP, unreachable from the runner).
+TIMEOUT=${TIMEOUT:-1500}
 # Connectors with `frequency: event`: a 1-day window usually has no events, so they must succeed, not load rows.
 EVENT_SOURCES=${EVENT_SOURCES:-ign aemet_warnings}
 
@@ -47,6 +49,14 @@ active=$(sql airflow "select string_agg(run_id, ' ') from dag_run where dag_id='
 if [[ -n "$active" ]]; then
   echo "DAG runs still active: $active. Wait for them or mark them failed in Airflow, then rerun the E2E."
   exit 1
+fi
+
+# The live poller (ADR 0026): one poll of the live sources keeps their snapshots in bronze. BiciPalma is not in the
+# DAG runs below: their window (yesterday) is before its first snapshot, so the pipeline skips it without a run.
+if poll=$($COMPOSE exec -T airflow-scheduler python -m core.cli poll 2>/dev/null) && grep -q station_status <<<"$poll"; then
+  echo "live poll: $poll"
+else
+  echo "::warning title=Upstream outage::the live poll of bicipalma kept no snapshot: ${poll:0:300}"
 fi
 
 run_dag() {

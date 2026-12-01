@@ -20,6 +20,8 @@ MONTHLY_MARTS = {
     "climate": "gold.fct_climate_monthly",
     "tourism": "gold.fct_tourism_monthly",
     "resources": "gold.fct_resources_monthly",
+    "sea_temperature": "gold.fct_sea_temperature_monthly",
+    "unemployment": "gold.fct_unemployment_island_monthly",
 }
 
 # The catalogue's texts (label, licence) come in the language asked for, from gold.dim_source_texts; Spanish, the
@@ -77,6 +79,32 @@ JOIN gold.dim_locations AS l ON l.source = o.source AND l.entity = o.entity
 WHERE (%(network)s::text IS NULL OR o.source = %(network)s) AND l.lat IS NOT NULL
 GROUP BY o.source, o.entity, l.name, l.lat, l.lon, o.ts
 ORDER BY departures DESC NULLS LAST, o.entity
+"""
+
+# Every BiciPalma station on the latest day with values: its mean bikes and occupancy and the hours it ran out.
+_BIKE_STATIONS = """
+SELECT station, station_name AS name, lat, lon, local_date, hours_observed, bikes_available, bikes_available_min,
+       bikes_available_max, ebikes_available, docks_available, occupancy_pct, working_docks, hours_empty, hours_full,
+       largest_hourly_swing
+FROM gold.fct_bike_stations_daily
+WHERE local_date = (SELECT max(local_date) FROM gold.fct_bike_stations_daily) AND lat IS NOT NULL
+ORDER BY station_name, station
+"""
+
+# The whole BiciPalma system per hour: the stations' means added up, and how many ran out of bikes or of docks.
+_BIKES_HOURLY = """
+SELECT ts, local_date, min(local_hour) AS local_hour, count(*) AS stations,
+       sum(bikes_available)::double precision AS bikes_available,
+       sum(ebikes_available)::double precision AS ebikes_available,
+       sum(docks_available)::double precision AS docks_available,
+       round(100 * sum(bikes_available) / nullif(sum(bikes_available + docks_available), 0), 1)::double precision
+           AS occupancy_pct,
+       count(*) FILTER (WHERE was_empty) AS stations_empty,
+       count(*) FILTER (WHERE was_full) AS stations_full
+FROM gold.fct_bike_stations_hourly
+WHERE local_date BETWEEN %(start)s AND %(end)s
+GROUP BY ts, local_date
+ORDER BY ts
 """
 
 # The daily series of one source with their names and coverage.
@@ -178,6 +206,63 @@ WHERE year BETWEEN %(from_year)s AND %(to_year)s
 ORDER BY year, municipality
 """
 
+# Tourist dwellings per municipality and reference month (INE), filtered by month (both included).
+_TOURIST_DWELLINGS = """
+SELECT municipality, municipality_name, reference_month, tourist_dwellings, tourist_beds, beds_per_dwelling,
+       population_year, dwellings_per_1000_inhabitants, beds_per_100_inhabitants, previous_month, dwellings_change,
+       dwellings_change_pct
+FROM gold.fct_tourist_dwellings
+WHERE (%(start)s::date IS NULL OR reference_month >= %(start)s)
+  AND (%(end)s::date IS NULL OR reference_month <= %(end)s)
+ORDER BY reference_month, municipality
+"""
+
+# Registered unemployment of every municipality (SEPE). Without `from`, the last 12 months loaded: the whole
+# history is 53 municipalities x 20 years.
+_MUNICIPAL_UNEMPLOYMENT = """
+SELECT municipality, municipality_name, month, season, is_suppressed, unemployed, unemployed_men, unemployed_women,
+       unemployed_under_25, unemployed_45_plus, unemployed_agriculture, unemployed_industry, unemployed_construction,
+       unemployed_services, unemployed_no_previous_job, population_year, population, unemployed_per_1000_inhabitants,
+       unemployed_yoy, unemployed_anomaly
+FROM gold.fct_unemployment_monthly
+WHERE month >= coalesce(
+        %(start)s::date,
+        (SELECT max(month) - interval '11 months' FROM gold.fct_unemployment_monthly)::date)
+  AND (%(end)s::date IS NULL OR month <= %(end)s)
+ORDER BY month, municipality
+"""
+
+# Winter against summer unemployment per year, of the island and of each municipality.
+_UNEMPLOYMENT_SEASONALITY = """
+SELECT area, area_name, year, summer_months, winter_months, summer_mean, winter_mean, lowest_month, highest_month,
+       winter_summer_ratio
+FROM gold.agg_unemployment_seasonality
+WHERE %(area)s::text IS NULL OR area = %(area)s
+ORDER BY area = 'mallorca' DESC, area, year
+"""
+
+# Every bathing water of Mallorca in one season (Náyade); without a season, the latest one with samples (the
+# official classes reach back further, but a season without samples has no water in this mart).
+_BATHING_WATERS = """
+SELECT bathing_water, name, municipality, municipality_name, sampling_points, lat, lon, season, samples,
+       last_sample_date, worst_e_coli, worst_enterococci, samples_not_fit, restrictions, bans, restricted_days,
+       assessed_samples, assessed_seasons, p95_e_coli, p95_enterococci, p90_e_coli, p90_enterococci, quality_class,
+       quality, previous_quality_class, quality_class_change, official_season, official_quality_class,
+       official_quality, matches_official
+FROM gold.fct_bathing_water_seasons
+WHERE season = coalesce(%(season)s::integer, (SELECT max(season) FROM gold.fct_bathing_water_seasons))
+ORDER BY quality_class NULLS FIRST, worst_e_coli DESC NULLS LAST, bathing_water
+"""
+
+_BATHING_WATER_YEARS = """
+SELECT season, bathing_waters, classified, excellent, good, sufficient, poor, excellent_share, downgraded, upgraded,
+       samples, samples_not_fit, samples_not_fit_share, restrictions, bans, restricted_days, worst_e_coli,
+       worst_enterococci, official_points, official_excellent, official_good, official_sufficient, official_poor,
+       official_excellent_share, compared_with_official, matching_official
+FROM gold.fct_bathing_water_island_yearly
+ORDER BY season
+"""
+
 # People present in Mallorca each day (Ibestat IPH) against its registered residents.
 _HUMAN_PRESSURE = """
 SELECT local_date, is_weekend, people_present, residents, register_year, people_over_residents, pressure_ratio
@@ -234,6 +319,56 @@ FROM gold.fct_sea_conditions_hourly AS s
 LEFT JOIN gold.dim_locations AS l ON l.source = 'open_meteo_marine' AND l.entity = s.point
 WHERE s.ts >= %(start)s AND s.ts < %(end)s
 ORDER BY s.ts, s.point
+"""
+
+# Satellite sea temperature per coastal point and day (NOAA OISST), with its anomaly and marine heatwave days.
+_SEA_TEMPERATURE_DAILY = """
+SELECT s.point, l.name, s.lat, s.lon, s.day, s.sst_c, s.is_preliminary, s.sst_climatology_c, s.sst_p90_c,
+       s.sst_anomaly_c, s.is_marine_heatwave, s.heatwave_id
+FROM gold.fct_sea_temperature_daily AS s
+LEFT JOIN gold.dim_locations AS l ON l.source = 'noaa_oisst' AND l.entity = s.point
+WHERE s.day BETWEEN %(start)s AND %(end)s
+ORDER BY s.day, s.point
+"""
+
+# Marine heatwaves of the coastal points that overlap a range of days, newest first.
+_MARINE_HEATWAVES = """
+SELECT h.heatwave_id, h.point, l.name, h.start_date, h.end_date, h.days, h.peak_day, h.peak_sst_c, h.max_intensity_c,
+       h.mean_intensity_c, h.cumulative_intensity_c_days, h.category, h.has_preliminary_days
+FROM gold.fct_marine_heatwaves AS h
+LEFT JOIN gold.dim_locations AS l ON l.source = 'noaa_oisst' AND l.entity = h.point
+WHERE h.end_date >= %(start)s AND h.start_date <= %(end)s
+ORDER BY h.start_date DESC, h.point
+"""
+
+# Pollen, Saharan dust and UV per model point and local day (Open-Meteo CAMS).
+_POLLEN_DUST_DAILY = """
+SELECT p.point, l.name, p.local_date, p.olive_pollen_mean, p.olive_pollen_max, p.olive_pollen_level,
+       p.grass_pollen_mean, p.grass_pollen_max, p.grass_pollen_level, p.dust_mean_ugm3, p.dust_max_ugm3,
+       p.is_dust_over_threshold, p.uv_index_max
+FROM gold.fct_pollen_dust_daily AS p
+LEFT JOIN gold.dim_locations AS l ON l.source = 'open_meteo' AND l.entity = p.point
+WHERE p.local_date BETWEEN %(start)s AND %(end)s
+ORDER BY p.local_date, p.point
+"""
+
+# Saharan dust episodes that overlap a range of days, newest first, with the PM10 of the stations during them.
+_DUST_EPISODES = """
+SELECT e.episode_id, e.start_date, e.end_date, e.days, e.peak_day, e.peak_point, l.name AS peak_point_name,
+       e.peak_dust_ugm3, e.mean_dust_ugm3, e.max_hourly_dust_ugm3, e.stations, e.station_pm10_ugm3,
+       e.baseline_pm10_ugm3, e.pm10_excess_ugm3, e.model_pm10_ugm3, e.model_bias_ugm3
+FROM gold.fct_dust_episodes AS e
+LEFT JOIN gold.dim_locations AS l ON l.source = 'open_meteo' AND l.entity = e.peak_point
+WHERE e.end_date >= %(start)s AND e.start_date <= %(end)s
+ORDER BY e.start_date DESC
+"""
+
+_DUST_PM10 = """
+SELECT d.station, l.name, d.model_point, d.dust_days, d.other_days, d.pm10_dust_days_ugm3, d.pm10_other_days_ugm3,
+       d.pm10_excess_ugm3, d.model_bias_dust_days_ugm3, d.model_bias_other_days_ugm3, d.first_day, d.last_day
+FROM gold.agg_dust_pm10_by_station AS d
+LEFT JOIN gold.dim_locations AS l ON l.source = 'eea_air_quality' AND l.entity = d.station
+ORDER BY d.pm10_excess_ugm3 DESC NULLS LAST, d.station
 """
 
 _EARTHQUAKES = """
@@ -423,6 +558,14 @@ class Warehouse:
         """The service of every stop on the latest day of its network, busiest first."""
         return self.db.fetch_all(_MOBILITY_STOPS, {"network": network})
 
+    def bike_stations(self) -> list[Row]:
+        """Every BiciPalma station on the latest day with values, by name."""
+        return self.db.fetch_all(_BIKE_STATIONS)
+
+    def bikes_hourly(self, start: date, end: date) -> list[Row]:
+        """The BiciPalma system hour by hour between two local days, oldest first."""
+        return self.db.fetch_all(_BIKES_HOURLY, {"start": start, "end": end})
+
     def series(self, source: str) -> list[Row]:
         """The daily series of a source with their names and coverage, by metric and name."""
         return self.db.fetch_all(_SERIES, {"source": source})
@@ -456,6 +599,26 @@ class Warehouse:
         """Population of every municipality per year in ``[from_year, to_year]``, oldest first."""
         return self.db.fetch_all(_POPULATION, {"from_year": from_year, "to_year": to_year})
 
+    def tourist_dwellings(self, start: date | None, end: date | None) -> list[Row]:
+        """Tourist dwellings of every municipality per reference month in ``[start, end]``, oldest first."""
+        return self.db.fetch_all(_TOURIST_DWELLINGS, {"start": start, "end": end})
+
+    def municipal_unemployment(self, start: date | None, end: date | None) -> list[Row]:
+        """Registered unemployment of every municipality per month in ``[start, end]`` (default: the last 12 months)."""
+        return self.db.fetch_all(_MUNICIPAL_UNEMPLOYMENT, {"start": start, "end": end})
+
+    def unemployment_seasonality(self, area: str | None) -> list[Row]:
+        """Winter against summer unemployment per year, of the island first, then of each municipality."""
+        return self.db.fetch_all(_UNEMPLOYMENT_SEASONALITY, {"area": area})
+
+    def bathing_waters(self, season: int | None) -> list[Row]:
+        """Every bathing water in one season (default: the latest), worst classified first."""
+        return self.db.fetch_all(_BATHING_WATERS, {"season": season})
+
+    def bathing_water_years(self) -> list[Row]:
+        """The island's bathing waters per season, oldest first."""
+        return self.db.fetch_all(_BATHING_WATER_YEARS)
+
     def human_pressure(self, start: date, end: date) -> list[Row]:
         """People present in Mallorca per day in ``[start, end]``, oldest first."""
         return self.db.fetch_all(_HUMAN_PRESSURE, {"start": start, "end": end})
@@ -483,6 +646,26 @@ class Warehouse:
     def sea_hourly(self, start: datetime, end: datetime) -> list[Row]:
         """Hourly sea conditions of the coastal points, oldest first."""
         return self.db.fetch_all(_SEA_HOURLY, {"start": start, "end": end})
+
+    def sea_temperature_daily(self, start: date, end: date) -> list[Row]:
+        """Satellite sea temperature of the coastal points per day in ``[start, end]``, oldest first."""
+        return self.db.fetch_all(_SEA_TEMPERATURE_DAILY, {"start": start, "end": end})
+
+    def marine_heatwaves(self, start: date, end: date) -> list[Row]:
+        """Marine heatwaves of the coastal points that overlap ``[start, end]``, newest first."""
+        return self.db.fetch_all(_MARINE_HEATWAVES, {"start": start, "end": end})
+
+    def pollen_dust_daily(self, start: date, end: date) -> list[Row]:
+        """Pollen, dust and UV of every model point per local day in ``[start, end]``."""
+        return self.db.fetch_all(_POLLEN_DUST_DAILY, {"start": start, "end": end})
+
+    def dust_episodes(self, start: date, end: date) -> list[Row]:
+        """Saharan dust episodes that overlap ``[start, end]``, newest first."""
+        return self.db.fetch_all(_DUST_EPISODES, {"start": start, "end": end})
+
+    def dust_pm10(self) -> list[Row]:
+        """PM10 of every official station on dust days and on the other days, largest excess first."""
+        return self.db.fetch_all(_DUST_PM10)
 
     def earthquakes(self, start: date, end: date) -> list[Row]:
         """Earthquakes located by the IGN in the range, newest first."""

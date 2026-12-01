@@ -29,9 +29,12 @@ sources:
       - {name: open_meteo_marine, identifier: observations, freshness: {warn_after: {count: 36, period: hour}, error_after: {count: 48, period: hour}, filter: "source = 'open_meteo_marine'"}}
       - {name: socib, identifier: observations, freshness: {warn_after: {count: 36, period: hour}, error_after: {count: 48, period: hour}, filter: "source = 'socib'"}}
       - {name: redmar, identifier: observations, freshness: {warn_after: {count: 36, period: hour}, error_after: {count: 48, period: hour}, filter: "source = 'redmar'"}}
+      - {name: noaa_oisst, identifier: observations, freshness: {warn_after: {count: 48, period: hour}, error_after: {count: 96, period: hour}, filter: "source = 'noaa_oisst'"}}
       - {name: redata, identifier: observations, freshness: {warn_after: {count: 36, period: hour}, error_after: {count: 48, period: hour}, filter: "source = 'redata'"}}
       - {name: emt_palma, identifier: observations, freshness: {warn_after: {count: 36, period: hour}, error_after: {count: 48, period: hour}, filter: "source = 'emt_palma'"}}
       - {name: ctm, identifier: observations, freshness: {warn_after: {count: 36, period: hour}, error_after: {count: 48, period: hour}, filter: "source = 'ctm'"}}
+      # Built from the snapshots the live poller keeps every 5 minutes: the daily run loads yesterday's hours.
+      - {name: bicipalma, identifier: observations, freshness: {warn_after: {count: 36, period: hour}, error_after: {count: 48, period: hour}, filter: "source = 'bicipalma'"}}
       - {name: aemet, identifier: observations, freshness: {warn_after: {count: 5, period: day}, error_after: {count: 5, period: day}, filter: "source = 'aemet'"}}
       - {name: dataestur, identifier: observations, freshness: {warn_after: {count: 40, period: day}, error_after: {count: 100, period: day}, filter: "source = 'dataestur'"}}
       - {name: water_reserves, identifier: observations, freshness: {warn_after: {count: 40, period: day}, error_after: {count: 100, period: day}, filter: "source = 'water_reserves'"}}
@@ -42,6 +45,12 @@ sources:
       - {name: goib_air_quality, identifier: observations, freshness: null}  # history only (2002 to June 2021)
       # One value per year, published in December: every run re-reads the last three years.
       - {name: ine_population, identifier: observations, freshness: {warn_after: {count: 400, period: day}, error_after: {count: 730, period: day}, filter: "source = 'ine_population'"}}
+      # Two counts a year, each published some six months after its reference month: every run re-reads three years.
+      - {name: ine_tourist_housing, identifier: observations, freshness: {warn_after: {count: 240, period: day}, error_after: {count: 400, period: day}, filter: "source = 'ine_tourist_housing'"}}
+      # A month is added to SEPE's yearly file 11-18 days after it ends; the daily runs see it 50 days on.
+      - {name: sepe_unemployment, identifier: observations, freshness: {warn_after: {count: 100, period: day}, error_after: {count: 120, period: day}, filter: "source = 'sepe_unemployment'"}}
+      # Samples only from April to September: the newest row is up to seven months old in spring, so the SLA is 240 days.
+      - {name: nayade, identifier: observations, freshness: {warn_after: {count: 200, period: day}, error_after: {count: 240, period: day}, filter: "source = 'nayade'"}}
       # The IPH comes out once a month, about two months late, and its days only change when a month is added.
       - {name: ibestat_iph, identifier: observations, freshness: {warn_after: {count: 40, period: day}, error_after: {count: 120, period: day}, filter: "source = 'ibestat_iph'"}}
       - name: entities

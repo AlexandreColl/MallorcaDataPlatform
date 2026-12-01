@@ -31,7 +31,7 @@ written in Spanish; this page is the English overview.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/architecture-dark.svg">
-  <img alt="Architecture: 16 open sources enter through Python connectors into bronze (MinIO); PySpark normalises them into silver (Delta Lake and Postgres); Python flags anomalies and proposes corrections; dbt builds gold in Postgres; the API, the web front end and Grafana serve it. Airflow orchestrates every step." src="docs/img/architecture.svg">
+  <img alt="Architecture: 19 open sources enter through Python connectors into bronze (MinIO); PySpark normalises them into silver (Delta Lake and Postgres); Python flags anomalies and proposes corrections; dbt builds gold in Postgres; the API, the web front end and Grafana serve it. Airflow orchestrates every step." src="docs/img/architecture.svg">
 </picture>
 
 The diagram is generated with `node scripts/architecture/diagram.mjs` (light and dark versions, Simple Icons logos).
@@ -111,34 +111,52 @@ source at all when nothing is missing ([ADR 0021](docs/adr/0021-solo-los-dias-qu
 
 | Connector | Status | Data | Key |
 |---|---|---|---|
-| [open_meteo](connectors/open_meteo/README.md) | ✅ | Air quality (CAMS) and weather, hourly, 6 towns | No |
+| [open_meteo](connectors/open_meteo/README.md) | ✅ | Air quality (CAMS), with olive and grass pollen, Saharan dust and UV, and weather, hourly, 6 towns | No |
 | [redata](connectors/redata/README.md) | ✅ v0.2.0 | Hourly electricity demand, daily generation mix and CO₂ of the Balearic system | No |
 | [socib](connectors/socib/README.md) | ✅ v0.2.1 | Real observations from 3 stations and 1 buoy (temperature, humidity, pressure, wind), hourly with the source's QC | No |
 | [redmar](connectors/redmar/README.md) | ✅ | Hourly sea level at the Palma and Alcúdia tide gauges of Puertos del Estado (REDMAR network, since 2009) | No |
+| [noaa_oisst](connectors/noaa_oisst/README.md) | ✅ | Daily satellite sea surface temperature (NOAA OISST v2.1, 0.25°) at 8 coastal points, since 1981 | No |
 | [ign](connectors/ign/README.md) | ✅ v0.2.2 | Earthquakes located by the IGN in Mallorca and the surrounding sea (magnitude, depth, epicentre) | No |
 | [emt_palma](connectors/emt_palma/README.md) | ✅ v0.2.3 | Scheduled buses and lines per stop and day (875 stops, static GTFS) | No |
 | [open_meteo_marine](connectors/open_meteo_marine/README.md) | ✅ v0.2.4 | Waves, sea temperature, currents and sea level (model) at 8 points along the coast | No |
 | [aemet](connectors/aemet/README.md) | ✅ v0.2.5 | Official daily values of AEMET's 33 stations in Mallorca (temperature, rain, humidity, wind, sunshine, pressure) | Yes |
 | [ctm](connectors/ctm/README.md) | ✅ | TIB buses, SFM train and metro scheduled per stop and day across the island (763 stops, static GTFS) | No |
-| [dataestur](connectors/dataestur/README.md) | ✅ | Monthly Balearic tourism: international tourists and their spending, hotel occupancy and Palma airport passengers | No |
+| [bicipalma](connectors/bicipalma/README.md) | ✅ | Free bikes (and e-bikes), docks and occupancy of the 106 BiciPalma stations, hour by hour, from the operator's GBFS feed polled every 5 minutes | No |
+| [dataestur](connectors/dataestur/README.md) | ✅ | Monthly Balearic tourism: international tourists and their spending, hotel occupancy, Palma airport passengers and cruise passengers of the Balearic ports | No |
 | [water_reserves](connectors/water_reserves/README.md) | ✅ | Groundwater reserves of Mallorca per aquifer and for the island, monthly (10 years for the island) | No |
 | [goib_air_quality](connectors/goib_air_quality/README.md) | ✅ history | Hourly NO₂, O₃, PM10, PM2.5, SO₂ and CO from 11 official stations in Mallorca, 2002 to June 2021 (the regional government's catalogue). Only with `make backfill` | No |
 | [eea_air_quality](connectors/eea_air_quality/README.md) | ✅ | Hourly NO₂, O₃, PM10, PM2.5, SO₂ and CO from 9 official stations in Mallorca (the regional network, through the EEA), verified since 2013 | No |
 | [aemet_warnings](connectors/aemet_warnings/README.md) | ✅ | AEMET weather warnings (rain, storms, wind, coastal…) per zone of Mallorca and hour, level 0 to 3 | Yes |
 | [ine_population](connectors/ine_population/README.md) | ✅ | Population of Mallorca's 53 municipalities on 1 January, by sex, from the INE register (since 1996) | No |
+| [ine_tourist_housing](connectors/ine_tourist_housing/README.md) | ✅ | Tourist dwellings and beds of Mallorca's 53 municipalities, two counts a year from INE's experimental statistic (since August 2020) | No |
+| [sepe_unemployment](connectors/sepe_unemployment/README.md) | ✅ | Registered unemployment of Mallorca's 53 municipalities each month, by sex and age and by sector, from SEPE (since 2006) | No |
+| [nayade](connectors/nayade/README.md) | ✅ | E. coli and enterococci of every sample of Mallorca's 87 bathing waters in season, with the bathing advice and the restrictions (Náyade, Spanish Ministry of Health, since 2023) | No |
 | [ibestat_iph](connectors/ibestat_iph/README.md) | ✅ | People present in Mallorca each day, residents plus visitors (Ibestat's Human Pressure Indicator, since 1997) | No |
 
 ### Open-Meteo
 
-One request per dataset with every location of the region. 10 hourly metrics (PM10, PM2.5, NO₂, O₃, EAQI,
-temperature, humidity, precipitation, wind, pressure). With `DAYS=1` that is 6 × 24 × 10 = 1,440 observations. This
-is model data, not station data.
+One request per dataset with every location of the region. 14 hourly metrics (PM10, PM2.5, NO₂, O₃, EAQI, olive and
+grass pollen, Saharan dust, UV, temperature, humidity, precipitation, wind, pressure). With `DAYS=1` that is
+6 × 24 × 14 = 2,016 observations. This is model data, not station data.
 
 The forecast API serves 92 days only, but `make backfill CONNECTORS=open_meteo` loads the earlier years: air quality
 comes from the same CAMS model (since 2013) and the weather from the archive of the same forecasts, which matches the
 live series hour by hour since November 2022 and is the ERA5 reanalysis before. So the SOCIB and EEA stations are
 compared with the model since 2017, like the SOCIB history. The bias changes level on 16-11-2022, the day the
 archive switches from ERA5 to the forecasts: at Cala Millor, from −0.92 to −1.54 °C in the daily mean temperature.
+
+**Pollen, Saharan dust and UV.** The same CAMS API serves dust since 2018, pollen since October 2020 (only in season
+until November 2023) and UV since August 2022; `available_since` keeps older windows from asking for them. In gold,
+`fct_pollen_dust_daily` gives the day's pollen level with the thresholds of the Spanish Aerobiology Network and
+`fct_dust_episodes` the **Saharan dust episodes**: consecutive days whose island mean dust reaches 25 µg/m³, half the
+EU daily PM10 limit. There were 24 from 2019 to 2026, with 44 days. During the 19 that have EEA stations, their PM10
+rises from 20 to 56 µg/m³ on average, and the CAMS PM10 falls 5.6 µg/m³ short (32 in March 2025, with 185 µg/m³ of
+dust in one hour): PM10 gaps filled with CAMS on a dust day come out low. Olive trees flower from April to June,
+peaking in May, and reach the moderate level mostly at Sóller and Inca, among the olive groves (a daily mean of 218
+grains/m³ at Sóller); at Palma almost never. The anomaly detectors skip these metrics: they are zero most of the time
+and their peaks are the events themselves. On the web, *Weather and environment* has the pollen season, the dust of
+the last year, the episodes and the dust at each station; in Grafana, dust against the station PM10 and an episodes
+table. [Details and real tests](connectors/open_meteo/README.md).
 
 ### Open-Meteo Marine
 
@@ -176,6 +194,34 @@ the density and the change since the previous register; the island total is the 
 web, the Mobility dashboard crosses the population with the stops of each municipality: on a weekday Palma has 186
 scheduled calls per 1,000 inhabitants and Manacor 27.
 [Details and real tests](connectors/ine_population/README.md).
+
+### INE (tourist dwellings)
+
+The tourist dwellings, their beds and the beds per dwelling of each municipality of Mallorca, from INE's
+experimental statistic that counts the listings of the main holiday rental platforms (table 39363, since August
+2020). The table covers all of Spain: the connector filters it to the 53 municipalities with one `tv` per
+municipality, and the download drops from 44 MB to 300 KB. There are two counts a year, but their months have moved
+(February and August until 2024; May and November since), so the dataset is `frequency: event`: no gaps rule, the
+other quality rules apply. In gold, `fct_tourist_dwellings` adds the change since the previous count and the weight
+against the register. On the web, the Mobility map has one more layer: in May 2026 the island had 14,756 tourist
+dwellings (27 % fewer than in August 2020); Pollença has 132 per 1,000 inhabitants and Palma 1.2.
+[Details and real tests](connectors/ine_tourist_housing/README.md).
+
+### SEPE (registered unemployment)
+
+The people registered as unemployed on the last working day of each month in each municipality of Mallorca, by
+sex and age and by sector, from SEPE's open data (one CSV a year since 2006, about 10 MB with the whole of Spain).
+Bronze keeps only the Balearic lines of the window's months, with the SHA-256 of the whole file. Since 2022 SEPE
+publishes every count from 1 to 4 as `<5`: it is stored as null, never as 5, and a new per-metric option of the
+core (`suppressed_below`) keeps the null and gaps rules from counting it as a failure. The months missing from
+the CSV (May to December 2013 and December 2020) come from the province's monthly PDF, checked line by line. In
+gold, `fct_unemployment_monthly` and
+`fct_unemployment_island_monthly` give the unemployment per 1,000 inhabitants, the year-on-year change and the
+anomaly against the same month, and `agg_unemployment_seasonality` winter against summer unemployment: almost
+50 % more in winter up to 2019 (1.49) and 14 % in 2025, after the 2022 labour reform. On the web, Tourism and
+resources correlates it with tourists, the airport and cruise passengers, and the Mobility map has an
+unemployment-per-inhabitant layer.
+[Details and real tests](connectors/sepe_unemployment/README.md).
 
 ### Ibestat (human pressure)
 
@@ -241,6 +287,24 @@ value a minute (about 60 KB a day instead of 5.4 MB) and averages per hour the o
   almost complete. An hour without a single good minute is stored as `missing`.
 - It replaces the SOCIB tide gauges, which stopped publishing in Mallorca between 2019 and 2024.
 
+### Satellite sea temperature (NOAA OISST)
+
+The daily sea surface temperature of NOAA OISST v2.1 (satellite, ships and buoys on a 0.25° grid) since September
+1981, at the sea cell nearest to each of the 8 coastal points of Open-Meteo Marine. It is read from NOAA
+CoastWatch's ERDDAP without a key: one 3 × 5 cell box per window instead of one request per point. The final value
+comes about 16 days late and the preliminary one the next day; they are two metrics, and gold takes the final one as
+soon as it exists. ERDDAP's time axis lacked 1,196 days (most of them in 1992-1998): the connector asks NOAA PSL's
+copy for them over OPeNDAP, and silver is complete, 16,507 days at the 8 points.
+
+In gold, `dim_sea_temperature_climatology` gives the usual temperature of each day of the year in 1991-2020 (11-day
+window and 31-day moving mean, as in Hobday et al., 2016) and `fct_sea_temperature_daily` the anomaly and the
+**marine heatwaves**: 5 or more days in a row above the 90th percentile, with gaps and islands. The mean anomaly goes
+from −0.48 °C in the eighties to +1.05 °C since 2020, and the heatwave days from 1.5 a year to 136. The 2026 heatwave
+off Palma lasted 131 days (15 June to 23 October), with 29.9 °C on 7 August, the highest value of the series. On the
+web, *Climate and water* puts the sea anomaly next to the air one; Grafana adds a table of heatwaves. Open-Meteo
+Marine comes out 0.2 to 0.6 °C warmer than the satellite, with r = 0.99.
+[Details and real tests](connectors/noaa_oisst/README.md).
+
 ### IGN (earthquakes)
 
 Earthquakes located by Spain's National Geographic Institute, read from EMSC's FDSN service (a standard, no key) in
@@ -266,6 +330,19 @@ The GTFS of the Consorci de Transports de Mallorca (no key, CC BY 4.0) with the 
 stops. Without `frequencies.txt`, each trip counts once per stop; seasonal timetables show up as services that end on
 31 October. In gold, `fct_island_transit_daily`; in Grafana, the same heat map as EMT. Real test: about 41,000 calls
 on a weekday, 35,000 on a Sunday; Palma's Estació Intermodal has 1,028 a day.
+
+### BiciPalma (public bikes)
+
+The first **live source**: the GBFS feed Nextbike publishes for BiciPalma (no key, CC0) only gives the state of right
+now, with no history. A separate DAG, `live_poll`, keeps the answer untouched in bronze every 5 minutes, without Spark
+(about 2 seconds and 75 MB per poll). The daily connector does not call the API: it reads those snapshots and writes,
+per station and hour, the mean, minimum and maximum of the free bikes and free docks, the e-bikes and the occupancy.
+The hours before the first poll do not count as gaps ([ADR 0026](docs/adr/0026-fuentes-en-vivo-sin-historico.md)).
+CityBikes gives the same numbers because it reads the same feed, so it is no fallback. In gold,
+`fct_bike_stations_hourly` and `fct_bike_stations_daily`; on the web, the 106 stations on the Mobility map with their
+card. Real test: 581 free bikes in the late afternoon, 23 % of them electric, and between 9 and 19 stations without a
+bike at some moment of each hour.
+[Details and real tests](connectors/bicipalma/README.md).
 
 ### Air quality (EEA)
 
@@ -302,6 +379,22 @@ change name every month, so the connector finds them on the page by the link tex
 `fct_water_reserves_monthly` compares each month with the mean of the same month in other years. Real test: August
 2026, 38 %, the lowest August in ten years (11.5 points below the mean).
 
+### Bathing waters (Náyade)
+
+Every sample of Mallorca's 87 bathing waters (113 sampling points) from April to September: *E. coli*, intestinal
+enterococci and the advice that came with it, plus the bathing restrictions. Náyade, the national system of the
+Spanish Ministry of Health, has no API: the connector reads its form pages, which answer without a session, and keeps
+the four seasons they show (since 2023). With no samples in winter it is an event source: seven months without data
+are not gaps. In gold, `fct_bathing_water_seasons` computes the class of the EU Directive 2006/7/EC (95th and 90th
+percentiles of the logarithms over four seasons) for each bathing water and season, with its change against the
+previous one, and `fct_bathing_water_island_yearly` the share of excellent waters: 73.6 % in 2024, 75.9 % in 2025
+and 79.3 % in 2026 (69 excellent, 16 good, 1 sufficient and 1 poor). The web draws them on a map of Climate and
+water, with each beach's card, and Grafana in three panels. The **official classification** of each point comes from
+the Ministry's yearly reports listed by Náyade (PDF, since 2012; the EEA did not answer):
+`fct_bathing_water_official_classes` has the series from 2012 to 2024, in which excellent points fall from 91-94 %
+(2012-2014) to 70 % (2022-2024), and in 2024 the computed class matches the official one in 75 of the 87 bathing
+waters. [Details and real tests](connectors/nayade/README.md).
+
 ### Dataestur (tourism)
 
 Four monthly tables from SEGITTUR's API (no key): international tourists (FRONTUR) and their spending (EGATUR) in the
@@ -311,6 +404,17 @@ treated as an error. It is the first monthly source: the core gained `frequency:
 months) and `min_days`, so the daily run always re-reads the last year and picks up revisions. In gold,
 `fct_tourism_monthly` with the spending per tourist and the year-on-year change; in Grafana, a panel with the last
 three years. Real test: ten years in one minute; August 2026, 2.6 M tourists (+2.6 %) and 4.8 M passengers in Palma.
+
+**Cruise passengers** come from the same API: Puertos del Estado's port traffic (`PUERTOS_DL`) for the Balearic port
+authority (APB), monthly since 2005, with cruise passengers, cruise calls and all passengers. It adds up the five
+ports (Palma is about two thirds) and does not split home-port from transit passengers. The APB itself publishes
+more detail, but as one PNG image per port and month; its figures match Dataestur's. They are the passengers each
+call declares, not an independent count (the press says they often come from the ship's capacity). Each table starts
+in a different year, and `first_month` keeps backfills from asking for months that do not exist (FRONTUR and EGATUR
+answer HTTP 500 before 2016). In gold, cruise passengers, calls and their year-on-year change in
+`fct_tourism_monthly`, and their anomaly against the same month in `fct_resources_monthly`; on the web and in
+Grafana, a panel of cruise passengers against the airport. Real test: August 2026, 393,270 cruise passengers (+7.4 %)
+in 122 calls.
 
 Adding a source (in Spanish): [docs/adding-a-connector.md](docs/adding-a-connector.md).
 
@@ -613,7 +717,7 @@ changes from the menu ([ADR 0024](docs/adr/0024-la-web-en-tres-idiomas.md)). The
 | **Inicio** (Home) | Five key figures against what is normal for each month (reserves, rain, tourists, electricity and temperature) and the map of stations and model points |
 | **Turismo y recursos** (Tourism and resources) | Tourists, airport and hotel occupancy; tourists against water reserves and electricity demand, and occupancy against spending, each series with its 12-month trend and its Pearson correlation (with and without the annual cycle) |
 | **Clima y agua** (Climate and water) | Reserves against the month's mean, the 18 aquifers, accumulated rain of each hydrological year and the temperature anomaly |
-| **Movilidad** (Mobility) | The island's population and service per 1,000 inhabitants; a map of the municipalities by density, service per inhabitant or 10-year growth; population since 1996; EMT and CTM scheduled service per day, a map of each stop's service and the busiest stops; a map of the bus, train and metro lines with their paths and departures |
+| **Movilidad** (Mobility) | The island's population and service per 1,000 inhabitants; a map of the municipalities by density, service per inhabitant or 10-year growth; population since 1996; EMT and CTM scheduled service per day, a map of each stop's service and the busiest stops; a map of the bus, train and metro lines with their paths and departures; the BiciPalma stations on the map (with their card on click), the network hour by hour and the stations that run out most |
 | **Tiempo y entorno** (Weather and environment) | Temperature by zone (AEMET's 33 stations interpolated over the island), AEMET warnings per zone (now and in the next 72 h), each source's temperature, air quality now (European index) with the table of stations, waves, episodes, earthquakes and model error |
 | **Explorador** (Explorer) | Any series of the platform day by day (source, metric and entity): mean, minimum and maximum, completeness, suspect values and days with anomalies; the selection stays in the address so it can be shared |
 | **Operación** (Operations) | The state of each source against its SLA, data governance (owner, licence and access), failing quality rules, anomalies per day and the latest corrections |
@@ -659,7 +763,7 @@ Each one answers a question and reads its dbt marts (one exposure per dashboard)
 | **Inicio** (Home) | The last month of water reserves, rain of the hydrological year, temperature and tourists, and the map of every georeferenced source (air, waves, AEMET, SOCIB, earthquakes and bus service) |
 | **Turismo y recursos** (Tourism and resources) | Tourists against water reserves and electricity demand; the anomalies against the same month, which remove seasonality; and a year-by-year evaluation (summer tourists against the fall of the reserves from March to September, with its correlation) |
 | **Clima y agua** (Climate and water) | Reserves against the month's mean, monthly rain and the aquifers' response, a table per hydrological year, temperature anomaly, accumulated rain and the state of the 18 aquifers |
-| **Movilidad** (Mobility) | EMT Palma and CTM scheduled service per day, a heat map per stop and the busiest stops |
+| **Movilidad** (Mobility) | EMT Palma and CTM scheduled service per day, a heat map per stop and the busiest stops; BiciPalma hour by hour |
 | **Tiempo y entorno** (Weather and environment) | An explorer for any metric by source and entity, with its anomalies as annotations, air quality, waves, model error against the stations, weather episodes and earthquakes |
 | **Operación** (Operations) | The health of each source and its SLA, detected anomalies, corrections (before and after), runs, quality rules and the completeness of each series |
 
@@ -726,6 +830,7 @@ Airflow, Spark or Java. The OpenAPI documentation is at http://localhost:8000/do
 | `GET /v1/sources`, `/v1/sources/{source}` | Each source with its last run, share of failures in 7 days, age of its newest value, its governance record (owner, licence, access, personal data) and its SLA with whether it is met |
 | `GET /v1/locations` | Each station, model point and stop with its coordinates, source and kind (the web map) |
 | `GET /v1/mobility/daily`, `/v1/mobility/stops`, `/v1/mobility/routes` | EMT and CTM scheduled service per day, each stop's service on the latest day, and each line with its path (GeoJSON) and departures |
+| `GET /v1/mobility/bike-stations`, `/v1/mobility/bikes/hourly` | Each BiciPalma station on the latest day (bikes, occupancy, hours empty or full) and the whole network hour by hour |
 | `GET /v1/weather/daily`, `/v1/weather/stations`, `/v1/weather/episodes`, `/v1/weather/model-bias` | Daily weather of each source, rain, wind or sea episodes, and model error against each station; `stations`: every station on the latest published day |
 | `GET /v1/air-quality/latest`, `/v1/sea/hourly`, `/v1/earthquakes` | The latest hour of air quality with its European index, hourly waves and earthquakes |
 | `GET /v1/sea/model-bias` | The wave model's error against each SOCIB buoy: bias, mean error, RMSE and correlation of the hourly significant height |

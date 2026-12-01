@@ -1,11 +1,23 @@
 // The figures of the mobility page: key figures, the rows of the municipalities, the stop layers and subtitles.
 
-import type { HumanPressureDay, MobilityDay, Municipality, PopulationYear, StopService, TransitRoute } from "../api";
+import type {
+  BikesHour,
+  BikeStation,
+  HumanPressureDay,
+  MobilityDay,
+  MunicipalUnemployment,
+  Municipality,
+  PopulationYear,
+  StopService,
+  TouristDwellings,
+  TransitRoute,
+} from "../api";
 import type { MapLayer } from "../components/PointMap";
 import { messages } from "../i18n";
 import { compact, dayName, dayShort, number, signed } from "./format";
 import type { Kpi } from "./kpis";
 import { busiestDay, change, islandTotals, type Service, serviceByMunicipality } from "./population";
+import { latestByMunicipality } from "./unemployment";
 
 /** The municipal register starts in 1996 (there was none in 1997). */
 export const FIRST_YEAR = 1996;
@@ -68,11 +80,24 @@ export interface MunicipalityRow {
   growth: number | null;
   service: Service;
   perThousand: number | null;
+  // The latest count of tourist dwellings (INE), twice a year.
+  dwellings: TouristDwellings | undefined;
+  // The latest month of registered unemployment (SEPE).
+  unemployment: MunicipalUnemployment | undefined;
 }
 
-/** One row per municipality: its latest register, the change in ten years and the service on the latest day. */
-export function municipalityRows(places: Municipality[], population: PopulationYear[], stops: StopService[], year: number) {
+/**
+ * One row per municipality: its latest register, the change in ten years, the service on the latest day and the
+ * tourist dwellings of the latest count and the registered unemployment of the latest month.
+ */
+export function municipalityRows(
+  places: Municipality[], population: PopulationYear[], stops: StopService[], year: number,
+  dwellings: TouristDwellings[] = [], unemployment: MunicipalUnemployment[] = [],
+) {
   const service = serviceByMunicipality(stops, places);
+  const month = dwellings.reduce((last, d) => (d.reference_month > last ? d.reference_month : last), "");
+  const counted = new Map(dwellings.filter((d) => d.reference_month === month).map((d) => [d.municipality, d]));
+  const unemployed = latestByMunicipality(unemployment);
   const of = (code: string, y: number) => population.find((p) => p.municipality === code && p.year === y);
   return places
     .map((place): MunicipalityRow => {
@@ -82,6 +107,8 @@ export function municipalityRows(places: Municipality[], population: PopulationY
         place, latest, service: own,
         growth: change(latest?.population, of(place.municipality, year - 10)?.population),
         perThousand: latest?.population ? (own.departures / latest.population) * 1000 : null,
+        dwellings: counted.get(place.municipality),
+        unemployment: unemployed.get(place.municipality),
       };
     })
     .sort((a, b) => (b.latest?.population ?? 0) - (a.latest?.population ?? 0));
@@ -126,4 +153,43 @@ export function stopLayers(stops: StopService[]): MapLayer[] {
       })),
     };
   });
+}
+
+/** BiciPalma's colour on the map and in the charts: orange, apart from the red EMT and the blue CTM. */
+export const BIKES = { label: "BiciPalma", color: "#ea580c" } as const;
+
+/**
+ * The BiciPalma stations of the latest day: sized by their working docks, with a card of their day (mean bikes,
+ * e-bikes, occupancy and the hours they ran out of bikes or of docks).
+ */
+export function bikeLayer(stations: BikeStation[]): MapLayer {
+  const m = messages().mobility;
+  const largest = Math.max(1, ...stations.map((s) => s.working_docks ?? 0));
+  return {
+    id: "bicipalma", label: BIKES.label, color: BIKES.color, radius: 2.2,
+    points: stations.map((s) => ({
+      lat: s.lat, lon: s.lon,
+      size: 0.6 + 1.4 * Math.sqrt((s.working_docks ?? 0) / largest),
+      popup: [
+        s.name ?? s.station,
+        m.bikePopup(number(s.bikes_available ?? 0, 1), number(s.ebikes_available ?? 0, 1)),
+        m.bikeOccupancy(number(s.occupancy_pct ?? 0), number(s.working_docks ?? 0)),
+        m.bikeEmptyFull(number(s.hours_empty), number(s.hours_full), number(s.hours_observed)),
+      ],
+    })),
+  };
+}
+
+/** The stations that ran out of bikes for the most hours on the latest day, then the fullest ones. */
+export function emptiestStations(stations: BikeStation[], n = 10): BikeStation[] {
+  return [...stations]
+    .sort((a, b) => b.hours_empty - a.hours_empty || b.hours_full - a.hours_full || (a.name ?? "").localeCompare(b.name ?? ""))
+    .slice(0, n);
+}
+
+/** Subtitle of the BiciPalma chart: the hours shown and the latest one. */
+export function bikesSubtitle(hours: BikesHour[] | null): string {
+  const m = messages().mobility;
+  const last = hours?.at(-1);
+  return last ? `${m.bikesIntro} ${m.bikesUpTo(dayName(last.local_date))}` : m.bikesIntro;
 }

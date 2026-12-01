@@ -18,32 +18,46 @@ from api.schemas import (
     AnomaliesDay,
     Anomaly,
     Aquifer,
+    BathingWaterSeason,
+    BathingWaterYear,
+    BikesHour,
+    BikeStation,
     ClimateMonth,
     Correction,
     CorrectionMethod,
     Detector,
     DetectorBenchmark,
+    DustEpisode,
+    DustPm10Station,
     Earthquake,
     ErrorResponse,
     Health,
     HumanPressureDay,
     Location,
+    MarineHeatwave,
     MobilityDay,
     ModelBias,
     Municipality,
+    MunicipalUnemployment,
     Observation,
     Page,
+    PollenDustDay,
     PopulationYear,
     QualityRule,
     ResourcesMonth,
     SeaHour,
+    SeaTemperatureDay,
+    SeaTemperatureMonth,
     Series,
     SeriesDay,
     Source,
     StationDay,
     StopService,
     TourismMonth,
+    TouristDwellings,
     TransitRoute,
+    UnemploymentMonth,
+    UnemploymentSeasonality,
     WarningZone,
     WaterReservesMonth,
     WaveModelBias,
@@ -61,9 +75,16 @@ router = APIRouter(
 CACHED_PATHS = (
     "/v1/water/reserves",
     "/v1/water/aquifers",
+    "/v1/water/bathing",
+    "/v1/water/bathing/island",
     "/v1/climate/monthly",
     "/v1/tourism/monthly",
+    "/v1/tourism/dwellings",
     "/v1/resources/monthly",
+    "/v1/unemployment/monthly",
+    "/v1/unemployment/municipalities",
+    "/v1/unemployment/seasonality",
+    "/v1/sea/temperature/monthly",
     "/v1/population",
     "/v1/municipalities",
 )
@@ -323,6 +344,31 @@ def water_aquifers(warehouse: WarehouseDep) -> list[Aquifer]:
     return [Aquifer(**row) for row in warehouse.aquifers()]
 
 
+@router.get("/water/bathing", tags=["monthly"])
+def bathing_waters(
+    warehouse: WarehouseDep,
+    season: Annotated[
+        int | None, Query(ge=2000, le=2100, description="Bathing season (year); default: the latest one loaded.")
+    ] = None,
+) -> list[BathingWaterSeason]:
+    """Every bathing water of Mallorca in one season, worst first (Náyade).
+
+    Its samples, worst E. coli and enterococci, restrictions and the class of the Bathing Water Directive computed on
+    that season and the three before it (a reproduction of the method, not the official classification).
+    """
+    return [BathingWaterSeason(**row) for row in warehouse.bathing_waters(season)]
+
+
+@router.get("/water/bathing/island", tags=["monthly"])
+def bathing_water_years(warehouse: WarehouseDep) -> list[BathingWaterYear]:
+    """The bathing waters of Mallorca per season: how many in each class and the share of excellent ones (Náyade).
+
+    Since 2012 each season also has the official classes of the sampling points (the ministry's yearly report),
+    and from 2024 how many computed classes agree with them.
+    """
+    return [BathingWaterYear(**row) for row in warehouse.bathing_water_years()]
+
+
 @router.get("/climate/monthly", tags=["monthly"])
 def climate_monthly(warehouse: WarehouseDep, from_: FromMonth = None, to: ToMonth = None) -> list[ClimateMonth]:
     """Rainfall and temperature of the AEMET stations per month, with anomalies and the hydrological year."""
@@ -366,6 +412,19 @@ def mobility_routes(
     return [TransitRoute(**row) for row in warehouse.mobility_routes(network)]
 
 
+@router.get("/mobility/bike-stations", tags=["mobility"])
+def bike_stations(warehouse: WarehouseDep) -> list[BikeStation]:
+    """Every BiciPalma station on the latest day with values: mean bikes and docks, occupancy, hours empty or full."""
+    return [BikeStation(**row) for row in warehouse.bike_stations()]
+
+
+@router.get("/mobility/bikes/hourly", tags=["mobility"])
+def bikes_hourly(warehouse: WarehouseDep, from_: FromDay = None, to: ToDay = None) -> list[BikesHour]:
+    """The whole BiciPalma system hour by hour (default: the last 7 days): bikes, docks and stations empty or full."""
+    start, end = _days(from_, to, DEFAULT_DAYS)
+    return [BikesHour(**row) for row in warehouse.bikes_hourly(start, end)]
+
+
 @router.get("/weather/daily", tags=["environment"])
 def weather_daily(
     warehouse: WarehouseDep, language: LanguageDep, from_: FromDay = None, to: ToDay = None
@@ -397,6 +456,46 @@ def warnings(warehouse: WarehouseDep, start: Start = None, end: End = None) -> l
     now = datetime.now(UTC)
     start, end = _window(start or now, end or now + timedelta(days=WARNINGS_AHEAD_DAYS))
     return [WeatherWarning(**row) for row in warehouse.warnings(start, end)]
+
+
+@router.get("/unemployment/monthly", tags=["monthly"])
+def unemployment_monthly(
+    warehouse: WarehouseDep, from_: FromMonth = None, to: ToMonth = None
+) -> list[UnemploymentMonth]:
+    """Registered unemployment of Mallorca per month, by sex, age and sector (SEPE; default: every month).
+
+    A month is published some two weeks after it ends. Since 2022 SEPE publishes every count from 1 to 4 as `<5`.
+    """
+    return [UnemploymentMonth(**row) for row in warehouse.monthly("unemployment", from_, to)]
+
+
+@router.get("/unemployment/municipalities", tags=["monthly"])
+def municipal_unemployment(
+    warehouse: WarehouseDep, from_: FromMonth = None, to: ToMonth = None
+) -> list[MunicipalUnemployment]:
+    """Registered unemployment of every municipality of Mallorca per month (SEPE; default: the last 12 months)."""
+    return [MunicipalUnemployment(**row) for row in warehouse.municipal_unemployment(from_, to)]
+
+
+@router.get("/unemployment/seasonality", tags=["monthly"])
+def unemployment_seasonality(
+    warehouse: WarehouseDep,
+    area: Annotated[
+        str | None,
+        Query(pattern=r"^(mallorca|07\d{3})$", description="`mallorca` or an INE municipality code (default: all)."),
+    ] = None,
+) -> list[UnemploymentSeasonality]:
+    """Winter (November-February) against summer (June-September) unemployment per year, island first (SEPE)."""
+    return [UnemploymentSeasonality(**row) for row in warehouse.unemployment_seasonality(area)]
+
+
+@router.get("/tourism/dwellings", tags=["monthly"])
+def tourist_dwellings(warehouse: WarehouseDep, from_: FromMonth = None, to: ToMonth = None) -> list[TouristDwellings]:
+    """Tourist dwellings of every municipality of Mallorca per reference month (INE; default: every count).
+
+    The INE counts the holiday rental listings twice a year, some six months after the month it counts.
+    """
+    return [TouristDwellings(**row) for row in warehouse.tourist_dwellings(from_, to)]
 
 
 @router.get("/warnings/zones", tags=["environment"])
@@ -459,11 +558,65 @@ def air_quality_latest(warehouse: WarehouseDep) -> list[AirQualityNow]:
     return [AirQualityNow(**row) for row in warehouse.air_quality_latest()]
 
 
+@router.get("/air-quality/pollen-dust", tags=["environment"])
+def pollen_dust(warehouse: WarehouseDep, from_: FromDay = None, to: ToDay = None) -> list[PollenDustDay]:
+    """Olive and grass pollen, Saharan dust and UV of every model point per day (default: the last 365 days).
+
+    CAMS model (Open-Meteo): dust since 2018, pollen since October 2020 (only in its season until November 2023), UV
+    since August 2022. The pollen level is that of the daily mean, with the thresholds of the Red Española de
+    Aerobiología.
+    """
+    start, end = _days(from_, to, 365)
+    return [PollenDustDay(**row) for row in warehouse.pollen_dust_daily(start, end)]
+
+
+@router.get("/air-quality/dust-episodes", tags=["environment"])
+def dust_episodes(warehouse: WarehouseDep, from_: FromDay = None, to: ToDay = None) -> list[DustEpisode]:
+    """Saharan dust episodes that overlap the range, newest first, with the station PM10 (default: the last 3 years).
+
+    A dust day is one whose mean CAMS dust over the island's model points reaches 25 µg/m³ (half the EU daily PM10
+    limit). The PM10 of the EEA stations during the episode is compared with theirs on the days without dust around it.
+    """
+    start, end = _days(from_, to, 3 * 365)
+    return [DustEpisode(**row) for row in warehouse.dust_episodes(start, end)]
+
+
+@router.get("/air-quality/dust-pm10", tags=["environment"])
+def dust_pm10(warehouse: WarehouseDep) -> list[DustPm10Station]:
+    """What Saharan dust adds to the PM10 of each EEA station, and how the CAMS model errs on dust days and the rest."""
+    return [DustPm10Station(**row) for row in warehouse.dust_pm10()]
+
+
 @router.get("/sea/hourly", tags=["environment"])
 def sea_hourly(warehouse: WarehouseDep, start: Start = None, end: End = None) -> list[SeaHour]:
     """Hourly waves and sea temperature at the coastal points (default: the last 7 days)."""
     start, end = _window(start, end)
     return [SeaHour(**row) for row in warehouse.sea_hourly(start, end)]
+
+
+@router.get("/sea/temperature/daily", tags=["environment"])
+def sea_temperature_daily(warehouse: WarehouseDep, from_: FromDay = None, to: ToDay = None) -> list[SeaTemperatureDay]:
+    """Satellite sea temperature of the coastal points per day, with its anomaly (default: the last 90 days).
+
+    NOAA OISST v2.1: the last two weeks are preliminary values, replaced by the final ones as they are published.
+    """
+    start, end = _days(from_, to, 90)
+    return [SeaTemperatureDay(**row) for row in warehouse.sea_temperature_daily(start, end)]
+
+
+@router.get("/sea/temperature/monthly", tags=["monthly"])
+def sea_temperature_monthly(
+    warehouse: WarehouseDep, from_: FromMonth = None, to: ToMonth = None
+) -> list[SeaTemperatureMonth]:
+    """The sea around Mallorca per month since 1981: temperature, anomaly against 1991-2020 and heatwave days."""
+    return [SeaTemperatureMonth(**row) for row in warehouse.monthly("sea_temperature", from_, to)]
+
+
+@router.get("/sea/heatwaves", tags=["environment"])
+def marine_heatwaves(warehouse: WarehouseDep, from_: FromDay = None, to: ToDay = None) -> list[MarineHeatwave]:
+    """Marine heatwaves of the coastal points that overlap the range, newest first (default: the last 365 days)."""
+    start, end = _days(from_, to, 365)
+    return [MarineHeatwave(**row) for row in warehouse.marine_heatwaves(start, end)]
 
 
 @router.get("/earthquakes", tags=["environment"])

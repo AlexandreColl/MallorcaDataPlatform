@@ -11,6 +11,8 @@ DAYS ?= 1
 REGION ?= mallorca
 # true: skip the days a successful run already loaded; false: download the whole window again.
 ONLY_MISSING ?= true
+# Days per run of `make backfill` (at most the connector's max_days).
+CHUNK_DAYS ?= 365
 
 comma := ,
 empty :=
@@ -20,7 +22,7 @@ CONNECTORS_JSON := $(subst $(space),$(comma),$(CONNECTORS_JSON))
 RUN_CONF := {"connectors": $(CONNECTORS_JSON), "days": $(DAYS), "region": "$(REGION)", "only_missing": $(ONLY_MISSING)}
 
 .DEFAULT_GOAL := help
-.PHONY: help init build up down clean ps logs run run-local connectors test lint typecheck sqlfluff sqlfluff-fix format dbt dbt-full-refresh psql e2e detect evaluate correct evaluate-corrections silver-history silver-changes silver-maintain backfill new-connector record-fixtures api-role api-test web-types minio-pipeline-user screenshots tf-check tf-fmt
+.PHONY: help init build up down clean ps logs run run-local poll connectors test lint typecheck sqlfluff sqlfluff-fix format dbt dbt-full-refresh psql e2e detect evaluate correct evaluate-corrections silver-history silver-changes silver-maintain backfill new-connector record-fixtures api-role api-test web-types minio-pipeline-user screenshots tf-check tf-fmt
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -57,11 +59,14 @@ run: ## Trigger the DAG (only missing days): make run CONNECTORS=open_meteo,reda
 run-local: ## Run the pipeline without Airflow (CLI inside the image)
 	$(COMPOSE) exec airflow-scheduler python -m core.cli run --connectors $(subst $(comma),$(space),$(CONNECTORS)) --days $(DAYS) --region $(REGION)
 
+poll: ## Keep the current state of the live sources in bronze now (the live_poll DAG does it every 5 min)
+	$(COMPOSE) exec airflow-scheduler python -m core.cli poll --region $(REGION)
+
 detect: ## Flag anomalies in the recent silver values: make detect DAYS=30 (at least rescore_days)
 	$(COMPOSE) exec airflow-scheduler python -m core.cli detect --days $(DAYS)
 
-backfill: ## Load a past date range, one run per year: make backfill CONNECTORS=aemet START=2016-09-01 END=2026-08-31
-	$(COMPOSE) exec airflow-scheduler python -m core.cli backfill --connectors $(subst $(comma),$(space),$(CONNECTORS)) --start $(START) --end $(END) --region $(REGION)
+backfill: ## Load a past date range, one run per year: make backfill CONNECTORS=aemet START=2016-09-01 END=2026-08-31 [CHUNK_DAYS=365]
+	$(COMPOSE) exec airflow-scheduler python -m core.cli backfill --connectors $(subst $(comma),$(space),$(CONNECTORS)) --start $(START) --end $(END) --chunk-days $(CHUNK_DAYS) --region $(REGION)
 
 api-role: ## Create or update the read-only API role on an existing postgres volume (idempotent)
 	$(COMPOSE) exec -T postgres bash /docker-entrypoint-initdb.d/02-api-reader.sh

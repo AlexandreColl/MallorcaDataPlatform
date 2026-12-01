@@ -36,12 +36,18 @@ models:
     description: SOCIB weather stations and buoy (observation), hourly.
   - name: stg_redmar__observations
     description: Puertos del Estado tide gauges of Palma and Alcúdia (observation), hourly sea level.
+  - name: stg_noaa_oisst__observations
+    description: NOAA OISST v2.1 satellite sea temperature at 8 coastal cells (observation), daily, final and preliminary.
   - name: stg_aemet__observations
     description: AEMET official stations (observation), daily.
   - name: stg_redata__observations
     description: REData Balearic electric system, hourly demand and daily generation and CO2.
   - name: stg_emt_palma__observations
     description: EMT Palma scheduled service per stop, daily.
+  - name: stg_bicipalma__observations
+    description: >-
+      BiciPalma public bikes per station and UTC hour: mean, minimum and maximum of the free bikes and free docks, mean
+      e-bikes and occupancy, summed up from the 5-minute snapshots of the operator's GBFS feed.
   - name: stg_ctm__observations
     description: CTM island network (TIB buses, SFM trains, metro) scheduled service per stop, daily.
   - name: stg_dataestur__observations
@@ -56,6 +62,18 @@ models:
     description: AEMET warnings (Meteoalerta), one row per zone, phenomenon and hour with its level (0 to 3).
   - name: stg_ine_population__observations
     description: INE municipal register, the population of each municipality of Mallorca on 1 January, by sex.
+  - name: stg_ine_tourist_housing__observations
+    description: >-
+      INE experimental statistic of tourist dwellings, the dwellings, beds and beds per dwelling listed on the
+      holiday rental platforms in each municipality of Mallorca, twice a year.
+  - name: stg_sepe_unemployment__observations
+    description: >-
+      SEPE registered unemployment, the people registered as unemployed in each municipality of Mallorca per
+      month, by sex and age band and by sector. Counts from 1 to 4 ("<5") are null.
+  - name: stg_nayade__observations
+    description: >-
+      Náyade (Ministerio de Sanidad), every sample of the bathing waters of Mallorca per sampling point and day:
+      E. coli, intestinal enterococci (cfu/100 ml) and the advice given with it, plus the bathing restrictions.
   - name: stg_ibestat_iph__observations
     description: Ibestat Human Pressure Indicator, the people present in Mallorca each day (residents plus visitors).
   - name: stg_ign__observations

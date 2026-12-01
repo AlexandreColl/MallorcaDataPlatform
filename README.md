@@ -28,7 +28,7 @@ parámetros extrae las fuentes elegidas, comprueba su calidad y lo deja todo lis
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/architecture-dark.svg">
-  <img alt="Arquitectura: 16 fuentes abiertas entran por conectores en Python a bronze (MinIO); PySpark las normaliza en silver (Delta Lake y Postgres); Python marca anomalías y propone correcciones; dbt construye gold en Postgres; la API, la web y Grafana lo sirven. Airflow orquesta cada paso." src="docs/img/architecture.svg">
+  <img alt="Arquitectura: 19 fuentes abiertas entran por conectores en Python a bronze (MinIO); PySpark las normaliza en silver (Delta Lake y Postgres); Python marca anomalías y propone correcciones; dbt construye gold en Postgres; la API, la web y Grafana lo sirven. Airflow orquesta cada paso." src="docs/img/architecture.svg">
 </picture>
 
 El diagrama se genera con `node scripts/architecture/diagram.mjs` (versión clara y oscura, logos de Simple Icons).
@@ -108,28 +108,33 @@ días que ninguna carga correcta ha cubierto, desde el primero que falta, y si n
 
 | Conector | Estado | Datos | Clave |
 |---|---|---|---|
-| [open_meteo](connectors/open_meteo/README.md) | ✅ | Calidad del aire (CAMS) y meteorología, horario, 6 localidades | No |
+| [open_meteo](connectors/open_meteo/README.md) | ✅ | Calidad del aire (CAMS), con polen de olivo y gramíneas, polvo sahariano y UV, y meteorología, horario, 6 localidades | No |
 | [redata](connectors/redata/README.md) | ✅ v0.2.0 | Demanda eléctrica horaria, mix de generación y CO₂ diarios del sistema balear | No |
 | [socib](connectors/socib/README.md) | ✅ v0.2.1 | Observaciones reales de 3 estaciones y 1 boya (temperatura, humedad, presión, viento), horarias con QC de la fuente | No |
 | [redmar](connectors/redmar/README.md) | ✅ | Nivel del mar horario en los mareógrafos de Palma y Alcúdia de Puertos del Estado (red REDMAR, desde 2009) | No |
+| [noaa_oisst](connectors/noaa_oisst/README.md) | ✅ | Temperatura diaria de la superficie del mar por satélite (NOAA OISST v2.1, 0,25°) en 8 puntos de la costa, desde 1981 | No |
 | [ign](connectors/ign/README.md) | ✅ v0.2.2 | Sismos localizados por el IGN en Mallorca y el mar que la rodea (magnitud, profundidad, epicentro) | No |
 | [emt_palma](connectors/emt_palma/README.md) | ✅ v0.2.3 | Autobuses programados y líneas por parada y día (875 paradas, GTFS estático) | No |
 | [open_meteo_marine](connectors/open_meteo_marine/README.md) | ✅ v0.2.4 | Oleaje, temperatura del mar, corrientes y nivel del mar (modelo) en 8 puntos de la costa | No |
 | [aemet](connectors/aemet/README.md) | ✅ v0.2.5 | Valores diarios oficiales de 33 estaciones de AEMET en Mallorca (temperatura, lluvia, humedad, viento, sol, presión) | Sí |
 | [ctm](connectors/ctm/README.md) | ✅ | Autobuses TIB, tren SFM y metro programados por parada y día en toda la isla (763 paradas, GTFS estático) | No |
-| [dataestur](connectors/dataestur/README.md) | ✅ | Turismo mensual de Baleares: turistas internacionales y gasto, ocupación hotelera y pasajeros del aeropuerto de Palma | No |
+| [bicipalma](connectors/bicipalma/README.md) | ✅ | Bicis libres (y eléctricas), anclajes y ocupación de las 106 estaciones de BiciPalma, hora a hora, desde el GBFS del operador sondeado cada 5 minutos | No |
+| [dataestur](connectors/dataestur/README.md) | ✅ | Turismo mensual de Baleares: turistas internacionales y gasto, ocupación hotelera, pasajeros del aeropuerto de Palma y cruceristas de los puertos de la APB | No |
 | [water_reserves](connectors/water_reserves/README.md) | ✅ | Reservas de agua subterránea de Mallorca por acuífero y de la isla, mensuales (10 años de la isla) | No |
 | [goib_air_quality](connectors/goib_air_quality/README.md) | ✅ histórico | NO₂, O₃, PM10, PM2.5, SO₂ y CO horarios de 11 estaciones oficiales de Mallorca, de 2002 a junio de 2021 (catálogo del Govern). Solo con `make backfill` | No |
 | [eea_air_quality](connectors/eea_air_quality/README.md) | ✅ | NO₂, O₃, PM10, PM2.5, SO₂ y CO horarios de 9 estaciones oficiales de Mallorca (red del Govern, vía la EEA), verificados desde 2013 | No |
 | [aemet_warnings](connectors/aemet_warnings/README.md) | ✅ | Avisos meteorológicos de AEMET (lluvias, tormentas, viento, costeros…) por zona de Mallorca y hora, del nivel 0 al 3 | Sí |
 | [ine_population](connectors/ine_population/README.md) | ✅ | Población de los 53 municipios de Mallorca a 1 de enero, por sexo, del padrón del INE (desde 1996) | No |
+| [ine_tourist_housing](connectors/ine_tourist_housing/README.md) | ✅ | Viviendas turísticas y plazas de los 53 municipios de Mallorca, dos recuentos al año de la estadística experimental del INE (desde agosto de 2020) | No |
+| [sepe_unemployment](connectors/sepe_unemployment/README.md) | ✅ | Paro registrado de los 53 municipios de Mallorca cada mes, por sexo y edad y por sector, del SEPE (desde 2006) | No |
+| [nayade](connectors/nayade/README.md) | ✅ | E. coli y enterococos de cada muestra de las 87 aguas de baño de Mallorca en temporada, con el aviso de baño y las restricciones (Náyade, Ministerio de Sanidad, desde 2023) | No |
 | [ibestat_iph](connectors/ibestat_iph/README.md) | ✅ | Personas presentes en Mallorca cada día, residentes más visitantes (Indicador de Presión Humana del Ibestat, desde 1997) | No |
 
 ### Open-Meteo
 
-Una petición por dataset con todas las localidades de la región. 10 métricas horarias
-(PM10, PM2.5, NO₂, O₃, EAQI, temperatura, humedad, precipitación, viento, presión).
-Con `DAYS=1` son 6 × 24 × 10 = 1.440 observaciones. Son datos de modelo, no de estación.
+Una petición por dataset con todas las localidades de la región. 14 métricas horarias
+(PM10, PM2.5, NO₂, O₃, EAQI, polen de olivo y de gramíneas, polvo sahariano, UV, temperatura, humedad, precipitación,
+viento, presión). Con `DAYS=1` son 6 × 24 × 14 = 2.016 observaciones. Son datos de modelo, no de estación.
 
 La API de previsión solo sirve 92 días, pero `make backfill CONNECTORS=open_meteo` carga los años anteriores: la
 calidad del aire sale del mismo modelo CAMS (desde 2013) y la meteorología del archivo de las mismas previsiones, que
@@ -137,6 +142,19 @@ coincide hora a hora con la serie en vivo desde noviembre de 2022 y es el reaná
 de SOCIB y de la EEA se comparan con el modelo desde 2017, como el histórico de SOCIB. El sesgo cambia de nivel el
 16-11-2022, el día que el archivo pasa de ERA5 a las previsiones: en Cala Millor, de −0,92 a −1,54 °C en la
 temperatura media diaria.
+
+**Polen, polvo sahariano y UV.** La misma API de CAMS sirve el polvo desde 2018, el polen desde octubre de 2020 (solo
+en temporada hasta noviembre de 2023) y el UV desde agosto de 2022; `available_since` evita pedirlos antes. En gold,
+`fct_pollen_dust_daily` da el nivel de polen del día con los umbrales de la Red Española de Aerobiología y
+`fct_dust_episodes` los **episodios de polvo sahariano**: días seguidos con la media de polvo de la isla en 25 µg/m³
+o más, la mitad del límite diario de PM10. Hubo 24 de 2019 a 2026, con 44 días. Durante los 19 que tienen estaciones
+de la EEA, su PM10 sube de 20 a 56 µg/m³ de media, y el PM10 de CAMS se queda 5,6 µg/m³ por debajo (32 en el de marzo
+de 2025, con 185 µg/m³ de polvo en una hora): los huecos de PM10 que se rellenan con CAMS un día de polvo salen bajos.
+El olivo florece de abril a junio con el pico en mayo, y llega al nivel moderado sobre todo en Sóller e Inca, entre
+olivares (218 granos/m³ de media un día en Sóller); en Palma casi nunca. Los detectores de anomalías no puntúan
+estas métricas: son cero casi siempre y sus picos son el fenómeno. En la web, *Tiempo y entorno* tiene la temporada
+de polen, el polvo del último año, los episodios y el polvo en cada estación; en Grafana, el polvo frente al PM10 de
+las estaciones y una tabla de episodios. [Detalle y pruebas reales](connectors/open_meteo/README.md).
 
 ### Open-Meteo Marine
 
@@ -174,6 +192,33 @@ densidad y el cambio frente al padrón anterior; el total de la isla es la suma 
 dashboard de Movilidad cruza la población con las paradas de cada municipio: Palma tiene 186 pasos programados por
 cada 1.000 habitantes en un día laborable y Manacor, 27.
 [Detalle y pruebas reales](connectors/ine_population/README.md).
+
+### INE (viviendas turísticas)
+
+Las viviendas turísticas, sus plazas y las plazas por vivienda de cada municipio de Mallorca, de la estadística
+experimental del INE que cuenta los anuncios de las principales plataformas de alquiler (tabla 39363, desde agosto
+de 2020). La tabla cubre toda España: el conector la filtra a los 53 municipios con un `tv` por municipio, y la
+descarga baja de 44 MB a 300 KB. Hay dos recuentos al año, pero sus meses han cambiado (febrero y agosto hasta 2024;
+mayo y noviembre desde entonces), así que el conjunto es `frequency: event`: sin regla de huecos y con las demás
+reglas de calidad. En gold, `fct_tourist_dwellings` añade el cambio frente al recuento anterior y el peso frente al
+padrón. En la web, el mapa de Movilidad tiene una capa más: en mayo de 2026 había 14.756 viviendas turísticas en la
+isla (un 27 % menos que en agosto de 2020); Pollença tiene 132 por cada 1.000 habitantes y Palma, 1,2.
+[Detalle y pruebas reales](connectors/ine_tourist_housing/README.md).
+
+### SEPE (paro registrado)
+
+Las personas en paro registrado el último día hábil de cada mes en cada municipio de Mallorca, por sexo y edad y
+por sector, de los datos abiertos del SEPE (un CSV por año desde 2006, de unos 10 MB con toda España). Bronze guarda
+solo las líneas de Baleares de los meses de la ventana, con el SHA-256 del fichero entero. Desde 2022 el SEPE
+publica toda cifra de 1 a 4 como `<5`: se guarda como nulo, nunca como 5, y una opción nueva del core por métrica
+(`suppressed_below`) evita que las reglas de nulos y de huecos lo cuenten como fallo. Los meses que faltan en el
+CSV (mayo a diciembre de 2013 y diciembre de 2020) salen del PDF mensual de la provincia, comprobado fila a fila.
+En gold, `fct_unemployment_monthly` y
+`fct_unemployment_island_monthly` dan el paro por 1.000 habitantes, el interanual y la anomalía frente al mismo
+mes, y `agg_unemployment_seasonality` el paro de invierno frente al de verano: casi un 50 % más en invierno hasta
+2019 (1,49) y un 14 % en 2025, tras la reforma laboral de 2022. En la web, Turismo y recursos lo correlaciona con
+turistas, aeropuerto y cruceristas, y el mapa de Movilidad tiene una capa de paro por habitante.
+[Detalle y pruebas reales](connectors/sepe_unemployment/README.md).
 
 ### Ibestat (presión humana)
 
@@ -242,6 +287,24 @@ buenos.
   ficheros están casi completos. Una hora sin ningún minuto bueno se guarda como `missing`.
 - Sustituye a los mareógrafos de SOCIB, que dejaron de publicar en Mallorca entre 2019 y 2024.
 
+### Temperatura del mar por satélite (NOAA OISST)
+
+La temperatura diaria de la superficie del mar de NOAA OISST v2.1 (satélite, barcos y boyas en una rejilla de 0,25°)
+desde septiembre de 1981, en la celda de mar más cercana a cada uno de los 8 puntos de costa de Open-Meteo Marine.
+Se lee del ERDDAP de NOAA CoastWatch sin clave: una caja de 3 × 5 celdas por ventana en lugar de una petición por
+punto. El dato definitivo llega unos 16 días tarde y el provisional al día siguiente; son dos métricas, y gold toma
+el definitivo en cuanto existe. Al eje de tiempo de ERDDAP le faltaban 1.196 días (casi todos de 1992-1998): el
+conector los pide a la copia de NOAA PSL por OPeNDAP, y silver queda completo, 16.507 días en los 8 puntos.
+
+En gold, `dim_sea_temperature_climatology` da la temperatura habitual de cada día del año en 1991-2020 (ventana de
+11 días y media móvil de 31, como Hobday et al., 2016) y `fct_sea_temperature_daily` la anomalía y las **olas de
+calor marinas**: 5 días seguidos o más por encima del percentil 90, con islas y huecos. La anomalía media pasa de
+−0,48 °C en los ochenta a +1,05 °C desde 2020, y los días de ola de calor, de 1,5 al año a 136. La ola de 2026 frente
+a Palma duró 131 días (del 15 de junio al 23 de octubre), con 29,9 °C el 7 de agosto, el valor más alto de la serie.
+En la web, *Clima y agua* pone la anomalía del mar junto a la del aire; en Grafana hay además una tabla de olas de
+calor. Open-Meteo Marine resulta entre 0,2 y 0,6 °C más cálido que el satélite, con r = 0,99.
+[Detalle y pruebas reales](connectors/noaa_oisst/README.md).
+
 ### IGN (sismos)
 
 Sismos localizados por el Instituto Geográfico Nacional, leídos del servicio FDSN de EMSC (estándar, sin clave)
@@ -267,6 +330,19 @@ paradas de la isla. Sin `frequencies.txt`, cada viaje cuenta una vez por parada;
 como servicios que acaban el 31 de octubre. En gold, `fct_island_transit_daily`; en Grafana, la misma mancha de
 calor que EMT. Prueba real: unos 41.000 pasos en un día laborable, 35.000 en domingo; la Estació Intermodal de
 Palma tiene 1.028 al día.
+
+### BiciPalma (bici pública)
+
+La primera **fuente en vivo**: el GBFS que Nextbike publica para BiciPalma (sin clave, CC0) solo da el estado de
+ahora, sin histórico. Un DAG aparte, `live_poll`, guarda cada 5 minutos la respuesta tal cual en bronze, sin Spark
+(unos 2 segundos y 75 MB por sondeo). El conector diario no llama a la API: lee esas instantáneas y escribe, por
+estación y hora, la media, el mínimo y el máximo de las bicis y de los anclajes libres, las eléctricas y la
+ocupación. Las horas anteriores al primer sondeo no cuentan como huecos
+([ADR 0026](docs/adr/0026-fuentes-en-vivo-sin-historico.md)). CityBikes da los mismos números porque lee el mismo
+feed, así que no sirve de respaldo. En gold, `fct_bike_stations_hourly` y `fct_bike_stations_daily`; en la web, las
+106 estaciones en el mapa de Movilidad con su ficha. Prueba real: 581 bicis libres a media tarde, un 23 % eléctricas,
+y entre 9 y 19 estaciones sin bicis en algún momento de cada hora.
+[Detalle y pruebas reales](connectors/bicipalma/README.md).
 
 ### Calidad del aire (EEA)
 
@@ -301,6 +377,22 @@ ficheros cambian de nombre cada mes, así que el conector los busca en la págin
 reservas son estacionales, `fct_water_reserves_monthly` compara cada mes con la media del mismo mes de otros años.
 Prueba real: agosto de 2026, 38 %, el agosto más bajo de los diez años (11,5 puntos por debajo de la media).
 
+### Aguas de baño (Náyade)
+
+Cada muestra de las 87 aguas de baño de Mallorca (113 puntos de muestreo) de abril a septiembre: *E. coli*,
+enterococos intestinales y el aviso que la acompaña, y las restricciones del baño. Náyade, el sistema nacional del
+Ministerio de Sanidad, no tiene API: el conector lee sus páginas de formularios, que responden sin sesión, y guarda
+las cuatro temporadas que enseña (desde 2023). Sin muestras en invierno, la fuente es de eventos: siete meses sin
+datos no son huecos. En gold, `fct_bathing_water_seasons` calcula la clase de la directiva europea 2006/7/CE
+(percentiles 95 y 90 de los logaritmos de cuatro temporadas) de cada agua de baño y temporada, con su cambio frente a
+la anterior, y `fct_bathing_water_island_yearly` el porcentaje de excelentes: 73,6 % en 2024, 75,9 % en 2025 y
+79,3 % en 2026 (69 excelentes, 16 buenas, 1 suficiente y 1 insuficiente). La web lo pinta en un mapa de Clima y
+agua, con la ficha de cada playa, y Grafana en tres paneles. La **clasificación oficial** de cada punto sale de los
+informes anuales de Sanidad que lista Náyade (PDF, desde 2012; la EEA no respondía): `fct_bathing_water_official_classes`
+da la serie de 2012 a 2024, en la que los puntos excelentes bajan del 91-94 % (2012-2014) al 70 % (2022-2024), y en
+2024 la clase calculada coincide con la oficial en 75 de las 87 aguas de baño.
+[Detalle y pruebas reales](connectors/nayade/README.md).
+
 ### Dataestur (turismo)
 
 Cuatro tablas mensuales de la API de SEGITTUR (sin clave): turistas internacionales (FRONTUR) y su gasto (EGATUR)
@@ -310,6 +402,16 @@ como error. Es la primera fuente mensual: el núcleo gana `frequency: 1mo` (huec
 `min_days`, para que la ejecución diaria relea siempre el último año y recoja las revisiones. En gold,
 `fct_tourism_monthly` con el gasto por turista y la variación interanual; en Grafana, un panel con los últimos tres
 años. Prueba real: diez años en un minuto; agosto de 2026, 2,6 M turistas (+2,6 %) y 4,8 M pasajeros en Palma.
+
+Los **cruceristas** salen de la misma API: el tráfico portuario de Puertos del Estado (`PUERTOS_DL`) para la
+Autoritat Portuària de Balears, mensual desde 2005, con pasajeros de crucero, escalas y pasajeros totales. Es la
+suma de sus cinco puertos (Palma es unos dos tercios), sin separar base y tránsito. La propia APB publica más
+detalle, pero como una imagen PNG por puerto y mes; sus cifras coinciden con las de Dataestur. Son los pasajeros
+que declara cada escala, no un recuento independiente (según la prensa, a menudo salen de la capacidad del barco).
+Cada tabla empieza en un año distinto y `first_month` evita pedir meses que no existen (FRONTUR y EGATUR responden
+HTTP 500 antes de 2016). En gold, los cruceristas, sus escalas y su variación interanual en
+`fct_tourism_monthly`, y su anomalía frente al mismo mes en `fct_resources_monthly`; en la web y en Grafana, un
+panel de cruceristas frente al aeropuerto. Prueba real: agosto de 2026, 393.270 cruceristas (+7,4 %) en 122 escalas.
 
 Añadir una fuente: [docs/adding-a-connector.md](docs/adding-a-connector.md).
 
@@ -614,7 +716,7 @@ Grafana. Está en castellano, catalán e inglés: el idioma va en la dirección 
 | **Inicio** | Cinco cifras clave frente a lo normal de cada mes (reservas, lluvia, turistas, electricidad y temperatura) y el mapa de estaciones y puntos de modelo |
 | **Turismo y recursos** | Turistas, aeropuerto y ocupación hotelera; turistas frente a reservas de agua y a demanda eléctrica, y ocupación frente a gasto, cada serie con su tendencia de 12 meses y su correlación de Pearson (con y sin el ciclo anual) |
 | **Clima y agua** | Reservas frente a la media del mes, los 18 acuíferos, lluvia acumulada de cada año hidrológico y anomalía de temperatura |
-| **Movilidad** | Población de la isla y servicio por cada 1.000 habitantes; mapa de los municipios por densidad, servicio por habitante o crecimiento en 10 años; población desde 1996; servicio programado de EMT y CTM por día, mapa del servicio de cada parada y paradas con más servicio; mapa de las líneas de autobús, tren y metro con su recorrido y sus salidas |
+| **Movilidad** | Población de la isla y servicio por cada 1.000 habitantes; mapa de los municipios por densidad, servicio por habitante o crecimiento en 10 años; población desde 1996; servicio programado de EMT y CTM por día, mapa del servicio de cada parada y paradas con más servicio; mapa de las líneas de autobús, tren y metro con su recorrido y sus salidas; estaciones de BiciPalma en el mapa (con su ficha al pulsarlas), la red hora a hora y las estaciones que más se vacían |
 | **Tiempo y entorno** | Temperatura por zonas (las 33 estaciones de AEMET interpoladas sobre la isla), avisos de AEMET por zona (ahora y en las próximas 72 h), temperatura de cada fuente, calidad del aire ahora (índice europeo) con la tabla de estaciones, oleaje, episodios, sismos y error del modelo |
 | **Explorador** | Cualquier serie de la plataforma día a día (fuente, métrica y entidad): media, mínimo y máximo, completitud, valores sospechosos y días con anomalías; la selección queda en la dirección para compartirla |
 | **Operación** | Estado de cada fuente frente a su SLA, gobierno del dato (dueño, licencia y acceso), reglas de calidad que fallan, anomalías por día y últimas correcciones |
@@ -660,7 +762,7 @@ superior. Cada uno responde a una pregunta y lee sus marts de dbt (un exposure p
 | **Inicio** | El último mes de reservas hídricas, lluvia del año hidrológico, temperatura y turistas, y el mapa de todas las fuentes georreferenciadas (aire, oleaje, AEMET, SOCIB, sismos y servicio de bus) |
 | **Turismo y recursos** | Turistas frente a reservas de agua y demanda eléctrica; las anomalías frente al mismo mes, que quitan la estacionalidad; y una evaluación año a año (turistas de verano frente a la caída de las reservas de marzo a septiembre, con su correlación) |
 | **Clima y agua** | Reservas frente a la media del mes, lluvia mensual y respuesta de los acuíferos, tabla por año hidrológico, anomalía de temperatura, lluvia acumulada y el estado de los 18 acuíferos |
-| **Movilidad** | Servicio programado de EMT Palma y CTM por día, mapa de calor por parada y paradas con más servicio |
+| **Movilidad** | Servicio programado de EMT Palma y CTM por día, mapa de calor por parada y paradas con más servicio; BiciPalma hora a hora |
 | **Tiempo y entorno** | Explorador de cualquier métrica por fuente y entidad, con sus anomalías como anotaciones, calidad del aire, oleaje, error del modelo frente a las estaciones, episodios meteorológicos y sismos |
 | **Operación** | Salud de cada fuente, anomalías detectadas, correcciones (antes y después), ejecuciones, reglas de calidad y completitud de cada serie |
 
@@ -727,6 +829,7 @@ imagen, pequeña: sin Airflow, Spark ni Java. La documentación OpenAPI está en
 | `GET /v1/sources`, `/v1/sources/{source}` | Cada fuente con su última ejecución, % de fallos en 7 días, antigüedad del último dato, su ficha de gobierno (dueño, licencia, acceso, datos personales) y su SLA con si se cumple |
 | `GET /v1/locations` | Cada estación, punto de modelo y parada con coordenadas, su fuente y su tipo (el mapa de la web) |
 | `GET /v1/mobility/daily`, `/v1/mobility/stops`, `/v1/mobility/routes` | Servicio programado de EMT y CTM por día, el de cada parada en el último día y cada línea con su recorrido (GeoJSON) y sus salidas |
+| `GET /v1/mobility/bike-stations`, `/v1/mobility/bikes/hourly` | Cada estación de BiciPalma en el último día (bicis, ocupación, horas sin bicis o llena) y toda la red hora a hora |
 | `GET /v1/weather/daily`, `/v1/weather/stations`, `/v1/weather/episodes`, `/v1/weather/model-bias` | Tiempo diario de cada fuente, episodios de lluvia, viento o mar, y error del modelo frente a cada estación; `stations`: cada estación en el último día publicado |
 | `GET /v1/air-quality/latest`, `/v1/sea/hourly`, `/v1/earthquakes` | Última hora de calidad del aire con su índice europeo, oleaje por hora y sismos |
 | `GET /v1/sea/model-bias` | Error del modelo de oleaje frente a cada boya de SOCIB: sesgo, error medio, RMSE y correlación de la altura significativa hora a hora |
