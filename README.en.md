@@ -31,7 +31,7 @@ written in Spanish; this page is the English overview.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/architecture-dark.svg">
-  <img alt="Architecture: 19 open sources enter through Python connectors into bronze (MinIO); PySpark normalises them into silver (Delta Lake and Postgres); Python flags anomalies and proposes corrections; dbt builds gold in Postgres; the API, the web front end and Grafana serve it. Airflow orchestrates every step." src="docs/img/architecture.svg">
+  <img alt="Architecture: 21 open sources enter through Python connectors into bronze (MinIO); PySpark normalises them into silver (Delta Lake and Postgres); Python flags anomalies and proposes corrections; dbt builds gold in Postgres; the API, the web front end and Grafana serve it. Airflow orchestrates every step." src="docs/img/architecture.svg">
 </picture>
 
 The diagram is generated with `node scripts/architecture/diagram.mjs` (light and dark versions, Simple Icons logos).
