@@ -87,6 +87,13 @@ flowchart LR
 | quality | `fct_anomaly_evaluations` (contrato) | ejecución, fuente, detector y tipo de fallo del benchmark de anomalías (`make evaluate`): fallos inyectados, detectados y precisión, con la ejecución más reciente de cada fuente marcada |
 | quality | `fct_observations_corrected` | serie y hora de las estaciones desde la primera corrección: valor original, corregido y `value` (el corregido donde lo hay), con método, apoyo, sesgo y confianza |
 
+## Registro de cada build
+
+Al terminar, `dbt build` deja una fila en `ops.dbt_runs` (hook `on-run-end`, macro `record_dbt_run`): si era un build
+completo o una selección, cuántos nodos pasaron, avisaron, fallaron y se omitieron, y cuáles fallaron o avisaron con
+su mensaje. Tres alertas de Grafana leen esa tabla. Los demás comandos (`docs generate`, `source freshness`...) no
+registran nada. Un build que muere antes de acabar no deja fila: lo cubre la alerta *Gold sin reconstruir*.
+
 ## Incrementales
 
 Silver guarda `updated_at`, que cambia al insertar una fila o al cambiar su contenido. Es la marca de agua:
@@ -171,6 +178,11 @@ no en Grafana ni en la API. `tests/test_data_model_docs.py` comprueba que esta l
   `dbt_expectations.expect_column_values_to_be_between` y `expect_column_pair_values_A_to_be_greater_than_B`.
 - Singulares: completitud entre 0 y 1, que toda fuente de silver tenga su fila en `dim_sources` y que toda fuente
   tenga sus textos en cada idioma de `dim_source_texts`.
+- **Severidad**: un test en error omite todo lo que depende de su modelo, así que se reserva para los datos rotos
+  (clave duplicada, valor nulo). Una fuente de silver sin su fila en `dim_sources` solo avisa
+  (`assert_every_source_is_described` y el `relationships` de `fct_observations`): en noviembre de 2026 una fuente
+  aún en desarrollo dejó sin reconstruir los marts de tiempo y `source_health`. Que todo conector tenga su fila
+  lo exige `tests/test_freshness_sla.py` en CI.
 - **Unit tests** de dbt (datos de entrada fijos y salida esperada, sin depender del warehouse):
   - `eaqi_band_is_the_worst_pollutant`: la banda del índice europeo es la del peor contaminante.
   - `earthquake_distance_and_latest_revision`: distancia Haversine (1° de latitud = 111,2 km) y que un sismo

@@ -179,6 +179,23 @@ CREATE TABLE IF NOT EXISTS ops.ingestion_runs (
     error          text,
     PRIMARY KEY (run_id, source)
 );
+-- One row per `dbt build`, written by dbt itself when it ends (dbt/macros/record_dbt_run.sql, on-run-end), so the alerts
+-- see a failed test or a model that stopped being built. A build that dies before it ends (no connection, a compilation
+-- error) leaves no row: the alert on the age of the last complete build covers it.
+CREATE TABLE IF NOT EXISTS ops.dbt_runs (
+    invocation_id  text        PRIMARY KEY,
+    full_build     boolean     NOT NULL,  -- false: only a selection of the project was built (--select, --exclude...)
+    succeeded      boolean     NOT NULL,  -- no node failed (warnings do not count)
+    passed         integer     NOT NULL,
+    warned         integer     NOT NULL,
+    failed         integer     NOT NULL,
+    skipped        integer     NOT NULL,  -- nodes not built because something before them failed
+    -- The nodes that failed or warned: [{"node", "type", "status", "failures", "message"}].
+    problems       jsonb       NOT NULL,
+    started_at     timestamptz NOT NULL,
+    finished_at    timestamptz NOT NULL DEFAULT now()
+);
+
 -- Warehouses created before v0.16.2 only accept running, success and failed.
 DO $$
 BEGIN

@@ -68,7 +68,11 @@ run_dag() {
     echo "  $run_id: ${state:-queued}"
     case "$state" in
       success) return 0 ;;
-      failed) echo "DAG run $run_id failed"; return 1 ;;
+      failed)
+        # The watcher task fails the run when any task failed: say which ones, and what each connector recorded.
+        echo "DAG run $run_id failed in: $(sql airflow "select string_agg(distinct task_id, ' ') from task_instance where dag_id='$DAG_ID' and run_id='$run_id' and state='failed'")"
+        check_runs "$run_id" || true
+        return 1 ;;
     esac
     sleep 10
   done
@@ -76,7 +80,6 @@ run_dag() {
 }
 
 suffix=$(date +%s)
-run_dag "e2e_first_$suffix"
 sources=$(grep -o '"connectors": *\[[^]]*\]' <<<"$CONF" | grep -o '"[a-z_]*"' | tr -d '"' | grep -v connectors)
 
 # A connector may fail only because its upstream API is down (connection errors, timeouts, 5xx) or has stopped
@@ -106,14 +109,13 @@ check_runs() {
   [[ -n "$succeeded" ]] || { echo "no connector succeeded in $run_id"; return 1; }
 }
 
+run_dag "e2e_first_$suffix"
 check_runs "e2e_first_$suffix"
 first_ok=$succeeded
 
-# Detection and corrections run with ALL_DONE after the ingestion: their own failure would not fail the DAG run.
-for task in detect_anomalies correct_values; do
-  state=$(sql airflow "select state from task_instance where dag_id='$DAG_ID' and run_id='e2e_first_$suffix' and task_id='$task'")
-  [[ "$state" == success ]] || { echo "task $task: ${state:-missing}"; false; }
-done
+# dbt records its own builds, which the Grafana alerts read: this one was complete and without failures.
+dbt_run=$(sql warehouse "select full_build and succeeded from ops.dbt_runs order by finished_at desc limit 1")
+[[ "$dbt_run" == t ]] || { echo "ops.dbt_runs: last build complete and correct = ${dbt_run:-no row}"; false; }
 # One day of data is too little for most detectors to flag anything: the count is shown, not required.
 echo "anomalies by detector: $(sql warehouse "select coalesce(string_agg(detector || '=' || n, ' '), 'none') from (select detector, count(*) as n from silver.anomalies group by 1 order by 1) as a")"
 gold_1=$(sql warehouse "select count(*) from gold.fct_observations")

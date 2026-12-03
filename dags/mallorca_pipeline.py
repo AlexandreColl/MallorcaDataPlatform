@@ -13,6 +13,8 @@ Trigger with a config such as:
 * One mapped task per connector; a failing source does not stop the others, and dbt still
   builds gold with whatever loaded. Runs are visible in `ops.ingestion_runs` and Grafana: `failed` is our side,
   `unavailable` a source that was down (its task is skipped after the retries, and the run stays green).
+* Any task that fails on our side turns the run red (`watcher`), although the tasks after it still run: Airflow only
+  looks at the last task, and gold is built after a failed ingestion too.
 * It runs every day by itself (`MDP_SCHEDULE`, default `@daily`, without catch-up): after the computer was off, the
   scheduler starts the pending run as soon as Airflow is back, once.
 * With `only_missing` (default) a connector does not download again the days a successful run already loaded: it
@@ -38,6 +40,7 @@ from typing import Any
 
 import pendulum
 from airflow.sdk import Asset, Param, TriggerRule, dag, get_current_context, task
+from airflow.sdk.exceptions import AirflowFailException
 
 from core.config import Settings, available_regions
 from core.connectors import registry
@@ -91,6 +94,17 @@ def _task_outcome(connector: str, exc: Exception, *, retries_left: bool) -> Exce
     if action == "fail":
         return AirflowFailException(error)
     return None
+
+
+@task(trigger_rule=TriggerRule.ONE_FAILED, retries=0)
+def watcher() -> None:
+    """Fail the run when any task failed; skipped when none did.
+
+    The state of a run is that of its last tasks, and `dbt_build` runs (and succeeds) after a failed ingestion,
+    detection or correction. A source that is down does not count: its task is skipped, not failed.
+    """
+    msg = "a task of this run failed: see the red ones"
+    raise AirflowFailException(msg)
 
 
 @dag(
@@ -213,7 +227,12 @@ def mallorca_pipeline() -> None:
         return DBT_COMMAND
 
     connectors = resolve_connectors()
-    ingest.expand(connector=connectors) >> detect_anomalies(connectors) >> correct_values(connectors) >> dbt_build()
+    ingested = ingest.expand(connector=connectors)
+    detected = detect_anomalies(connectors)
+    corrected = correct_values(connectors)
+    built = dbt_build()
+    ingested >> detected >> corrected >> built
+    [connectors, ingested, detected, corrected, built] >> watcher()
 
 
 mallorca_pipeline()

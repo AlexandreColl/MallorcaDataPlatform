@@ -792,9 +792,9 @@ years, so only indicative):
 
 ### Alerts
 
-Four alert rules provisioned from `dashboards/provisioning/alerting/alerting.yml`. They are evaluated every 5 minutes
-and each source (or rule) is a separate alert. Three read only the operational tables (`ops.ingestion_runs`,
-`quality.check_results`), so they fire even if dbt does not run. The SLA rule also reads the catalogue of sources
+Seven alert rules provisioned from `dashboards/provisioning/alerting/alerting.yml`. They are evaluated every 5 minutes
+and each source (or rule) is a separate alert. All but one read only the operational tables (`ops.ingestion_runs`,
+`quality.check_results`, `ops.dbt_runs`), so they fire even if dbt does not run. The SLA rule also reads the catalogue of sources
 and `gold.source_health`:
 
 | Alert | When it fires |
@@ -803,6 +803,9 @@ and `gold.source_health`:
 | **Fuente sin ejecución correcta** (no successful run) | An active source (with data from the last year) has had no successful run for more than 36 h. A history backfill does not count |
 | **Fuente fuera de su SLA** (SLA breached) | An active source misses the SLA in its catalogue entry: its newest value is older than agreed, or it has fewer successful runs in 7 days than agreed ([data governance](docs/data-governance.md)) |
 | **Regla de calidad en rojo** (quality rule turned red) | A rule passed in the previous check and fails in the latest. Rules that always fail (the gaps of a source with known outages) do not fire |
+| **Build de dbt fallido** (failed dbt build) | The last complete build ended with a model or a test in error. One alert per node: whatever depends on it was not rebuilt |
+| **Test de dbt en aviso** (dbt test warning) | A test with severity `warn` found rows in the last complete build, such as a source without its row in `dim_sources` |
+| **Gold sin reconstruir** (gold not rebuilt) | Sources load, but there is no complete and correct build in the last 36 h (also when dbt dies before it ends) |
 
 Firing alerts show in the *Alertas* panel of Operación. To receive them on **Telegram**, optionally:
 
@@ -817,7 +820,8 @@ end-to-end test. One message arrives per rule and source when an alert fires, an
 every 12 h while it is still firing.
 
 The names of the sources come from dbt's `dim_sources` seed, which is also their governance record (owner, licence,
-access and SLA). A test checks that every source in silver has its row.
+access and SLA). A Python test requires in CI that every connector has its row. In the
+warehouse dbt only warns about a source without one, so it does not block the marts of the others.
 
 ## REST API
 

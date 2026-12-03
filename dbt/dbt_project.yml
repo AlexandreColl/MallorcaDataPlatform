@@ -51,6 +51,10 @@ vars:
   # because its reference months are irregular: its rows are series of a municipality, so it is not listed here.
   event_sources: ["ign", "aemet_warnings"]
 
+# Every `dbt build` leaves its outcome in ops.dbt_runs, which the Grafana alerts read.
+on-run-end:
+  - "{{ record_dbt_run(results) }}"
+
 seeds:
   mallorca:
     +schema: gold

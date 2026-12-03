@@ -140,9 +140,9 @@ Sustituidas y rechazadas:
 | Atributo | Mecanismo |
 |---|---|
 | Idempotencia | Claves deterministas, `MERGE` y upsert con `IS DISTINCT FROM`, recalcular y reemplazar ventanas; E2E con doble ejecución |
-| Resiliencia | Tareas aisladas por fuente, reintentos solo para cortes, catch-up, `all_done` |
+| Resiliencia | Tareas aisladas por fuente, reintentos solo para cortes, catch-up, `all_done` (y `watcher`, que deja en rojo una ejecución con fallos propios) |
 | Auditabilidad | Bronze versionado, historial y Change Data Feed de Delta, `run_id` en cada fila, calidad y correcciones en tablas propias |
-| Observabilidad | `ops.ingestion_runs`, `quality.check_results`, alertas de Grafana con aviso por Telegram, linaje OpenLineage |
+| Observabilidad | `ops.ingestion_runs`, `quality.check_results`, `ops.dbt_runs`, alertas de Grafana con aviso por Telegram, linaje OpenLineage |
 | Coste | 0 en local; en AWS, el lake cuesta céntimos al mes (presupuesto de 2 USD y 1 GB como máximo por consulta en Athena) y el gasto real es el cómputo siempre encendido ([sección 5](#5-trade-offs-costes-y-escalado)) |
 | Seguridad | Roles de Postgres de solo lectura, claves en `.env` fuera del repo, IAM sin comodines, buckets privados, cifrados y solo TLS |
 | Extensibilidad | Contrato de conector, YAML de métricas y reglas, staging de dbt de una línea con una macro común |

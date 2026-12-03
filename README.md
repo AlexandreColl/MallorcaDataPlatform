@@ -62,7 +62,8 @@ resumen:
   si al final falla, dbt reconstruye gold con lo que sí cargó y el fallo queda en `ops.ingestion_runs` con el tipo de
   error. Si lo que falla es la fuente (no responde, da 5xx o aún no ha publicado), la tarea se omite en vez de fallar
   y la ejecución queda como `unavailable`, aparte de los fallos propios (`failed`)
-  ([ADR 0022](docs/adr/0022-fuente-caida-no-es-un-fallo.md)).
+  ([ADR 0022](docs/adr/0022-fuente-caida-no-es-un-fallo.md)). Un fallo propio en cualquier tarea sí pone en rojo la
+  ejecución del DAG (tarea `watcher`), aunque gold se construya después.
   La siguiente ejecución de esa fuente **recupera los días perdidos**: su ventana empieza el día después de
   su última carga correcta (hasta `catch_up_days`; un hueco más largo, en ejecuciones extra hasta `recover_days`
   donde la API guarda histórico), y no vuelve a pedir los días que ya cargó (`only_missing`). El E2E distingue una API caída o una fuente que ha dejado de
@@ -790,9 +791,9 @@ Pearson, pocos años, así que orientativas):
 
 ### Alertas
 
-Cuatro reglas de alerta provisionadas desde `dashboards/provisioning/alerting/alerting.yml`. Se evalúan cada 5
-minutos y cada fuente (o regla) es una alerta aparte. Tres leen solo las tablas operativas (`ops.ingestion_runs`,
-`quality.check_results`), así que avisan aunque dbt no corra. La del SLA lee además el catálogo de fuentes y
+Siete reglas de alerta provisionadas desde `dashboards/provisioning/alerting/alerting.yml`. Se evalúan cada 5
+minutos y cada fuente (o regla) es una alerta aparte. Todas menos una leen solo las tablas operativas
+(`ops.ingestion_runs`, `quality.check_results`, `ops.dbt_runs`), así que avisan aunque dbt no corra. La del SLA lee además el catálogo de fuentes y
 `gold.source_health`:
 
 | Alerta | Cuándo salta |
@@ -801,6 +802,9 @@ minutos y cada fuente (o regla) es una alerta aparte. Tres leen solo las tablas 
 | **Fuente sin ejecución correcta** | Una fuente activa (con datos del último año) lleva más de 36 h sin una ejecución correcta. Un backfill de histórico no cuenta |
 | **Fuente fuera de su SLA** | Una fuente activa no cumple el SLA de su ficha: su último dato es más antiguo de lo acordado o tiene menos cargas correctas en 7 días de las acordadas ([gobierno del dato](docs/data-governance.md)) |
 | **Regla de calidad en rojo** | Una regla pasó en el chequeo anterior y falla en el último. Las que fallan siempre (los huecos de una fuente con cortes conocidos) no avisan |
+| **Build de dbt fallido** | El último build completo terminó con un modelo o un test en error. Una alerta por nodo: lo que depende de él no se ha reconstruido |
+| **Test de dbt en aviso** | Un test con severidad `warn` encontró filas en el último build completo, por ejemplo una fuente sin su fila en `dim_sources` |
+| **Gold sin reconstruir** | Las fuentes cargan, pero no hay un build completo y correcto en las últimas 36 h (también si dbt muere antes de acabar) |
 
 Las alertas activas aparecen en el panel *Alertas* de Operación. Para recibirlas en **Telegram**, opcional:
 
@@ -815,7 +819,8 @@ un mensaje por regla y fuente cuando salta una alerta, otro cuando se resuelve, 
 activa.
 
 Los nombres de las fuentes salen del seed `dim_sources` de dbt, que es también su ficha de gobierno (dueño, licencia,
-acceso y SLA). Un test comprueba que toda fuente de silver tiene su fila.
+acceso y SLA). Un test de Python exige en CI que todo conector tenga su fila. En el warehouse, dbt
+solo avisa de una fuente sin ella, para que no bloquee los marts de las demás.
 
 ## API REST
 
