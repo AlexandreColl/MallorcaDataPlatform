@@ -59,7 +59,7 @@ llega a las dos pilas.
 | Pieza | Pila local | Databricks |
 |---|---|---|
 | Orquestación | Airflow, `mallorca_pipeline` | Lakeflow Job (`databricks/databricks.yml`), horario en pausa |
-| Fuentes | 16 | 2, las que no piden clave: Open-Meteo y la EEA |
+| Fuentes | 21 | 2, las que no piden clave: Open-Meteo y la EEA |
 | bronze | MinIO, con versionado del bucket | Volume de Unity Catalog y Auto Loader a `mallorca.bronze.payloads` |
 | silver | `MERGE` en Delta y upsert en Postgres | `MERGE` en `mallorca.silver.observations`, con las mismas reglas de calidad |
 | gold | dbt en Postgres | Cuatro tablas diarias en Databricks SQL, entre ellas el sesgo del modelo CAMS frente a las estaciones |

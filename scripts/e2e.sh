@@ -6,13 +6,21 @@ set -euo pipefail
 
 COMPOSE=${COMPOSE:-docker compose}
 DAG_ID=mallorca_pipeline
-CONNECTORS='"open_meteo", "open_meteo_marine", "redata", "socib", "redmar", "noaa_oisst", "ign", "emt_palma", "ctm", "dataestur", "water_reserves", "eea_air_quality", "ine_population", "ine_tourist_housing", "sepe_unemployment", "nayade", "ibestat_iph"'
+CONNECTORS="open_meteo open_meteo_marine redata socib redmar noaa_oisst ign emt_palma ctm dataestur water_reserves
+  eea_air_quality ine_population ine_tourist_housing sepe_unemployment nayade ibestat_iph"
 # AEMET needs an API key: it joins the E2E only when .env has one (in CI, the AEMET_API_KEY repository secret).
-if grep -Eq '^AEMET_API_KEY=.+' .env 2>/dev/null; then CONNECTORS+=', "aemet", "aemet_warnings"'; fi
+if grep -Eq '^AEMET_API_KEY=.+' .env 2>/dev/null; then CONNECTORS+=" aemet aemet_warnings"; fi
+# Connectors whose source refuses this machine (e2e.yml: NOAA blocks the GitHub runners). Space-separated.
+SKIP_CONNECTORS=${SKIP_CONNECTORS:-}
+connectors_json=""
+for connector in $CONNECTORS; do
+  if [[ " $SKIP_CONNECTORS " == *" $connector "* ]]; then echo "skipping $connector (SKIP_CONNECTORS)"; continue; fi
+  connectors_json+="${connectors_json:+, }\"$connector\""
+done
 # only_missing false: the second run must load the same window again, to prove it duplicates nothing.
-CONF=${CONF:-"{\"connectors\": [$CONNECTORS], \"days\": 1, \"region\": \"mallorca\", \"only_missing\": false}"}
-# Per DAG run. 19 connectors take ~15 min on a CI runner, plus a few more when an upstream is down and its task
-# spends its retries and backoff before it is skipped as unavailable (NOAA's ERDDAP, unreachable from the runner).
+CONF=${CONF:-"{\"connectors\": [$connectors_json], \"days\": 1, \"region\": \"mallorca\", \"only_missing\": false}"}
+# Per DAG run. 18 connectors take ~15 min on a CI runner, plus a few more when an upstream is down and its task
+# spends its retries and backoff before it is skipped as unavailable.
 TIMEOUT=${TIMEOUT:-1500}
 # Connectors with `frequency: event`: a 1-day window usually has no events, so they must succeed, not load rows.
 EVENT_SOURCES=${EVENT_SOURCES:-ign aemet_warnings}

@@ -890,6 +890,28 @@ It is not deployed. CI validates it and tests it with `terraform test` against a
 or cost (`make tf-check` locally). The local-versus-AWS diagram, the costs and what would be missing to run end to end
 on AWS are in [infra/terraform/README.md](infra/terraform/README.md).
 
+## Databricks
+
+`databricks/` is the same platform in a Databricks Free Edition workspace: a Lakeflow Job, described as a bundle,
+that runs on serverless compute and keeps every layer in Unity Catalog. The local stack does not change.
+
+- **Extraction:** Open-Meteo and the EEA, with the same connectors as Airflow, to a Volume with MinIO's keys.
+- **Bronze:** Auto Loader.
+- **Silver:** the `normalize()` and the quality rules of the core, and a `MERGE` on the key.
+- **Gold:** four daily tables in Databricks SQL, among them the bias of the CAMS model against the stations.
+- **Permissions:** one schema per layer, and read access only to gold for `account users`.
+
+```bash
+cd databricks
+databricks bundle deploy -p mallorca
+databricks bundle run mallorca_pipeline -p mallorca
+```
+
+A run takes about 2 minutes. With the 3-day window it loads 6,912 rows into silver, and running it again inserts or
+updates none. How to install the CLI, the comparison with the local stack and the results are in
+[databricks/README.md](databricks/README.md). The decision is in
+[ADR 0025](docs/adr/0025-variante-en-databricks-free-edition.md).
+
 ## Layout
 
 ```
@@ -897,13 +919,14 @@ on AWS are in [infra/terraform/README.md](infra/terraform/README.md).
 │                         # anomalies (core/anomaly) and corrections (core/corrections)
 ├── connectors/<source>/  # connector.yaml + extractor.py + tests/fixtures
 ├── config/               # regions (bbox and points), anomaly.yaml and corrections.yaml
-├── dags/                 # Airflow DAG
+├── dags/                 # Airflow DAGs: the daily one (mallorca_pipeline) and the live poller (live_poll)
 ├── dbt/                  # staging → intermediate → marts, tests and seeds (see dbt/README.md)
 ├── dashboards/           # Grafana provisioning and dashboards
 ├── api/                  # read-only REST API (FastAPI) and its tests
 ├── web/                  # web front end (React + Vite) that reads the API
 ├── docker/               # Dockerfiles for Airflow+Spark+dbt, the API and the web, Postgres init
 ├── infra/terraform/      # AWS: S3, IAM, Glue Catalog, Athena and budget, with tests against a mocked AWS
+├── databricks/           # Databricks Free Edition: Lakeflow Job bundle, tasks and the mdp_databricks package
 ├── scripts/e2e.sh        # end-to-end test (CI)
 └── docs/
 ```

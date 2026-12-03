@@ -919,7 +919,7 @@ inserta ni actualiza ninguna. Cómo se instala la CLI, la comparación con la pi
 │                         # anomalías (core/anomaly) y correcciones (core/corrections)
 ├── connectors/<fuente>/  # connector.yaml + extractor.py + tests/fixtures
 ├── config/               # regiones (bbox y puntos), anomaly.yaml y corrections.yaml
-├── dags/                 # DAG de Airflow
+├── dags/                 # DAGs de Airflow: el diario (mallorca_pipeline) y el sondeo en vivo (live_poll)
 ├── dbt/                  # staging → intermediate → marts, tests y seeds (ver dbt/README.md)
 ├── dashboards/           # provisioning y dashboards de Grafana
 ├── api/                  # API REST de solo lectura (FastAPI) y sus tests

@@ -26,7 +26,7 @@ flowchart LR
     end
     subgraph marts[marts · gold]
         C[core: fct_observations · agg_daily_metrics<br/>dim_locations · dim_metrics · dim_date · dim_sources]
-        D[dominios: weather · marine · energy · mobility<br/>air_quality · seismic · population · climate<br/>water · tourism]
+        D[dominios: weather · marine · energy · mobility<br/>air_quality · seismic · population · climate<br/>water · tourism · labour]
         Q[quality: data_quality_summary · source_health<br/>fct_observations_corrected · fct_anomaly_evaluations]
     end
     S1 --> ST --> IW --> D
@@ -124,7 +124,8 @@ día completo (modelo menos observación) y `agg_model_bias_by_station` resume p
 temperatura media, sesgo de lluvia y acierto en días de lluvia. Con datos reales (30 días): frente a AEMET el modelo
 apenas tiene sesgo (+0,03 °C, MAE 1,3 °C) y acierta el 90 % de los días de lluvia, pero en las estaciones de montaña
 (Alfabia, 1.030 m; Son Torrella, 842 m) se pasa unos 6 °C: el punto del modelo está a nivel del mar, y el gradiente
-térmico es de unos 6,5 °C por km. Es la base de la fase de correcciones (ajuste por altitud).
+térmico es de unos 6,5 °C por km. Por eso
+`fct_model_bias_daily` da también el sesgo con el modelo llevado a la altura de la estación (columnas `_adjusted`).
 
 **Episodios meteorológicos.** `int_weather_extremes__daily` saca los extremos de cada día en toda la isla (la
 estación AEMET con más lluvia, la racha más fuerte, la ola más alta) y los compara con los umbrales de `vars`.
@@ -248,7 +249,7 @@ usa el slim CI.
   En local, con la pila levantada, `make sqlfluff` hace lo mismo desde la imagen de desarrollo, con las versiones
   de CI (`requirements/dbt.txt`). `make sqlfluff SQL=models/marts/x.sql` revisa un solo modelo, y `make sqlfluff-fix`
   aplica las correcciones que sqlfluff sabe hacer.
-- **Slim CI**: en un PR, `dbt build --select +state:modified+ --state state` construye solo lo que cambia, sus
-  hijos y, como el warehouse de CI está vacío, sus padres. El estado de referencia es el manifest de `develop`. Si no
+- **Slim CI**: en un PR, `dbt build --select @state:modified --state state` construye solo lo que cambia, sus
+  hijos y, como el warehouse de CI está vacío, los padres de todos ellos. El estado de referencia es el manifest de `develop`. Si no
   existe (primera vez o artefacto caducado), se construye todo.
 - El build se ejecuta dos veces para que también corra el camino incremental.
