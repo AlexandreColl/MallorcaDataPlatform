@@ -1,5 +1,5 @@
 # Read-only REST API over the gold layer (FastAPI + uvicorn). Small image: no Airflow, Spark or Java.
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
