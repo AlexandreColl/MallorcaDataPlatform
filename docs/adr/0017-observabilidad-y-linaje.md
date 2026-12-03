@@ -42,3 +42,12 @@ escribieron.
 
 Si aparecen SLAs formales por fuente (está en la fase 7 del ROADMAP). Entonces las alertas pasarían de umbrales
 fijos, como las 36 h, a la frescura que se haya acordado con cada fuente.
+
+## Revisiones
+
+- **2026-12-02.** dbt también deja rastro. Del 25 al 29 de noviembre `dbt_build` falló en las cinco ejecuciones
+  programadas y ninguna alerta miraba a dbt.
+  - Cada `dbt build` guarda su resultado en `ops.dbt_runs`, escrito por el propio dbt al terminar.
+  - Tres alertas lo leen: *Build de dbt fallido*, *Test de dbt en aviso* y *Gold sin reconstruir* (36 h).
+  - Los tests que comparan silver con el catálogo de fuentes pasan a aviso, para que una fuente sin ficha no deje sin
+    reconstruir los marts de las demás.

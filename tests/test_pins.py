@@ -1,7 +1,9 @@
-"""The CI installs dbt from requirements/dbt.txt and the image from its own build arguments: same versions."""
+"""Versions written in more than one place are the same in all of them."""
 
 import re
 from pathlib import Path
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -27,6 +29,17 @@ def test_ci_dbt_matches_the_image():
     pins = _requirements(ROOT / "requirements" / "dbt.txt")
     assert pins["dbt-core"] == _dockerfile_arg("DBT_CORE_VERSION")
     assert pins["dbt-postgres"] == _dockerfile_arg("DBT_POSTGRES_VERSION")
+
+
+def test_the_lint_and_test_tools_are_pinned_once():
+    # CI and the dev image read their versions from requirements/dev.txt; pre-commit can only repeat the one of ruff.
+    pins = _requirements(ROOT / "requirements" / "dev.txt")
+    hooks = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8"))["repos"]
+    (ruff,) = [repo["rev"] for repo in hooks if repo["repo"].endswith("/ruff-pre-commit")]
+    assert ruff == f"v{pins['ruff']}"
+    for path in (".github/workflows/ci.yml", "docker/airflow/Dockerfile"):
+        text = (ROOT / path).read_text(encoding="utf-8")
+        assert not re.search(r"\b(ruff|pytest|httpx2)==\d", text), f"{path} repeats a version of requirements/dev.txt"
 
 
 def test_ci_tflint_matches_the_makefile():

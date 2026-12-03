@@ -792,9 +792,9 @@ years, so only indicative):
 
 ### Alerts
 
-Four alert rules provisioned from `dashboards/provisioning/alerting/alerting.yml`. They are evaluated every 5 minutes
-and each source (or rule) is a separate alert. Three read only the operational tables (`ops.ingestion_runs`,
-`quality.check_results`), so they fire even if dbt does not run. The SLA rule also reads the catalogue of sources
+Seven alert rules provisioned from `dashboards/provisioning/alerting/alerting.yml`. They are evaluated every 5 minutes
+and each source (or rule) is a separate alert. All but one read only the operational tables (`ops.ingestion_runs`,
+`quality.check_results`, `ops.dbt_runs`), so they fire even if dbt does not run. The SLA rule also reads the catalogue of sources
 and `gold.source_health`:
 
 | Alert | When it fires |
@@ -803,6 +803,9 @@ and `gold.source_health`:
 | **Fuente sin ejecución correcta** (no successful run) | An active source (with data from the last year) has had no successful run for more than 36 h. A history backfill does not count |
 | **Fuente fuera de su SLA** (SLA breached) | An active source misses the SLA in its catalogue entry: its newest value is older than agreed, or it has fewer successful runs in 7 days than agreed ([data governance](docs/data-governance.md)) |
 | **Regla de calidad en rojo** (quality rule turned red) | A rule passed in the previous check and fails in the latest. Rules that always fail (the gaps of a source with known outages) do not fire |
+| **Build de dbt fallido** (failed dbt build) | The last complete build ended with a model or a test in error. One alert per node: whatever depends on it was not rebuilt |
+| **Test de dbt en aviso** (dbt test warning) | A test with severity `warn` found rows in the last complete build, such as a source without its row in `dim_sources` |
+| **Gold sin reconstruir** (gold not rebuilt) | Sources load, but there is no complete and correct build in the last 36 h (also when dbt dies before it ends) |
 
 Firing alerts show in the *Alertas* panel of Operación. To receive them on **Telegram**, optionally:
 
@@ -817,7 +820,8 @@ end-to-end test. One message arrives per rule and source when an alert fires, an
 every 12 h while it is still firing.
 
 The names of the sources come from dbt's `dim_sources` seed, which is also their governance record (owner, licence,
-access and SLA). A test checks that every source in silver has its row.
+access and SLA). A Python test requires in CI that every connector has its row. In the
+warehouse dbt only warns about a source without one, so it does not block the marts of the others.
 
 ## REST API
 
@@ -886,6 +890,28 @@ It is not deployed. CI validates it and tests it with `terraform test` against a
 or cost (`make tf-check` locally). The local-versus-AWS diagram, the costs and what would be missing to run end to end
 on AWS are in [infra/terraform/README.md](infra/terraform/README.md).
 
+## Databricks
+
+`databricks/` is the same platform in a Databricks Free Edition workspace: a Lakeflow Job, described as a bundle,
+that runs on serverless compute and keeps every layer in Unity Catalog. The local stack does not change.
+
+- **Extraction:** Open-Meteo and the EEA, with the same connectors as Airflow, to a Volume with MinIO's keys.
+- **Bronze:** Auto Loader.
+- **Silver:** the `normalize()` and the quality rules of the core, and a `MERGE` on the key.
+- **Gold:** four daily tables in Databricks SQL, among them the bias of the CAMS model against the stations.
+- **Permissions:** one schema per layer, and read access only to gold for `account users`.
+
+```bash
+cd databricks
+databricks bundle deploy -p mallorca
+databricks bundle run mallorca_pipeline -p mallorca
+```
+
+A run takes about 2 minutes. With the 3-day window it loads 6,912 rows into silver, and running it again inserts or
+updates none. How to install the CLI, the comparison with the local stack and the results are in
+[databricks/README.md](databricks/README.md). The decision is in
+[ADR 0025](docs/adr/0025-variante-en-databricks-free-edition.md).
+
 ## Layout
 
 ```
@@ -893,13 +919,14 @@ on AWS are in [infra/terraform/README.md](infra/terraform/README.md).
 │                         # anomalies (core/anomaly) and corrections (core/corrections)
 ├── connectors/<source>/  # connector.yaml + extractor.py + tests/fixtures
 ├── config/               # regions (bbox and points), anomaly.yaml and corrections.yaml
-├── dags/                 # Airflow DAG
+├── dags/                 # Airflow DAGs: the daily one (mallorca_pipeline) and the live poller (live_poll)
 ├── dbt/                  # staging → intermediate → marts, tests and seeds (see dbt/README.md)
 ├── dashboards/           # Grafana provisioning and dashboards
 ├── api/                  # read-only REST API (FastAPI) and its tests
 ├── web/                  # web front end (React + Vite) that reads the API
 ├── docker/               # Dockerfiles for Airflow+Spark+dbt, the API and the web, Postgres init
 ├── infra/terraform/      # AWS: S3, IAM, Glue Catalog, Athena and budget, with tests against a mocked AWS
+├── databricks/           # Databricks Free Edition: Lakeflow Job bundle, tasks and the mdp_databricks package
 ├── scripts/e2e.sh        # end-to-end test (CI)
 └── docs/
 ```

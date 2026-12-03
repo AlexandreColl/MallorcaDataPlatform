@@ -1,6 +1,6 @@
 -- How good is the model at each station: mean bias, mean absolute error and RMSE of the daily mean temperature,
 -- raw and at the height of the station (`_adjusted`, see fct_model_bias_daily), total rain bias and how often model
--- and station agree on a rainy day. Input for the future corrections phase.
+-- and station agree on a rainy day.
 select
     station_source,
     station,

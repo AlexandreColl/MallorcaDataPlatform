@@ -16,8 +16,6 @@ x-platform-env: &platform-env
   WAREHOUSE_DB: ${WAREHOUSE_DB:-warehouse}
   WAREHOUSE_USER: ${WAREHOUSE_USER:-warehouse}
   WAREHOUSE_PASSWORD: ${WAREHOUSE_PASSWORD:-warehouse}
-  OPENAQ_API_KEY: ${OPENAQ_API_KEY:-}
-  AQICN_TOKEN: ${AQICN_TOKEN:-}
   AEMET_API_KEY: ${AEMET_API_KEY:-}
 
 x-airflow-common: &airflow-common

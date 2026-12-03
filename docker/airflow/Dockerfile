@@ -75,10 +75,12 @@ COPY --chown=airflow:0 dags /opt/project/dags
 
 # Dev image: adds test/lint tooling (used by `make test`, `make lint` and `make typecheck`).
 FROM runtime AS dev
-ARG RUFF_VERSION=0.17.4
 ARG AIRFLOW_PIN
 ARG AIRFLOW_CONSTRAINTS
-RUN pip install --no-cache-dir "${AIRFLOW_PIN}" pytest pytest-cov "ruff==${RUFF_VERSION}" mypy types-PyYAML mypy-boto3-s3 --constraint "${AIRFLOW_CONSTRAINTS}"
+# ruff is the version of requirements/dev.txt, the one CI uses; the rest follow Airflow's constraints.
+COPY requirements/dev.txt /tmp/requirements-dev.txt
+RUN pip install --no-cache-dir "${AIRFLOW_PIN}" pytest pytest-cov "$(grep -oE '^ruff==[0-9.]+' /tmp/requirements-dev.txt)" \
+    mypy types-PyYAML mypy-boto3-s3 --constraint "${AIRFLOW_CONSTRAINTS}"
 # sqlfluff for `make sqlfluff`, in the dbt venv: its dbt templater compiles the models with the image's own dbt. The
 # pins are CI's (requirements/dbt.txt), whose dbt versions equal the image's, so pip only adds sqlfluff.
 COPY requirements/dbt.txt /tmp/requirements-dbt.txt

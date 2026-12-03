@@ -48,3 +48,7 @@ Entonces haría falta expresar esas dependencias en el DAG.
   - **`SourceNotUpdatedError`** (la fuente aún no ha publicado la ventana): ya no falla en el acto. La tarea se omite
     sin reintentos y la ejecución también queda `unavailable`.
   - **Otros 4xx** (una URL movida, una clave rechazada): siguen fallando sin reintentos, como `failed`.
+- **2026-12-02.** Un fallo propio pone en rojo la ejecución del DAG. Airflow da a una ejecución el estado de sus últimas
+  tareas, y `dbt_build` acaba bien después de una ingesta, una detección o una corrección fallidas: la ejecución salía
+  en verde. La tarea `watcher` (`one_failed`, aguas abajo de todas) falla si falló alguna y se omite si no. Las
+  siguientes tareas corren igual y una fuente caída sigue sin contar, porque su tarea se omite.

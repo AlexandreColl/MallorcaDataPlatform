@@ -21,6 +21,7 @@ models:
               arguments:
                 to: ref('dim_sources')
                 field: source
+              config: {severity: warn}  # a source missing from the catalogue must not skip the marts of the others
       - name: entity
         data_tests: [not_null]
       - name: metric

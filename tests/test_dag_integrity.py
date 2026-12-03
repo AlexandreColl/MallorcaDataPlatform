@@ -26,8 +26,21 @@ def test_dags_import_without_errors():
     # anomalies are scored, values corrected and gold rebuilt even when a source failed
     for task_id in ("detect_anomalies", "correct_values", "dbt_build"):
         assert dag.get_task(task_id).trigger_rule == "all_done"
-    assert dag.get_task("detect_anomalies").downstream_task_ids == {"correct_values"}
-    assert dag.get_task("correct_values").downstream_task_ids == {"dbt_build"}
+    assert dag.get_task("detect_anomalies").downstream_task_ids == {"correct_values", "watcher"}
+    assert dag.get_task("correct_values").downstream_task_ids == {"dbt_build", "watcher"}
+
+
+def test_any_failed_task_fails_the_run():
+    from airflow.sdk.exceptions import AirflowFailException  # noqa: PLC0415
+
+    dag = dagbag.DagBag(dag_folder=DAGS_DIR).dags["mallorca_pipeline"]
+    watcher = dag.get_task("watcher")
+
+    assert watcher.trigger_rule == "one_failed"
+    assert watcher.retries == 0
+    assert watcher.upstream_task_ids == set(dag.task_ids) - {"watcher"}  # a task left out could fail unnoticed
+    with pytest.raises(AirflowFailException):
+        watcher.python_callable()
 
 
 def _load_dag_module(monkeypatch, schedule):

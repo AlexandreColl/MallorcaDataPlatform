@@ -10,6 +10,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from core.connectors import registry
+
 ROOT = Path(__file__).resolve().parents[1]
 HOURS = {"minute": 1 / 60, "hour": 1, "day": 24}
 # Tables of the silver source that are not one connector's slice of silver.observations.
@@ -44,6 +46,11 @@ FRESHNESS = _freshness()
 
 def test_every_source_of_the_catalogue_is_declared_to_dbt():
     assert set(FRESHNESS) == set(CATALOGUE)
+
+
+def test_every_connector_is_in_the_catalogue():
+    # In the warehouse dbt only warns about a source without its row, so the omission has to fail here.
+    assert set(registry.discover()) == set(CATALOGUE)
 
 
 @pytest.mark.parametrize("source", sorted(CATALOGUE))

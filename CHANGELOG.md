@@ -5,8 +5,38 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ## [Unreleased]
 
+### Added
+
+- `ops.dbt_runs`: every `dbt build` records its outcome when it ends (`on-run-end` hook, macro `record_dbt_run`): a
+  complete build or a selection, the nodes that passed, warned, failed and were skipped, and the messages of the ones
+  that failed or warned.
+- Grafana alerts on dbt: *Build de dbt fallido* and *Test de dbt en aviso* (one per node of the last complete build) and
+  *Gold sin reconstruir* (no complete and correct build in 36 h while sources load). `tests/test_alerting.py` runs the
+  SQL of every alert rule against Postgres in CI.
+
+### Changed
+
+- A task that fails on our side turns the DAG run red (task `watcher`, `one_failed`): the run used to end green after a
+  failed ingestion, detection or correction, because `dbt_build` succeeded after it. A source that is down still does
+  not count. The E2E names the failed tasks and connectors.
+- The versions of ruff, pytest and httpx2 are written once, in `requirements/dev.txt`: CI and the dev image read them
+  from there (ruff had three versions in four files), and `tests/test_pins.py` checks the one pre-commit has to repeat.
+- E2E: `SKIP_CONNECTORS` leaves out the connectors whose source refuses the machine. The workflow skips `noaa_oisst`:
+  NOAA's ERDDAP does not answer the GitHub runners, so it never loaded there, and its HTTP 403 turned the E2E of
+  v0.21.0 red.
+
+### Removed
+
+- `OPENAQ_API_KEY` and `AQICN_TOKEN` from the environment (both sources were rejected, ADR 0012) and
+  `web/tsconfig.tsbuildinfo`, a build file, from the repository.
+
 ### Fixed
 
+- A source in silver without its row in `dim_sources` (a connector still in development) failed two dbt tests and skipped up
+  to 43 nodes, among them the weather marts and `source_health`. Both tests now warn, and a Python test requires every
+  connector to be in the catalogue.
+- Docs: the English README had no Databricks section, and the dbt README described the old selection of the slim CI and
+  a diagram without the `labour` domain.
 - The number of sources was out of date in several places: the architecture image's text in both READMEs said 19,
   the home description of the web said twenty (in Spanish, Catalan and English) and the data model nineteen. There
   are twenty-one, as in the catalogue and the diagram. The measured volume in `docs/architecture.md` (12 sources,

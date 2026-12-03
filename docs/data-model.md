@@ -109,7 +109,7 @@ Los recorridos de las líneas de bus, tren y metro están en `silver.routes` (un
   así que tiene su propia tabla.
 - **Salidas por día**: son la serie `scheduled_trips` de la misma entidad (`route_<route_id>`).
 - **Actualización**: cada ejecución sustituye las líneas de su fuente.
-El estado operativo está en `ops.ingestion_runs` y `quality.check_results`.
+El estado operativo está en `ops.ingestion_runs`, `quality.check_results` y `ops.dbt_runs` (una fila por `dbt build`).
 
 ## 3. Gold: estrellas por dominio
 
@@ -314,7 +314,8 @@ Hay tres controles, de lo más técnico a lo acordado:
   Un test (`tests/test_freshness_sla.py`) exige que cada fuente del catálogo esté declarada, que `error_after` sea su
   SLA y que `warn_after` no lo supere. Ni el aviso ni el error paran la construcción de gold: quedan en los logs.
 - **La alerta de Grafana *Fuente sin ejecución correcta*** salta si una fuente activa lleva 36 h sin ninguna carga
-  correcta. Lee solo `ops.ingestion_runs`, así que avisa aunque dbt no corra.
+  correcta. Lee solo `ops.ingestion_runs`, así que avisa aunque dbt no corra. Si lo que no corre o falla es dbt, avisan
+  *Build de dbt fallido* y *Gold sin reconstruir*, que leen `ops.dbt_runs`.
 
 | Fuente | Publica | Aviso sin datos nuevos en | Error (SLA) |
 |---|---|---|---|
