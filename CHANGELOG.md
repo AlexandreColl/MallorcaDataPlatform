@@ -5,6 +5,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-11-30
+
 ### Added
 
 - Connector `nayade`: the samples of the 87 bathing waters of Mallorca (113 sampling points) in Náyade, the
@@ -122,6 +124,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ### Fixed
 
+- E2E: each DAG run may take 25 minutes instead of 15, and the job 70 instead of 45. With 19 connectors the first
+  run took longer than 15 minutes on the CI runner, and more while NOAA's ERDDAP was unreachable from it and its
+  task spent its retries before being skipped as unavailable.
 - The home description and the data model said fifteen sources: there are eighteen with `ine_tourist_housing` and
   `bicipalma`.
 - `only_missing` took a day as loaded when a successful run had read it before it was over (a manual run of today):
@@ -1047,7 +1052,8 @@ First release: the platform core with one connector working end to end.
 - Code style: Python 3.14, ruff with every rule enabled, Google-style docstrings, gitmoji + Conventional
   Commits enforced on PR titles, pre-commit hooks.
 
-[Unreleased]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.2...HEAD
+[Unreleased]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.2...v0.21.0
 [0.20.2]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.19.0...v0.20.0
