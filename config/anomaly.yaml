@@ -1,7 +1,8 @@
 # Anomaly detection. Detectors only flag values (silver.anomalies); they never change silver.observations.
 
-# Every run re-scores at least the last N days, so values published late (AEMET) or recovered by catch-up are
-# scored once their neighbours exist. Re-scoring a day replaces its previous result.
+# Every run re-scores at least the last N days, so values published late (AEMET) are scored once their neighbours
+# exist, and further back the days each source loaded in the run: a gap recovered by catch-up, NOAA's final product
+# (16 days late), Ibestat's index (three months late). Re-scoring a day replaces its previous result.
 rescore_days: 14
 
 detectors:

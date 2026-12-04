@@ -113,6 +113,32 @@ def test_the_last_loaded_day_comes_from_successful_runs_only(warehouse):
     assert warehouse.last_loaded_day(SOURCE, "mallorca") == WINDOW.end
 
 
+def test_the_days_a_run_loaded_include_its_recovery_runs(warehouse):
+    def run(run_id, start, end, status="success"):
+        warehouse.start_run(run_id, SOURCE, "mallorca", TimeWindow(start, end))
+        warehouse.finish_run(run_id, SOURCE, status)
+
+    run("sched", date(2026, 10, 30), date(2026, 10, 31))
+    run("sched_20260901", date(2026, 9, 1), date(2026, 9, 30))  # a gap recovered by the same run
+    run("sched_20261001", date(2026, 10, 1), date(2026, 10, 29), status="failed")
+    run("sched2", date(2026, 1, 1), date(2026, 1, 2))  # another run, whose id only starts the same
+
+    assert warehouse.loaded_windows("sched", [SOURCE, "aemet"]) == {
+        SOURCE: TimeWindow(date(2026, 9, 1), date(2026, 10, 31))
+    }
+    assert warehouse.loaded_windows("other", [SOURCE]) == {}
+
+
+def test_a_retry_records_the_window_it_loads(warehouse):
+    warehouse.start_run("run1", SOURCE, "mallorca", WINDOW)
+    warehouse.finish_run("run1", SOURCE, "unavailable", error="ConnectTimeout: upstream down")
+    wider = TimeWindow(date(2026, 10, 25), WINDOW.end)  # the retry caught up more days
+    warehouse.start_run("run1", SOURCE, "mallorca", wider)
+    warehouse.finish_run("run1", SOURCE, "success")
+
+    assert warehouse.loaded_windows("run1", [SOURCE]) == {SOURCE: wider}
+
+
 def test_missing_days_are_the_ones_no_successful_run_covered(warehouse):
     week = TimeWindow(date(2026, 10, 26), date(2026, 11, 1))
     warehouse.start_run("run1", SOURCE, "mallorca", TimeWindow(date(2026, 10, 26), date(2026, 10, 27)))

@@ -535,8 +535,9 @@ improbable: possible values that do not fit their own series. They only **flag**
 - **`vote`**: the platform's answer. It joins the seasonal residual and the forest, which fail on different things
   (`min_votes: 1`; with 2 only what both flag remains). Its score is the number of votes.
 - The DAG's `detect_anomalies` task runs after ingestion, even if a source failed. Each run rescores at least the
-  last `rescore_days` (14) and replaces its result: data that arrives late (AEMET) or is recovered is judged with its
-  neighbours, and the task is idempotent.
+  last `rescore_days` (14) and, further back, the days each source loaded in that run: a recovered gap, NOAA's final
+  product (16 days later) or Ibestat's index (three months later). It replaces its result, so data that arrives late
+  is judged with its neighbours, and the task is idempotent.
 - Configuration in [config/anomaly.yaml](config/anomaly.yaml): each detector's parameters and what is not analysed
   (earthquakes, EMT and CTM timetables and the monthly statistics of Dataestur and water reserves; precipitation,
   sunshine and wave direction). By hand: `make detect DAYS=30`.

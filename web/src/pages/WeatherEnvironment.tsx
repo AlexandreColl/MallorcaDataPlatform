@@ -239,6 +239,8 @@ export function WeatherEnvironment() {
                   { label: "NO₂", value: (a) => (a.no2 === null ? "—" : number(a.no2)), numeric: true },
                   { label: "O₃", value: (a) => (a.o3 === null ? "—" : number(a.o3)), numeric: true },
                   { label: "PM10", value: (a) => (a.pm10 === null ? "—" : number(a.pm10)), numeric: true },
+                  { label: "PM2.5", value: (a) => (a.pm2_5 === null ? "—" : number(a.pm2_5)), numeric: true },
+                  { label: "SO₂", value: (a) => (a.so2 === null ? "—" : number(a.so2)), numeric: true },
                 ]}
               />
             )}

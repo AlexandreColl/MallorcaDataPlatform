@@ -306,7 +306,7 @@ ORDER BY b.buoy
 # The latest hour of each air quality station or model point in the last two days, with its European AQI band.
 _AIR_QUALITY_LATEST = """
 SELECT DISTINCT ON (a.source, a.entity)
-       a.source, a.entity, l.name, l.lat, l.lon, a.ts, a.pm2_5, a.pm10, a.no2, a.o3, a.eaqi_band, a.eaqi_label
+       a.source, a.entity, l.name, l.lat, l.lon, a.ts, a.pm2_5, a.pm10, a.no2, a.o3, a.so2, a.eaqi_band, a.eaqi_label
 FROM gold.air_quality_hourly AS a
 LEFT JOIN gold.dim_locations AS l ON l.source = a.source AND l.entity = a.entity
 WHERE a.ts >= now() - interval '2 days' AND a.eaqi_band IS NOT NULL
