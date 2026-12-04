@@ -13,6 +13,8 @@ export interface AirQualityNow {
   pm10: number | null;
   no2: number | null;
   o3: number | null;
+  /** Only some stations measure it; the model has none. */
+  so2: number | null;
   /** European AQI band, 1 (good) to 6 (extremely poor), from the worst pollutant. */
   eaqi_band: number;
   eaqi_label: string | null;

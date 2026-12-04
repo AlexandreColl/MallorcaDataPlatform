@@ -37,6 +37,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   connector to be in the catalogue.
 - Docs: the English README had no Databricks section, and the dbt README described the old selection of the slim CI and
   a diagram without the `labour` domain.
+- Rain of the model against AEMET: AEMET's daily rain runs from 07:00 to 07:00 UTC, but the model was summed over the
+  local day. `fct_model_bias_daily` now sums it over the same hours against AEMET stations (SOCIB keeps the local
+  day). Over 42,217 station days the correlation of the daily rain rises from 0.53 to 0.65, the agreement on rainy
+  days from 87 % to 90 % and the mean absolute error falls from 1.46 to 1.17 mm.
+- `dim_locations` takes the coordinates of the newest value that has them instead of their mean. The mean would have
+  moved a relocated station a little every day, and its float noise had already opened false versions of three CTM
+  stops in `snap_locations`.
+- Anomalies were never scored on values that arrive more than 14 days late (NOAA's final product, Ibestat's index) or on
+  older recovered gaps: each source is now also scored over the days it loaded in the run. A retried ingestion records
+  the window it loads, not that of its first attempt.
+- `source_health` counted values stamped in the future: `aemet_warnings`, with warnings for the next days, had a
+  negative data age that met any SLA. The age is now that of the newest value up to now.
+- The European Air Quality Index used the bands of 2017. It uses those the EEA revised in 2024 (ETC HE Report
+  2024/17), on hourly values for every pollutant and with SO₂, which `air_quality_hourly`, the API and the web now
+  carry. The bands are in `dbt_project.yml` (`eaqi_bands`).
 - The number of sources was out of date in several places: the architecture image's text in both READMEs said 19,
   the home description of the web said twenty (in Spanish, Catalan and English) and the data model nineteen. There
   are twenty-one, as in the catalogue and the diagram. The measured volume in `docs/architecture.md` (12 sources,

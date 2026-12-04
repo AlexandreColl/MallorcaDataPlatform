@@ -67,6 +67,10 @@ class TimeWindow:
         """First instant after the window."""
         return self.start_dt() + timedelta(days=self.n_days)
 
+    def span(self, other: TimeWindow) -> TimeWindow:
+        """The smallest window that covers both, with the days between them if they do not touch."""
+        return TimeWindow(min(self.start, other.start), max(self.end, other.end))
+
     def catch_up(self, last_loaded: date | None, limit_days: int) -> TimeWindow:
         """Extend the start back to the day after ``last_loaded`` so days missed by failed runs are recovered.
 

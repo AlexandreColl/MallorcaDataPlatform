@@ -88,7 +88,7 @@ sequenceDiagram
     S->>D: MERGE solo de filas nuevas o cambiadas
     S->>P: INSERT … ON CONFLICT … WHERE IS DISTINCT FROM
     S->>P: ops.ingestion_runs + quality.check_results
-    AF->>P: detect_anomalies, correct_values (últimos 14 días)
+    AF->>P: detect_anomalies (últimos 14 días y lo cargado), correct_values (últimos 14 días)
     AF->>P: dbt build (incremental por updated_at)
 ```
 
