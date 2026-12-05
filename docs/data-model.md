@@ -121,7 +121,7 @@ con un grano declarado y dimensiones compartidas entre dominios.
 | Dimensión | Clave | Origen | Historia |
 |---|---|---|---|
 | `dim_sources` | `source` | Seed (`dbt/seeds/dim_sources.csv`): etiqueta, tipo de dato, descripción y la ficha de gobierno (dueño, licencia, acceso, datos personales, clasificación, ciclo de vida y SLA; [data-governance.md](data-governance.md)) | Se sobrescribe (tipo 1); vive en git |
-| `dim_locations` | `source, entity` | Derivada de silver: nombre (de `silver.entities`), coordenadas y cobertura temporal | Tipo 1 en la tabla y tipo 2 en el snapshot `snap_locations`: si una estación se reubica, la versión anterior se cierra |
+| `dim_locations` | `source, entity` | Derivada de silver: nombre (de `silver.entities`), coordenadas (las del último valor que las trae) y cobertura temporal | Tipo 1 en la tabla y tipo 2 en el snapshot `snap_locations`: si una estación se reubica, la versión anterior se cierra |
 | `dim_routes` | `source, route` | `silver.routes`: nombre, tipo (bus, tren, metro), color y recorrido en GeoJSON | Tipo 1: cada ejecución sustituye las líneas de la red |
 | `dim_metrics` | `source, metric` | Derivada de silver: unidad, número de entidades y cobertura | Tipo 1. La clave primaria impide que una métrica tenga dos unidades |
 | `dim_date` | `date_day` | Calendario de `dbt_utils.date_spine`, desde el 1-9-1981 (el primer día de NOAA OISST) hasta un año después de hoy: semana ISO, fin de semana y estación meteorológica | Fija |

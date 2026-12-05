@@ -12,8 +12,12 @@ from core.anomaly.runner import (
     ANOMALY_SCHEMA,
     ENTITY_KEYS,
     AnomalyConfig,
+    by_window,
+    observations_query,
     score_entities,
     score_entity,
+    score_in_source_window,
+    scoring_windows,
 )
 from core.config import PROJECT_ROOT
 from core.models import TimeWindow
@@ -261,6 +265,62 @@ def test_an_empty_untyped_result_does_not_turn_the_others_into_objects():
     assert str(flagged["ts"].dtype).startswith("datetime64")
     assert str(flagged["ts"].dt.tz) == "UTC"
     assert flagged["score"].dtype == "float64"
+
+
+RECENT = TimeWindow(date(2026, 10, 17), date(2026, 10, 30))
+
+
+def test_a_source_is_scored_over_the_days_it_loaded_too():
+    loaded = {
+        "noaa_oisst": TimeWindow(date(2026, 10, 10), date(2026, 10, 30)),  # the final product of 16 days ago
+        "ibestat_iph": TimeWindow(date(2026, 7, 27), date(2026, 7, 27)),  # published three months late
+        "aemet": TimeWindow(date(2026, 10, 25), date(2026, 10, 27)),  # inside the recent days
+    }
+
+    windows = scoring_windows(RECENT, loaded, ["aemet", "ibestat_iph", "noaa_oisst", "socib"])
+
+    assert windows == {
+        "aemet": RECENT,
+        "ibestat_iph": TimeWindow(date(2026, 7, 27), date(2026, 10, 30)),
+        "noaa_oisst": TimeWindow(date(2026, 10, 10), date(2026, 10, 30)),
+        "socib": RECENT,  # loaded nothing in the run
+    }
+    assert by_window(windows) == {
+        RECENT: ["aemet", "socib"],
+        windows["ibestat_iph"]: ["ibestat_iph"],
+        windows["noaa_oisst"]: ["noaa_oisst"],
+    }
+
+
+def test_each_window_is_read_with_the_context_before_it():
+    older = TimeWindow(date(2026, 10, 10), date(2026, 10, 30))
+    windows = {"aemet": RECENT, "socib": RECENT, "noaa_oisst": older}
+
+    query = observations_query(windows, pd.Timedelta(days=3), frozenset({"wind_direction_10m"}))
+
+    assert "AND metric NOT IN ('wind_direction_10m')" in query
+    assert (
+        "(source IN ('aemet', 'socib') AND ts >= '2026-10-14T00:00:00+00:00' AND ts < '2026-10-31T00:00:00+00:00')"
+        in query
+    )
+    assert (
+        "(source IN ('noaa_oisst') AND ts >= '2026-10-07T00:00:00+00:00' AND ts < '2026-10-31T00:00:00+00:00')" in query
+    )
+
+
+def test_an_entity_keeps_the_anomalies_inside_its_source_window_only():
+    values = temperature()
+    values[30] = 45.0  # 2 October
+    values[200] = 45.0  # 9 October
+    observations = hourly(values).assign(source="socib", entity="soller", metric="temperature_2m")
+    windows = {
+        "socib": TimeWindow(date(2026, 10, 8), date(2026, 10, 10)),
+        "aemet": TimeWindow(date(2026, 10, 1), date(2026, 10, 10)),
+    }
+
+    flagged = score_in_source_window(observations, [RobustZScore()], windows)
+
+    assert flagged["ts"].dt.date.tolist() == [date(2026, 10, 9)]
 
 
 @pytest.mark.spark

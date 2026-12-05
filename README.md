@@ -535,8 +535,9 @@ improbable: valores posibles que no encajan con su propia serie. Solo **marcan**
 - **`vote`**: la respuesta de la plataforma. Une el residuo estacional y el bosque, que fallan en cosas distintas
   (`min_votes: 1`; con 2 solo queda lo que marcan los dos). Su puntuación es el número de votos.
 - Tarea `detect_anomalies` del DAG tras la ingesta, también si alguna fuente falló. Cada ejecución vuelve a puntuar
-  al menos los últimos `rescore_days` (14) y reemplaza su resultado: los datos que llegan tarde (AEMET) o se
-  recuperan se juzgan con sus vecinos, y es idempotente.
+  al menos los últimos `rescore_days` (14) y, más atrás, los días que cada fuente cargó en esa ejecución: un hueco
+  recuperado, el producto definitivo de NOAA (16 días después) o el índice de Ibestat (tres meses después). Reemplaza
+  su resultado, así que los datos que llegan tarde se juzgan con sus vecinos, y es idempotente.
 - Configuración en [config/anomaly.yaml](config/anomaly.yaml): parámetros de cada detector y lo que no se analiza
   (sismos, horarios de EMT y CTM y estadísticas mensuales de Dataestur y de reservas hídricas; precipitación, insolación y dirección del
   oleaje). A mano: `make detect DAYS=30`.

@@ -96,10 +96,17 @@ export function environmentKpis(weather: WeatherSourceDay[], air: AirQualityNow[
   return kpis;
 }
 
+/** The pollutants a location measures, the ones its band comes from: "NO₂ 10 · O₃ 50 · PM10 12 µg/m³". */
+function pollutants(a: AirQualityNow): string {
+  const values: [string, number | null | undefined][] = [["NO₂", a.no2], ["O₃", a.o3], ["PM10", a.pm10], ["PM2.5", a.pm2_5], ["SO₂", a.so2]];
+  const measured = values.filter(([, value]) => typeof value === "number").map(([label, value]) => `${label} ${value}`);
+  return measured.length ? `${measured.join(" · ")} µg/m³` : "";
+}
+
 export function airLayers(air: AirQualityNow[]): MapLayer[] {
   const point = (a: AirQualityNow) => ({
     lat: a.lat as number, lon: a.lon as number, color: eaqiBand(a.eaqi_band)?.color,
-    popup: [placeName(a.entity, a.name), eaqiBand(a.eaqi_band)?.label ?? "", `NO₂ ${a.no2 ?? "—"} · O₃ ${a.o3 ?? "—"} · PM10 ${a.pm10 ?? "—"} µg/m³`],
+    popup: [placeName(a.entity, a.name), eaqiBand(a.eaqi_band)?.label ?? "", pollutants(a)],
   });
   const located = air.filter((a) => a.lat !== null && a.lon !== null);
   const m = messages().environment;

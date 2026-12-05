@@ -703,6 +703,7 @@ class AirQualityNow(BaseModel):
     pm10: float | None
     no2: float | None
     o3: float | None
+    so2: float | None = Field(description="Only some stations measure it; the model has none.")
     eaqi_band: int = Field(description="European AQI band, 1 (good) to 6 (extremely poor), from the worst pollutant.")
     eaqi_label: str | None = Field(examples=["fair"])
 

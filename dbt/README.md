@@ -137,7 +137,9 @@ vez: 79,2 mm en Es Capdellà, 20 estaciones por encima de 30 mm, rachas de 87 km
 
 `snapshots/snap_locations.yml` guarda el historial de coordenadas de cada estación, punto de modelo y parada
 (`strategy: check` sobre `lat`/`lon`, `hard_deletes: invalidate`): si AEMET reubica una estación o EMT mueve una
-parada, la versión anterior se cierra (`dbt_valid_to`) y se abre una nueva. Esquema `snapshots`.
+parada, la versión anterior se cierra (`dbt_valid_to`) y se abre una nueva. Esquema `snapshots`. `dim_locations`
+toma las coordenadas del último valor que las trae: con la media, una estación reubicada se habría ido desplazando
+día a día, y el ruido de la media ya había abierto versiones falsas en tres paradas de CTM.
 
 ## Paquetes
 
@@ -185,7 +187,11 @@ no en Grafana ni en la API. `tests/test_data_model_docs.py` comprueba que esta l
   aún en desarrollo dejó sin reconstruir los marts de tiempo y `source_health`. Que todo conector tenga su fila
   lo exige `tests/test_freshness_sla.py` en CI.
 - **Unit tests** de dbt (datos de entrada fijos y salida esperada, sin depender del warehouse):
-  - `eaqi_band_is_the_worst_pollutant`: la banda del índice europeo es la del peor contaminante.
+  - `eaqi_band_is_the_worst_pollutant`: la banda del índice europeo es la del peor contaminante (también el SO₂),
+    con las bandas revisadas en 2024; un valor justo en el límite cae en la banda de abajo.
+  - `location_takes_its_latest_coordinates`: una parada que se mueve toma su posición nueva, no la media de las dos.
+  - `aemet_rain_is_compared_with_the_model_over_its_pluviometric_day`: la lluvia de AEMET va de 07:00 a 07:00 UTC,
+    así que el modelo se suma en esas mismas horas y no en el día local.
   - `earthquake_distance_and_latest_revision`: distancia Haversine (1° de latitud = 111,2 km) y que un sismo
     revisado conserve solo su última versión.
   - `consecutive_episode_days_form_one_episode`: un día tranquilo separa dos episodios.

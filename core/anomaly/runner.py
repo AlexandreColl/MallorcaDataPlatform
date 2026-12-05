@@ -24,7 +24,7 @@ from core.spark import build_spark
 from core.warehouse import Warehouse
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
     from pathlib import Path
 
     from core.anomaly.base import Detector
@@ -155,9 +155,46 @@ def score_entity(observations: pd.DataFrame, detector: Detector, window: TimeWin
     return score_entities(observations, [detector], window)
 
 
+def score_in_source_window(
+    observations: pd.DataFrame, detectors: Sequence[Detector], windows: Mapping[str, TimeWindow]
+) -> pd.DataFrame:
+    """``score_entities`` over the window of the entity's source (see ``detect_anomalies``)."""
+    return score_entities(observations, detectors, windows[observations["source"].iloc[0]])
+
+
+def scoring_windows(recent: TimeWindow, loaded: Mapping[str, TimeWindow], sources: list[str]) -> dict[str, TimeWindow]:
+    """The days to score of each source: the recent ones and, back to the first of them, those it loaded in the run."""
+    return {source: recent.span(loaded[source]) if source in loaded else recent for source in sources}
+
+
+def by_window(windows: Mapping[str, TimeWindow]) -> dict[TimeWindow, list[str]]:
+    """The sources that share each window, so each window is read and replaced once."""
+    groups: dict[TimeWindow, list[str]] = {}
+    for source, window in sorted(windows.items()):
+        groups.setdefault(window, []).append(source)
+    return groups
+
+
 def _quoted(values: list[str]) -> str:
     """SQL list of names already validated against the connector registry."""
     return ", ".join(f"'{v}'" for v in values)
+
+
+def observations_query(
+    windows: Mapping[str, TimeWindow], context: pd.Timedelta, skip_metrics: frozenset[str] = frozenset()
+) -> str:
+    """The ``ok`` values to score: each source's window and, before it, the context the detectors need."""
+    ranges = " OR ".join(
+        f"(source IN ({_quoted(sources)}) AND ts >= '{(pd.Timestamp(window.start_dt()) - context).isoformat()}'"
+        f" AND ts < '{window.end_dt_exclusive().isoformat()}')"
+        for window, sources in by_window(windows).items()
+    )
+    metrics_filter = f"AND metric NOT IN ({_quoted(sorted(skip_metrics))})" if skip_metrics else ""
+    return f"""
+        SELECT source, entity, metric, ts, value FROM silver.observations
+         WHERE quality = '{Quality.OK}' AND value IS NOT NULL {metrics_filter}
+           AND ({ranges})
+    """  # noqa: S608 - every interpolated value comes from the registry, the config or the clock
 
 
 def detect_anomalies(
@@ -167,8 +204,11 @@ def detect_anomalies(
     run_id: str,
     settings: Settings | None = None,
 ) -> DetectionSummary:
-    """Score the last ``max(days, rescore_days)`` days of every series and replace their anomalies.
+    """Score the recent silver values of every series and replace their anomalies.
 
+    Each source is scored over the last ``max(days, rescore_days)`` days and, further back, over the days it loaded in
+    run ``run_id``: a value published late (Ibestat's index three months on, NOAA's final product 16 days on) or a gap
+    recovered by catch-up is scored when it arrives, and not only if it falls in the recent days.
     Only values labelled ``ok`` by the quality rules are scored: ``suspect`` ones already failed a hard rule.
     """
     settings = settings or Settings.from_env()
@@ -179,21 +219,20 @@ def detect_anomalies(
         msg = f"unknown sources {unknown}"
         raise ValueError(msg)
     names = sorted(set(sources or known) - config.skip_sources)
-    window = TimeWindow.last_days(max(days, config.rescore_days))
-    summary = DetectionSummary(run_id, window.start.isoformat(), window.end.isoformat(), names, values_scored=0)
+    recent = TimeWindow.last_days(max(days, config.rescore_days))
+    summary = DetectionSummary(run_id, recent.start.isoformat(), recent.end.isoformat(), names, values_scored=0)
     if not names:
         return summary
 
+    warehouse = Warehouse(settings)
+    warehouse.ensure_schema()
+    windows = scoring_windows(recent, warehouse.loaded_windows(run_id, names), names)
+    summary.window_start = min(w.start for w in windows.values()).isoformat()
+    for name, window in windows.items():
+        if window != recent:
+            log.info("run %s: %s loaded older days, scored from %s", run_id, name, window.start)
     detectors = config.build()
-    context = max(d.context for d in detectors)
-    read_from = pd.Timestamp(window.start_dt()) - context
-    metrics_filter = f"AND metric NOT IN ({_quoted(sorted(config.skip_metrics))})" if config.skip_metrics else ""
-    query = f"""
-        SELECT source, entity, metric, ts, value FROM silver.observations
-         WHERE quality = '{Quality.OK}' AND value IS NOT NULL
-           AND source IN ({_quoted(names)}) {metrics_filter}
-           AND ts >= '{read_from.isoformat()}' AND ts < '{window.end_dt_exclusive().isoformat()}'
-    """  # noqa: S608 - every interpolated value comes from the registry, the config or the clock
+    query = observations_query(windows, max(d.context for d in detectors), config.skip_metrics)
 
     # Airflow 3.3's constraints pin pandas 3, which PySpark 4.2 has not certified yet and warns about in every
     # Python worker. applyInPandas is covered by the tests, so the warning is silenced in the driver and, through
@@ -213,18 +252,21 @@ def detect_anomalies(
     )
     summary.values_scored = observations.count()
 
-    warehouse = Warehouse(settings)
-    warehouse.ensure_schema()
     # One pass over the entities scores every detector (multivariate ones see every metric of a location).
     grouped = observations.groupBy(*ENTITY_KEYS)
-    flagged = grouped.applyInPandas(partial(score_entities, detectors=detectors, window=window), ANOMALY_SCHEMA)
+    flagged = grouped.applyInPandas(
+        partial(score_in_source_window, detectors=detectors, windows=windows), ANOMALY_SCHEMA
+    )
     # Anomalies are rare (a handful per series), so collecting them is cheap. Spark returns naive local datetimes:
     # going through the epoch makes them explicit UTC whatever the container's time zone.
     by_detector: dict[str, list[tuple]] = {d.name: [] for d in detectors}
     for r in flagged.collect():
         by_detector[r.detector].append((*r[:3], datetime.fromtimestamp(r.ts.timestamp(), UTC), *r[4:]))
     for name, rows in by_detector.items():  # every detector, so one with no flags left clears its old ones
-        summary.anomalies[name] = warehouse.replace_anomalies(name, names, window, rows, run_id)
+        summary.anomalies[name] = sum(
+            warehouse.replace_anomalies(name, group, window, [r for r in rows if r[0] in group], run_id)
+            for window, group in by_window(windows).items()
+        )
         log.info("run %s: %s flagged %s values", run_id, name, summary.anomalies[name])
     observations.unpersist()
     log.info("detection summary: %s", summary.as_dict())
