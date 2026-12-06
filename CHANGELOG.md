@@ -16,6 +16,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ### Changed
 
+- dbt: every mart has an enforced contract, with the type and a description of every column, and its grain as a
+  primary key (or, in `fct_observations` and `agg_daily_metrics`, the unique index of their `unique_key`). The tests
+  that repeated a constraint are gone. `_marts.yml` is split into one `_<domain>.yml` per domain folder, with the
+  unit tests next to their model, and `tests/test_data_model_docs.py` requires all of it.
+- dbt layers only read downwards (`tests/test_dbt_layers.py`): `dim_locations` publishes `int_locations`, which the
+  station and buoy pairings read; `int_weather_extremes__daily` reads the daily weather and the sea state from
+  intermediate and staging; `fct_pollen_dust_daily` and `int_dust__daily` share `int_pollen_dust__daily`. An
+  intermediate model that reads a table is a table: Postgres drops the views on a table dbt rebuilds.
+- dbt: `dbt_expectations` is dropped and every check has one style (ranges with `value_between`, column pairs with
+  `dbt_utils.expression_is_true`). The hydrological year, the latest municipal register up to a year and the name of
+  a bathing water class are macros, and 92 `round()` calls before a `numeric(p, s)` cast, which already rounds, are
+  gone.
+
 - A task that fails on our side turns the DAG run red (task `watcher`, `one_failed`): the run used to end green after a
   failed ingestion, detection or correction, because `dbt_build` succeeded after it. A source that is down still does
   not count. The E2E names the failed tasks and connectors.
@@ -56,6 +69,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   the home description of the web said twenty (in Spanish, Catalan and English) and the data model nineteen. There
   are twenty-one, as in the catalogue and the diagram. The measured volume in `docs/architecture.md` (12 sources,
   9 M rows) is now dated instead of called today's.
+- Seven column descriptions written on one line (`{name: x, description: a, b}`) were cut at a comma or a colon,
+  and dbt took the rest as an unknown key: three `hydrological_year`, `wet_days`, `hot_days`,
+  `unemployed_per_1000_inhabitants` and `baseline_flags`. A test now rejects any column key dbt does not know.
+- `int_dust__daily` counted the points over the dust threshold on their rounded daily mean, so a point at 24.96 µg/m³
+  was over it there and not in `fct_pollen_dust_daily`. Both now compare the unrounded mean. On the live data no dust
+  day changes; the mean of 3 of the 24 episodes falls by 0.1 µg/m³, and the other 32 marts whose SQL changed return
+  the same rows as before.
 
 ## [0.21.0] - 2026-11-30
 

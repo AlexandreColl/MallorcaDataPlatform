@@ -16,24 +16,37 @@ models:
           - value_between:
               arguments: {min_value: 0, max_value: 25}  # 25 on the day clocks go back
 
+  - name: int_locations
+    description: >
+      Every source and entity with its latest coordinates, name, height and time coverage: the one pass over silver
+      that dim_locations publishes and the pairings below read. A table, so that pass runs once per build.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [source, entity]
+
   - name: int_station_model_pairs
-    description: Each observation station paired with its nearest Open-Meteo point within `model_pairing_max_km`.
+    description: >
+      Each observation station paired with its nearest Open-Meteo point within `model_pairing_max_km`. A table, as it
+      reads one (int_locations).
     columns:
       - name: station
         data_tests: [not_null]
       - name: distance_km
         data_tests:
-          - dbt_expectations.expect_column_values_to_be_between:
+          - value_between:
               arguments: {min_value: 0, max_value: 25}
 
   - name: int_buoy_wave_model_pairs
-    description: Each SOCIB wave buoy paired with its nearest Open-Meteo Marine point within `model_pairing_max_km`.
+    description: >
+      Each SOCIB wave buoy paired with its nearest Open-Meteo Marine point within `model_pairing_max_km`. A table, as
+      it reads one (int_locations).
     columns:
       - name: buoy
         data_tests: [not_null, unique]
       - name: distance_km
         data_tests:
-          - dbt_expectations.expect_column_values_to_be_between:
+          - value_between:
               arguments: {min_value: 0, max_value: 25}
 
   - name: int_weather_extremes__daily
@@ -51,6 +64,15 @@ models:
           arguments:
             columns: [point, day]
 
+  - name: int_pollen_dust__daily
+    description: >
+      Pollen, Saharan dust and UV of every Open-Meteo model point per local day (CAMS), unrounded and without the
+      values marked suspect. Feeds fct_pollen_dust_daily and int_dust__daily.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [point, local_date]
+
   - name: int_dust__daily
     description: >
       Saharan dust over the island per local day (Open-Meteo CAMS): the mean of the daily means of the model points,
@@ -61,3 +83,45 @@ models:
         data_tests: [not_null, unique]
       - name: is_dust_day
         data_tests: [not_null]
+
+unit_tests:
+  - name: location_takes_its_latest_coordinates
+    description: >-
+      A stop that moved takes its new position, not the mean of both. A station whose newest value has no coordinates
+      keeps those of its newest value that has them. An entity that is not a place has none, and events are left out.
+    model: int_locations
+    given:
+      - input: ref('stg_silver__observations')
+        rows:
+          - {source: ctm, entity: stop_1, metric: scheduled_departures, ts: "2026-11-01 00:00:00+00", lat: 39.5, lon: 2.6}
+          - {source: ctm, entity: stop_1, metric: scheduled_departures, ts: "2026-11-02 00:00:00+00", lat: 39.6000004, lon: 2.7}
+          - {source: aemet, entity: B013X, metric: temperature_2m_mean, ts: "2026-11-02 00:00:00+00", lat: 39.7, lon: 2.9}
+          - {source: aemet, entity: B013X, metric: precipitation_sum, ts: "2026-11-01 00:00:00+00", lat: 39.71, lon: 2.91}
+          - {source: aemet, entity: B013X, metric: precipitation_sum, ts: "2026-11-03 00:00:00+00", lat: null, lon: null}
+          - {source: redata, entity: baleares, metric: demand, ts: "2026-11-03 00:00:00+00", lat: null, lon: null}
+          - {source: ign, entity: ev_1, metric: magnitude, ts: "2026-11-03 00:00:00+00", lat: 39.6, lon: 2.6}
+      - input: ref('stg_silver__entities')
+        rows: []
+    expect:
+      rows:
+        - {source: ctm, entity: stop_1, lat: 39.6, lon: 2.7, n_metrics: 1, last_seen: "2026-11-02 00:00:00+00"}  # rounded to 6 decimals
+        - {source: aemet, entity: B013X, lat: 39.7, lon: 2.9, n_metrics: 2, last_seen: "2026-11-03 00:00:00+00"}
+        - {source: redata, entity: baleares, lat: null, lon: null, n_metrics: 1, last_seen: "2026-11-03 00:00:00+00"}
+
+  - name: pollen_and_dust_days_are_hourly_means_without_suspect_values
+    description: >
+      The day of a point is the mean and the maximum of its hours: olive at 60 grains/m3 for one hour and 0 the next
+      averages 30. A value marked suspect is left out, so 9999 of dust does not make a dust day.
+    model: int_pollen_dust__daily
+    given:
+      - input: ref('stg_open_meteo__observations')
+        rows:
+          - {entity: palma, local_date: "2026-05-01", metric: olive_pollen, value: 60, is_missing: false, is_suspect: false}
+          - {entity: palma, local_date: "2026-05-01", metric: olive_pollen, value: 0, is_missing: false, is_suspect: false}
+          - {entity: palma, local_date: "2026-05-02", metric: dust, value: 30, is_missing: false, is_suspect: false}
+          - {entity: palma, local_date: "2026-05-02", metric: dust, value: 9999, is_missing: false, is_suspect: true}
+          - {entity: palma, local_date: "2026-05-02", metric: temperature_2m, value: 18, is_missing: false, is_suspect: false}
+    expect:
+      rows:
+        - {point: palma, local_date: "2026-05-01", olive_pollen_mean: 30.0, olive_pollen_max: 60.0, dust_mean_ugm3: null, dust_max_ugm3: null}
+        - {point: palma, local_date: "2026-05-02", olive_pollen_mean: null, olive_pollen_max: null, dust_mean_ugm3: 30.0, dust_max_ugm3: 30.0}

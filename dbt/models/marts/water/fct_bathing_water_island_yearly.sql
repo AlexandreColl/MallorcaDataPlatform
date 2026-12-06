@@ -54,12 +54,12 @@ select
     coalesce(i.good, 0)::integer as good,
     coalesce(i.sufficient, 0)::integer as sufficient,
     coalesce(i.poor, 0)::integer as poor,
-    round(i.excellent::numeric / nullif(i.classified, 0), 3)::numeric(6, 3) as excellent_share,
+    (i.excellent::numeric / nullif(i.classified, 0))::numeric(6, 3) as excellent_share,
     coalesce(i.downgraded, 0)::integer as downgraded,
     coalesce(i.upgraded, 0)::integer as upgraded,
     coalesce(i.samples, 0)::integer as samples,
     coalesce(i.samples_not_fit, 0)::integer as samples_not_fit,
-    round(i.samples_not_fit::numeric / nullif(i.samples, 0), 4)::numeric(6, 4) as samples_not_fit_share,
+    (i.samples_not_fit::numeric / nullif(i.samples, 0))::numeric(6, 4) as samples_not_fit_share,
     coalesce(i.restrictions, 0)::integer as restrictions,
     coalesce(i.bans, 0)::integer as bans,
     coalesce(i.restricted_days, 0)::integer as restricted_days,
@@ -70,7 +70,7 @@ select
     coalesce(o.official_good, 0)::integer as official_good,
     coalesce(o.official_sufficient, 0)::integer as official_sufficient,
     coalesce(o.official_poor, 0)::integer as official_poor,
-    round(o.official_excellent::numeric / nullif(o.official_points, 0), 3)::numeric(6, 3) as official_excellent_share,
+    (o.official_excellent::numeric / nullif(o.official_points, 0))::numeric(6, 3) as official_excellent_share,
     coalesce(m.compared, 0)::integer as compared_with_official,
     coalesce(m.matching, 0)::integer as matching_official
 from island as i

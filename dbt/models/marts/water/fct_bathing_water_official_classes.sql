@@ -34,12 +34,7 @@ select
     c.lon,
     c.season,
     c.official_class,
-    case c.official_class
-        when 4 then 'excellent'
-        when 3 then 'good'
-        when 2 then 'sufficient'
-        when 1 then 'poor'
-    end as official_quality,
+    {{ bathing_quality("c.official_class") }} as official_quality,
     -- only against the report of the season before: a point missing from a report has no change that year
     case when c.previous_season = c.season - 1 then c.previous_official_class end as previous_official_class,
     case when c.previous_season = c.season - 1 then c.official_class - c.previous_official_class end

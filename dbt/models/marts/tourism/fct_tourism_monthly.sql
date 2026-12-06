@@ -27,24 +27,20 @@ select
     m.international_tourists,
     m.international_spending_eur,
     m.international_tourist_nights,
-    round((m.international_spending_eur / nullif(m.international_tourists, 0))::numeric, 2)::numeric(10, 2)
-        as spending_per_tourist_eur,
+    (m.international_spending_eur / nullif(m.international_tourists, 0))::numeric(10, 2) as spending_per_tourist_eur,
     m.hotel_guests,
     m.hotel_nights,
-    round((m.hotel_nights / nullif(m.hotel_guests, 0))::numeric, 2)::numeric(6, 2) as hotel_average_stay_nights,
+    (m.hotel_nights / nullif(m.hotel_guests, 0))::numeric(6, 2) as hotel_average_stay_nights,
     m.hotel_bed_occupancy_pct,
     m.hotels_open,
     m.hotel_staff,
     m.airport_passengers,
     m.cruise_passengers,
     m.cruise_calls,
-    round((m.cruise_passengers / nullif(m.cruise_calls, 0))::numeric, 0)::numeric(8, 0) as cruise_passengers_per_call,
+    (m.cruise_passengers / nullif(m.cruise_calls, 0))::numeric(8, 0) as cruise_passengers_per_call,
     m.port_passengers,
-    round((m.international_tourists / nullif(y.international_tourists, 0) - 1)::numeric, 4)::numeric(8, 4)
-        as international_tourists_yoy,
-    round((m.airport_passengers / nullif(y.airport_passengers, 0) - 1)::numeric, 4)::numeric(8, 4)
-        as airport_passengers_yoy,
-    round((m.cruise_passengers / nullif(y.cruise_passengers, 0) - 1)::numeric, 4)::numeric(8, 4)
-        as cruise_passengers_yoy
+    (m.international_tourists / nullif(y.international_tourists, 0) - 1)::numeric(8, 4) as international_tourists_yoy,
+    (m.airport_passengers / nullif(y.airport_passengers, 0) - 1)::numeric(8, 4) as airport_passengers_yoy,
+    (m.cruise_passengers / nullif(y.cruise_passengers, 0) - 1)::numeric(8, 4) as cruise_passengers_yoy
 from monthly as m
 left join monthly as y on m.month - interval '1 year' = y.month

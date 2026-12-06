@@ -1,0 +1,199 @@
+version: 2
+
+models:
+  - name: data_quality_summary
+    description: Latest quality-check result per source, rule and target.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [source, rule, target]
+    columns:
+      - {name: source, data_type: text, description: Connector checked., constraints: [{type: not_null}]}
+      - {name: rule, data_type: text, description: Quality rule (config/quality.yaml)., constraints: [{type: not_null}]}
+      - {name: target, data_type: text, description: "What the rule checks: a metric, a column or *.", constraints: [{type: not_null}]}
+      - {name: checked, data_type: bigint, description: Values checked.}
+      - {name: failed, data_type: bigint, description: Values that broke the rule.}
+      - {name: passed, data_type: boolean, description: Whether the check passed.}
+      - {name: failed_ratio, data_type: numeric, description: Failed over checked; null when nothing was checked.}
+      - {name: details, data_type: text, description: "What the rule found, in words."}
+      - {name: window_start, data_type: date, description: First day of the window checked.}
+      - {name: window_end, data_type: date, description: Last day of the window checked.}
+      - {name: run_id, data_type: text, description: Airflow run that checked it.}
+      - {name: checked_at, data_type: timestamptz, description: When the check ran.}
+
+  - name: source_health
+    description: >
+      One row per source in `dim_sources`: last run and its error type, last successful load, failures in the
+      last 7 days and the age of its newest observation, with the governance of the source (owner, licence,
+      access, personal data, classification, lifecycle) and whether it meets its agreed SLA.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [source]
+    columns:
+      - {name: source, data_type: text, description: Connector., constraints: [{type: not_null}]}
+      - {name: label, data_type: text, description: Name of the source for people (from dim_sources).}
+      - {name: kind, data_type: text, description: "observation, model, event, statistic, timetable or snapshot (from dim_sources)."}
+      - {name: domain, data_type: text, description: Subject area of the data.}
+      - {name: owner, data_type: text, description: The publisher that owns the data.}
+      - {name: license, data_type: text, description: Licence or reuse terms as the publisher states them.}
+      - {name: terms_url, data_type: text, description: The publisher's page with those terms.}
+      - {name: access, data_type: text, description: "`open` or `api_key`."}
+      - {name: personal_data, data_type: boolean, description: Whether the source holds data about identifiable people.}
+      - {name: classification, data_type: text, description: "`public`, `internal` or `restricted`."}
+      - {name: lifecycle, data_type: text, description: "`active` or `history` (a closed series, no SLA on age)."}
+      - {name: sla_data_age_hours, data_type: integer, description: Agreed maximum age of the newest value (hours).}
+      - {name: sla_success_rate, data_type: "numeric(3,2)", description: Agreed minimum share of successful runs in 7 days.}
+      - {name: last_status, data_type: text, description: "Status of the last finished run: success, failed or unavailable."}
+      - {name: last_run_at, data_type: timestamptz, description: When the last run finished.}
+      - {name: last_error_type, data_type: text, description: "Exception class of the last run's error, if it failed."}
+      - {name: last_success_at, data_type: timestamptz, description: When the last successful run finished.}
+      - {name: last_loaded_day, data_type: date, description: End of the window of the last successful run.}
+      - {name: runs_7d, data_type: bigint, description: Runs started in the last 7 days.}
+      - {name: failed_7d, data_type: bigint, description: "Runs in 7 days that failed on our side (a bug, a changed format, a rejected key)."}
+      - {name: unavailable_7d, data_type: bigint, description: "Runs in 7 days whose source was down (unreachable, 5xx, not publishing yet)."}
+      - name: failure_rate_7d
+        data_type: numeric
+        description: Share of the runs in 7 days that did not load, failed or unavailable.
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}
+      - name: latest_observation_ts
+        data_type: timestamptz
+        description: Newest value stamped up to now. A value stamped later (an AEMET warning for tomorrow) is left out.
+      - name: data_age_hours
+        data_type: numeric
+        description: Hours since `latest_observation_ts`.
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0}
+      - {name: observations, data_type: bigint, description: Values of the source in fct_observations.}
+      - name: sla_age_met
+        data_type: boolean
+        description: Newest value no older than `sla_data_age_hours`. Null when the SLA sets no age or there is no value.
+      - name: sla_success_met
+        data_type: boolean
+        description: Share of successful runs in 7 days at least `sla_success_rate`. Null when the source did not run.
+      - name: sla_met
+        data_type: boolean
+        description: False if either part is breached, true if a known part is met and none is breached, else null.
+
+  - name: fct_anomaly_evaluations
+    description: >-
+      Fault-injection benchmark of the anomaly detectors (make evaluate): per run, source, detector and fault kind,
+      the injected faults and values, how many the detector flagged and, on the fault = 'all' row, its precision and
+      false alarms. `is_latest` marks the newest run of each source, the one the API and the web show.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [run_id, source, detector, fault]
+    columns:
+      - {name: run_id, data_type: text, description: Benchmark run (`make evaluate`)., constraints: [{type: not_null}]}
+      - name: source
+        data_type: text
+        description: Source whose recent series were corrupted.
+        constraints: [{type: not_null}]
+      - {name: detector, data_type: text, description: Detector evaluated., constraints: [{type: not_null}]}
+      - name: fault
+        data_type: text
+        constraints: [{type: not_null}]
+        description: The kind of injected fault (core/anomaly/faults.py), or `all` for the totals.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["spike", "frozen", "drift", "shift", "all"]
+      - {name: window_start, data_type: date, description: First day of the series used.}
+      - {name: window_end, data_type: date, description: Last day of the series used.}
+      - {name: seed, data_type: integer, description: "Random seed of the injected faults, so a run can be repeated."}
+      - {name: series, data_type: integer, description: Series of the source that were corrupted.}
+      - {name: events, data_type: integer, description: Faults injected.}
+      - {name: events_detected, data_type: integer, description: Faults with at least one of their values flagged.}
+      - {name: points, data_type: integer, description: Values changed by the faults.}
+      - {name: points_detected, data_type: integer, description: Corrupted values the detector flagged.}
+      - name: recall
+        data_type: double precision
+        description: Share of the changed values that were flagged.
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}
+      - name: event_recall
+        data_type: double precision
+        description: Share of the faults with some value flagged.
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}
+      - {name: false_alarms, data_type: integer, description: New flags on clean values (fault = 'all' only).}
+      - {name: baseline_flags, data_type: integer, description: "Flags already on the clean series, real events not judged."}
+      - name: precision
+        data_type: double precision
+        description: Flags on injected values over all new flags (fault = 'all' only).
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 1}
+      - {name: evaluated_at, data_type: timestamp with time zone, description: When the run finished.}
+      - {name: is_latest, data_type: boolean, description: The row belongs to the newest run of its source.}
+
+  - name: fct_observations_corrected
+    description: >-
+      Station observations (SOCIB, EEA) with their proposed corrections side by side, from the first correction
+      onwards: `original_value`, `corrected_value` and `value` (corrected where there is a correction, original
+      elsewhere). An hour without a valid value that could be estimated has `is_corrected`, the method
+      (`interpolation` of a short gap or a `support` series), the support and its bias, and a confidence (0-1).
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [source, entity, metric, ts]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "not is_corrected or (confidence between 0 and 1 and correction_method is not null)"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "correction_method is distinct from 'support' or support_entity is not null"
+    columns:
+      - {name: source, data_type: text, description: Source of the station., constraints: [{type: not_null}]}
+      - {name: entity, data_type: text, description: Station., constraints: [{type: not_null}]}
+      - {name: metric, data_type: text, description: What the value measures., constraints: [{type: not_null}]}
+      - {name: ts, data_type: timestamptz, description: Start of the UTC hour., constraints: [{type: not_null}]}
+      - {name: local_date, data_type: date, description: Day in Mallorca of the hour.}
+      - {name: unit, data_type: text, description: Unit of the values.}
+      - name: original_quality
+        data_type: text
+        description: Quality of the value in silver; `absent` when the hour had no row.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["ok", "suspect", "missing", "absent"]
+      - {name: original_value, data_type: double precision, description: The value as loaded; null when missing or absent.}
+      - {name: corrected_value, data_type: double precision, description: The estimate of core/corrections; null without one.}
+      - name: value
+        data_type: double precision
+        description: The corrected value where there is one, the original elsewhere (NULL when neither exists).
+      - {name: is_corrected, data_type: boolean, description: The hour has an estimate.}
+      - {name: correction_method, data_type: text, description: "`interpolation` of a short gap or `support` (another series)."}
+      - {name: support_source, data_type: text, description: Source of the support series.}
+      - {name: support_entity, data_type: text, description: Entity of the support series.}
+      - {name: support_bias, data_type: double precision, description: "Mean difference of the support against the station, removed from the estimate."}
+      - {name: confidence, data_type: double precision, description: "Confidence of the estimate, 0 to 1."}
+
+unit_tests:
+  - name: anomaly_benchmark_latest_run_per_source
+    description: >-
+      Each source keeps its own newest run: a later run that left a source out does not make the older run of
+      that source stale.
+    model: fct_anomaly_evaluations
+    given:
+      - input: ref('stg_quality__anomaly_evaluations')
+        rows:
+          - {run_id: r1, source: socib, detector: vote, fault: all, evaluated_at: "2026-11-01 10:00:00+00"}
+          - {run_id: r1, source: open_meteo, detector: vote, fault: all, evaluated_at: "2026-11-01 10:00:00+00"}
+          - {run_id: r2, source: open_meteo, detector: vote, fault: all, evaluated_at: "2026-11-20 10:00:00+00"}
+    expect:
+      rows:
+        - {run_id: r1, source: socib, is_latest: true}
+        - {run_id: r1, source: open_meteo, is_latest: false}
+        - {run_id: r2, source: open_meteo, is_latest: true}
