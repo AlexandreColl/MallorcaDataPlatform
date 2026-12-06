@@ -13,6 +13,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 - Grafana alerts on dbt: *Build de dbt fallido* and *Test de dbt en aviso* (one per node of the last complete build) and
   *Gold sin reconstruir* (no complete and correct build in 36 h while sources load). `tests/test_alerting.py` runs the
   SQL of every alert rule against Postgres in CI.
+- `GET /v1/electricity/daily` (demand, generation by technology, renewable share, CO₂ and net import per day) and
+  `GET /v1/sea/temperature/model-bias` (Open-Meteo Marine against the satellite at each coastal point) serve
+  `fct_electricity_daily` and `agg_sst_model_bias_by_point`, two marts nothing read. Both are in the `rest_api`
+  exposure and the web's types.
 
 ### Changed
 
