@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: fct_human_pressure_daily
+    description: >-
+      People actually present in Mallorca each day (Ibestat Human Pressure Indicator, residents plus visitors) against
+      the people registered there (INE municipal register of that year, or the latest one before it), since 1997.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [local_date]
+    columns:
+      - {name: local_date, data_type: date, description: Day in Mallorca., constraints: [{type: not_null}]}
+      - {name: iso_day_of_week, data_type: integer, description: "ISO day of the week: 1 Monday to 7 Sunday."}
+      - {name: is_weekend, data_type: boolean, description: Saturday or Sunday.}
+      - name: people_present
+        data_type: integer
+        description: Human Pressure Indicator, the people present on the island that day.
+        data_tests:
+          - value_between:
+              arguments: {min_value: 300000, max_value: 2500000}
+      - {name: register_year, data_type: integer, description: Year of the register the residents come from.}
+      - {name: residents, data_type: integer, description: Population of Mallorca in that register.}
+      - name: people_over_residents
+        data_type: integer
+        description: People present minus residents (the visitors net of the residents who are away).
+      - {name: pressure_ratio, data_type: "numeric(6,3)", description: People present over residents.}
+
+  - name: fct_population_yearly
+    description: >-
+      Population of each municipality of Mallorca on 1 January (INE municipal register, padrón continuo), by sex,
+      with its density and the change against the previous register (1996-2025; there was no register in 1997).
+      Mallorca's total is the sum of its municipalities.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [municipality, year]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "population_men + population_women = population"
+          config:
+            where: "population_men is not null and population_women is not null"
+    columns:
+      - name: municipality
+        data_type: text
+        description: INE municipality code.
+        constraints: [{type: not_null}]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_municipalities')
+                field: municipality
+      - {name: municipality_name, data_type: text, description: Name of the municipality.}
+      - {name: year, data_type: integer, description: Year of the register (population on 1 January)., constraints: [{type: not_null}]}
+      - {name: population, data_type: integer, description: Registered population on 1 January.}
+      - {name: population_men, data_type: integer, description: Men in the register.}
+      - {name: population_women, data_type: integer, description: Women in the register.}
+      - {name: area_km2, data_type: double precision, description: Area of the municipality (km2).}
+      - {name: density_per_km2, data_type: "numeric(10,1)", description: Inhabitants per km2.}
+      - {name: previous_year, data_type: integer, description: Year of the previous register (1996 for 1998).}
+      - {name: population_change, data_type: integer, description: Change against the previous register.}
+      - {name: population_change_pct, data_type: "numeric(8,4)", description: Relative change (0.01 = +1 %).}

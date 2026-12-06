@@ -33,8 +33,8 @@ select
     max(p.peak_day) as peak_day,
     max(p.peak_sst_c) as peak_sst_c,
     max(h.sst_anomaly_c) as max_intensity_c,
-    round(avg(h.sst_anomaly_c), 2)::numeric(5, 2) as mean_intensity_c,
-    round(sum(h.sst_anomaly_c), 1)::numeric(7, 1) as cumulative_intensity_c_days,
+    avg(h.sst_anomaly_c)::numeric(5, 2) as mean_intensity_c,
+    sum(h.sst_anomaly_c)::numeric(7, 1) as cumulative_intensity_c_days,
     case
         when max(h.threshold_multiple) >= 4 then 'extreme'
         when max(h.threshold_multiple) >= 3 then 'severe'

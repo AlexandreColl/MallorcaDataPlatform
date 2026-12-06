@@ -839,6 +839,8 @@ imagen, pequeña: sin Airflow, Spark ni Java. La documentación OpenAPI está en
 | `GET /v1/weather/daily`, `/v1/weather/stations`, `/v1/weather/episodes`, `/v1/weather/model-bias` | Tiempo diario de cada fuente, episodios de lluvia, viento o mar, y error del modelo frente a cada estación; `stations`: cada estación en el último día publicado |
 | `GET /v1/air-quality/latest`, `/v1/sea/hourly`, `/v1/earthquakes` | Última hora de calidad del aire con su índice europeo, oleaje por hora y sismos |
 | `GET /v1/sea/model-bias` | Error del modelo de oleaje frente a cada boya de SOCIB: sesgo, error medio, RMSE y correlación de la altura significativa hora a hora |
+| `GET /v1/sea/temperature/model-bias` | Error de la temperatura del mar de Open-Meteo Marine frente al satélite (NOAA OISST) en cada punto de costa: sesgo, error medio, RMSE y correlación día a día |
+| `GET /v1/electricity/daily` | El sistema eléctrico balear por día (Red Eléctrica): demanda, generación por tecnología, % renovable, CO₂ e importación por el enlace con la península (por defecto, un año) |
 | `GET /v1/warnings`, `/v1/warnings/zones` | Avisos de AEMET en vigor o anunciados (por defecto, de ahora a 3 días) y las zonas de aviso con su polígono |
 | `GET /v1/population`, `/v1/municipalities` | Población de cada municipio por año (filtrable con `from` y `to`) y los 53 municipios con su superficie y su límite |
 | `GET /v1/quality/rules`, `/v1/anomalies/daily` | Último chequeo de cada regla de calidad y anomalías por día y detector |

@@ -58,19 +58,10 @@ select
     c.no_previous_job::int as unemployed_no_previous_job,
     p.year as population_year,
     p.population,
-    round((1000 * c.unemployed / nullif(p.population, 0))::numeric, 1)::numeric(8, 1)
-        as unemployed_per_1000_inhabitants,
-    round((c.unemployed / nullif(c.unemployed_year_before, 0) - 1)::numeric, 4)::numeric(8, 4) as unemployed_yoy,
-    round(c.same_month_mean::numeric, 1)::numeric(10, 1) as same_month_mean,
-    round((c.unemployed / nullif(c.same_month_mean, 0) - 1)::numeric, 3)::numeric(8, 3) as unemployed_anomaly
+    (1000 * c.unemployed / nullif(p.population, 0))::numeric(8, 1) as unemployed_per_1000_inhabitants,
+    (c.unemployed / nullif(c.unemployed_year_before, 0) - 1)::numeric(8, 4) as unemployed_yoy,
+    c.same_month_mean::numeric(10, 1) as same_month_mean,
+    (c.unemployed / nullif(c.same_month_mean, 0) - 1)::numeric(8, 3) as unemployed_anomaly
 from with_context as c
 left join {{ ref('dim_municipalities') }} as d on c.municipality = d.municipality
-left join lateral (
-    select
-        y.year,
-        y.population
-    from {{ ref('fct_population_yearly') }} as y
-    where y.municipality = c.municipality and y.year <= extract(year from c.month)
-    order by y.year desc
-    limit 1
-) as p on true
+left join {{ register_of_year("extract(year from c.month)", "c.municipality") }} as p on true

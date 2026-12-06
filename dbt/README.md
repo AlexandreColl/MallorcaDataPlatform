@@ -21,70 +21,78 @@ flowchart LR
         SO[stg_ops__ingestion_runs]
         SC[stg_silver__corrections]
     end
-    subgraph intermediate[intermediate · vistas]
-        IW[int_weather__daily<br/>int_station_model_pairs<br/>int_buoy_wave_model_pairs<br/>int_weather_extremes__daily<br/>int_sea_temperature__daily<br/>int_dust__daily]
+    subgraph intermediate[intermediate · vistas y tablas]
+        IW[int_weather__daily · int_weather_extremes__daily<br/>int_locations · int_station_model_pairs · int_buoy_wave_model_pairs<br/>int_sea_temperature__daily<br/>int_pollen_dust__daily · int_dust__daily]
     end
-    subgraph marts[marts · gold]
+    subgraph marts[marts · gold, todos con contrato]
         C[core: fct_observations · agg_daily_metrics<br/>dim_locations · dim_metrics · dim_date · dim_sources]
         D[dominios: weather · marine · energy · mobility<br/>air_quality · seismic · population · climate<br/>water · tourism · labour]
         Q[quality: data_quality_summary · source_health<br/>fct_observations_corrected · fct_anomaly_evaluations]
     end
     S1 --> ST --> IW --> D
+    IW --> C
     ST --> C --> D
     S2 --> SQ --> Q
     S3 --> SO --> Q
     S4 --> SC --> Q
-    C --> Q
     C --> Q
 ```
 
 | Capa | Materialización | Esquema | Qué hace |
 |---|---|---|---|
 | `staging` | vista | `dbt_staging` | Un modelo por tabla de origen y conector: la misma proyección (macro `staging_observations`), día local y marcas de dato ausente o sospechoso. |
-| `intermediate` | vista | `dbt_intermediate` | Lógica que reutilizan varios marts. `int_weather__daily` pone en las mismas columnas el tiempo diario de AEMET (diario de origen), SOCIB y Open-Meteo (horarios agregados al día local). `int_station_model_pairs` e `int_buoy_wave_model_pairs` emparejan cada estación o boya con el punto del modelo más cercano, e `int_weather_extremes__daily` saca los extremos de cada día. `int_sea_temperature__daily` deja un valor de NOAA OISST por punto y día: el definitivo si ya se publicó, el provisional mientras tanto. `int_dust__daily` resume el polvo sahariano de la isla por día (la media de los puntos del modelo) y marca los días de polvo. |
-| `marts` | tabla / incremental | `gold` | Lo que se consulta, por dominio. |
+| `intermediate` | vista, o tabla si lee una tabla | `dbt_intermediate` | Lógica que reutilizan varios marts. `int_weather__daily` pone en las mismas columnas el tiempo diario de AEMET (diario de origen), SOCIB y Open-Meteo (horarios agregados al día local), e `int_weather_extremes__daily` saca los extremos de cada día. `int_locations` (tabla) deja cada estación, punto y parada con su última posición, y `int_station_model_pairs` e `int_buoy_wave_model_pairs` (tablas) emparejan con ella cada estación o boya con el punto del modelo más cercano. `int_sea_temperature__daily` deja un valor de NOAA OISST por punto y día: el definitivo si ya se publicó, el provisional mientras tanto. `int_pollen_dust__daily` da el polen, el polvo y el UV de cada punto del modelo por día, e `int_dust__daily` resume el polvo de la isla por día (la media de los puntos) y marca los días de polvo. |
+| `marts` | tabla / incremental | `gold` | Lo que se consulta, por dominio. Cada carpeta de dominio documenta sus modelos en su `_<dominio>.yml`. |
+
+Las capas solo leen hacia abajo: staging lee las fuentes, e intermediate lee staging, seeds y otros intermedios,
+nunca un mart (`dim_locations` publica `int_locations`, no al revés). Un intermedio que lee una tabla es tabla
+también: dbt reconstruye una tabla en otra y borra la vieja con `CASCADE`, que se lleva las vistas que la leen. Los
+seeds se recargan vaciándolos, sin borrarlos, así que una vista sí puede leerlos. Lo comprueba
+`tests/test_dbt_layers.py`.
 
 ## Marts
+
+Todos con contrato (ver [Contratos](#contratos)).
 
 | Dominio | Modelo | Grano |
 |---|---|---|
 | core | `fct_observations` (**incremental, merge**) | fuente, entidad, métrica, hora |
 | core | `agg_daily_metrics` (**incremental, delete+insert**) | serie y día local |
-| core | `dim_locations`, `dim_metrics`, `dim_date` (con contrato), `dim_sources` y `dim_source_texts` (seeds); snapshot `snap_locations` (SCD2) | fuente y entidad / fuente y métrica / día / fuente / fuente e idioma. El modelo dimensional completo está en [docs/data-model.md](../docs/data-model.md) |
+| core | `dim_locations`, `dim_metrics`, `dim_date`, `dim_sources` y `dim_source_texts` (seeds); snapshot `snap_locations` (SCD2) | fuente y entidad / fuente y métrica / día / fuente / fuente e idioma. El modelo dimensional completo está en [docs/data-model.md](../docs/data-model.md) |
 | weather | `fct_weather_daily` | estación o punto de modelo y día: observación real junto al modelo |
-| weather | `fct_model_bias_daily`, `agg_model_bias_by_station` (contrato) | estación y día / estación: error del modelo |
-| weather | `fct_weather_episodes` (contrato) | episodio de lluvia, viento o mar |
-| weather | `fct_weather_warnings` (contrato), `dim_warning_zones` (seed) | aviso de AEMET: zona, fenómeno y periodo seguido al mismo nivel / zona de aviso |
+| weather | `fct_model_bias_daily`, `agg_model_bias_by_station` | estación y día / estación: error del modelo |
+| weather | `fct_weather_episodes` | episodio de lluvia, viento o mar |
+| weather | `fct_weather_warnings`, `dim_warning_zones` (seed) | aviso de AEMET: zona, fenómeno y periodo seguido al mismo nivel / zona de aviso |
 | marine | `fct_sea_conditions_hourly` | punto de costa y hora |
-| marine | `fct_wave_model_comparison_hourly`, `agg_wave_model_bias_by_buoy` (contrato) | boya y hora / boya: la ola de las boyas de SOCIB frente a Open-Meteo Marine |
-| marine | `dim_sea_temperature_climatology` (contrato) | punto de costa y día del año: la temperatura habitual del mar en 1991-2020 y su percentil 90 (ventana de 11 días y media móvil de 31, Hobday et al., 2016) |
-| marine | `fct_sea_temperature_daily`, `fct_marine_heatwaves` (contrato) | punto de costa y día / ola de calor: la temperatura del mar por satélite desde 1981, su anomalía y las olas de calor marinas (5 días o más sobre el percentil 90) |
-| marine | `fct_sea_temperature_monthly` (contrato) | mes: temperatura media del mar, anomalía frente a 1991-2020 y días de ola de calor marina |
-| marine | `fct_sst_model_comparison_daily`, `agg_sst_model_bias_by_point` (contrato) | punto y día / punto: la temperatura del mar de Open-Meteo Marine frente al satélite |
+| marine | `fct_wave_model_comparison_hourly`, `agg_wave_model_bias_by_buoy` | boya y hora / boya: la ola de las boyas de SOCIB frente a Open-Meteo Marine |
+| marine | `dim_sea_temperature_climatology` | punto de costa y día del año: la temperatura habitual del mar en 1991-2020 y su percentil 90 (ventana de 11 días y media móvil de 31, Hobday et al., 2016) |
+| marine | `fct_sea_temperature_daily`, `fct_marine_heatwaves` | punto de costa y día / ola de calor: la temperatura del mar por satélite desde 1981, su anomalía y las olas de calor marinas (5 días o más sobre el percentil 90) |
+| marine | `fct_sea_temperature_monthly` | mes: temperatura media del mar, anomalía frente a 1991-2020 y días de ola de calor marina |
+| marine | `fct_sst_model_comparison_daily`, `agg_sst_model_bias_by_point` | punto y día / punto: la temperatura del mar de Open-Meteo Marine frente al satélite |
 | energy | `fct_electricity_daily` | día: demanda, mix, % renovable, CO₂ e importación por el enlace con la península |
 | mobility | `fct_bus_network_daily` (EMT), `fct_island_transit_daily` (CTM) | día: paradas con servicio, pasos programados, parada con más servicio |
-| mobility | `dim_routes` (contrato) | línea de bus, tren o metro, con su recorrido |
-| mobility | `fct_bike_stations_hourly` (contrato, incremental), `fct_bike_stations_daily` (contrato) | estación de BiciPalma y hora o día: bicis, eléctricas y anclajes libres (media, mínimo y máximo), ocupación y horas en que se vació o se llenó |
-| population | `fct_population_yearly` (contrato), `dim_municipalities` (seed) | municipio y año: padrón, densidad y cambio / municipio, con su límite |
-| population | `fct_human_pressure_daily` (contrato) | día: personas presentes en la isla frente a las empadronadas |
-| core | `fct_resources_monthly` (contrato) | mes: turismo, reservas, lluvia, temperatura, demanda eléctrica y paro registrado, cada una con su anomalía frente al mismo mes |
-| climate | `fct_climate_monthly` (contrato) | mes: lluvia y temperatura de las estaciones de AEMET, anomalía frente al mismo mes, días calurosos y lluvia acumulada del año hidrológico |
-| water | `fct_water_reserves_monthly` (contrato), `dim_aquifers` (seed) | mes: reservas de la isla, variación y anomalía frente al mismo mes de otros años, acuíferos bajo el 30 % |
-| water | `fct_bathing_water_seasons`, `fct_bathing_water_island_yearly` (contrato) | agua de baño y temporada / temporada: muestras de Náyade, peores resultados, restricciones y clase de la directiva 2006/7/CE (percentiles de los logaritmos de cuatro temporadas), frente a la clase oficial, y el porcentaje de excelentes de la isla |
-| water | `fct_bathing_water_official_classes` (contrato) | punto de muestreo y temporada: clase oficial del informe anual de Sanidad desde 2012 y su cambio frente al informe anterior |
-| tourism | `fct_tourism_monthly` (contrato) | mes: turistas internacionales, gasto, ocupación hotelera, pasajeros del aeropuerto e interanual |
-| tourism | `fct_tourist_dwellings` (contrato) | municipio y mes de referencia: viviendas turísticas, plazas, por habitante y cambio frente al recuento anterior |
-| labour | `fct_unemployment_monthly`, `fct_unemployment_island_monthly` (contrato) | municipio y mes / mes: paro registrado del SEPE por sexo y edad y por sector, por 1.000 habitantes, interanual y anomalía frente al mismo mes; los «<5» quedan nulos y marcados |
-| labour | `agg_unemployment_seasonality` (contrato) | zona (Mallorca o municipio) y año: paro medio de invierno (noviembre-febrero) frente al de verano (junio-septiembre) |
-| air_quality | `fct_air_quality_monthly` (contrato) | estación, contaminante y mes: media, máximo y cobertura del histórico de la GOIB (2002-2021) y de la EEA, con los meses representativos (≥ 75 % de horas) |
-| air_quality | `fct_air_quality_model_bias_daily` (contrato) | estación, contaminante y día: media de la estación oficial (EEA) junto al modelo CAMS y su diferencia |
+| mobility | `dim_routes` | línea de bus, tren o metro, con su recorrido |
+| mobility | `fct_bike_stations_hourly` (incremental), `fct_bike_stations_daily` | estación de BiciPalma y hora o día: bicis, eléctricas y anclajes libres (media, mínimo y máximo), ocupación y horas en que se vació o se llenó |
+| population | `fct_population_yearly`, `dim_municipalities` (seed) | municipio y año: padrón, densidad y cambio / municipio, con su límite |
+| population | `fct_human_pressure_daily` | día: personas presentes en la isla frente a las empadronadas |
+| core | `fct_resources_monthly` | mes: turismo, reservas, lluvia, temperatura, demanda eléctrica y paro registrado, cada una con su anomalía frente al mismo mes |
+| climate | `fct_climate_monthly` | mes: lluvia y temperatura de las estaciones de AEMET, anomalía frente al mismo mes, días calurosos y lluvia acumulada del año hidrológico |
+| water | `fct_water_reserves_monthly`, `dim_aquifers` (seed) | mes: reservas de la isla, variación y anomalía frente al mismo mes de otros años, acuíferos bajo el 30 % |
+| water | `fct_bathing_water_seasons`, `fct_bathing_water_island_yearly` | agua de baño y temporada / temporada: muestras de Náyade, peores resultados, restricciones y clase de la directiva 2006/7/CE (percentiles de los logaritmos de cuatro temporadas), frente a la clase oficial, y el porcentaje de excelentes de la isla |
+| water | `fct_bathing_water_official_classes` | punto de muestreo y temporada: clase oficial del informe anual de Sanidad desde 2012 y su cambio frente al informe anterior |
+| tourism | `fct_tourism_monthly` | mes: turistas internacionales, gasto, ocupación hotelera, pasajeros del aeropuerto e interanual |
+| tourism | `fct_tourist_dwellings` | municipio y mes de referencia: viviendas turísticas, plazas, por habitante y cambio frente al recuento anterior |
+| labour | `fct_unemployment_monthly`, `fct_unemployment_island_monthly` | municipio y mes / mes: paro registrado del SEPE por sexo y edad y por sector, por 1.000 habitantes, interanual y anomalía frente al mismo mes; los «<5» quedan nulos y marcados |
+| labour | `agg_unemployment_seasonality` | zona (Mallorca o municipio) y año: paro medio de invierno (noviembre-febrero) frente al de verano (junio-septiembre) |
+| air_quality | `fct_air_quality_monthly` | estación, contaminante y mes: media, máximo y cobertura del histórico de la GOIB (2002-2021) y de la EEA, con los meses representativos (≥ 75 % de horas) |
+| air_quality | `fct_air_quality_model_bias_daily` | estación, contaminante y día: media de la estación oficial (EEA) junto al modelo CAMS y su diferencia |
 | air_quality | `air_quality_hourly` | localidad y hora, con la banda del índice europeo |
-| air_quality | `fct_pollen_dust_daily` (contrato) | punto del modelo y día: polen de olivo y gramíneas (media, máximo y nivel de la Red Española de Aerobiología), polvo sahariano y UV máximo de CAMS |
-| air_quality | `fct_dust_episodes` (contrato) | episodio de polvo sahariano: días seguidos con la media de polvo de la isla ≥ 25 µg/m³ (islas y huecos), con el PM10 de las estaciones de la EEA frente a los días sin polvo de alrededor y el sesgo del PM10 de CAMS |
-| air_quality | `agg_dust_pm10_by_station` (contrato) | estación de la EEA: PM10 los días con polvo y el resto, y el sesgo de CAMS en cada caso |
+| air_quality | `fct_pollen_dust_daily` | punto del modelo y día: polen de olivo y gramíneas (media, máximo y nivel de la Red Española de Aerobiología), polvo sahariano y UV máximo de CAMS |
+| air_quality | `fct_dust_episodes` | episodio de polvo sahariano: días seguidos con la media de polvo de la isla ≥ 25 µg/m³ (islas y huecos), con el PM10 de las estaciones de la EEA frente a los días sin polvo de alrededor y el sesgo del PM10 de CAMS |
+| air_quality | `agg_dust_pm10_by_station` | estación de la EEA: PM10 los días con polvo y el resto, y el sesgo de CAMS en cada caso |
 | seismic | `fct_earthquakes` | sismo |
 | quality | `data_quality_summary`, `source_health` | regla / fuente |
-| quality | `fct_anomaly_evaluations` (contrato) | ejecución, fuente, detector y tipo de fallo del benchmark de anomalías (`make evaluate`): fallos inyectados, detectados y precisión, con la ejecución más reciente de cada fuente marcada |
+| quality | `fct_anomaly_evaluations` | ejecución, fuente, detector y tipo de fallo del benchmark de anomalías (`make evaluate`): fallos inyectados, detectados y precisión, con la ejecución más reciente de cada fuente marcada |
 | quality | `fct_observations_corrected` | serie y hora de las estaciones desde la primera corrección: valor original, corregido y `value` (el corregido donde lo hay), con método, apoyo, sesgo y confianza |
 
 ## Registro de cada build
@@ -137,48 +145,58 @@ vez: 79,2 mm en Es Capdellà, 20 estaciones por encima de 30 mm, rachas de 87 km
 
 `snapshots/snap_locations.yml` guarda el historial de coordenadas de cada estación, punto de modelo y parada
 (`strategy: check` sobre `lat`/`lon`, `hard_deletes: invalidate`): si AEMET reubica una estación o EMT mueve una
-parada, la versión anterior se cierra (`dbt_valid_to`) y se abre una nueva. Esquema `snapshots`. `dim_locations`
-toma las coordenadas del último valor que las trae: con la media, una estación reubicada se habría ido desplazando
+parada, la versión anterior se cierra (`dbt_valid_to`) y se abre una nueva. Esquema `snapshots`. `int_locations`
+(y con él `dim_locations`) toma las coordenadas del último valor que las trae: con la media, una estación reubicada se habría ido desplazando
 día a día, y el ruido de la media ya había abierto versiones falsas en tres paradas de CTM.
 
 ## Paquetes
 
-`dbt_utils` (1.4.1) y `dbt_expectations` (0.10.10, el fork mantenido por Metaplane), fijados en
-`package-lock.yml`. Se instalan en la imagen (`/opt/dbt/packages`, variable `DBT_PACKAGES_INSTALL_PATH`) porque el
-proyecto se monta en solo lectura; en CI, con `dbt deps`. Se usan para `date_spine` (`dim_date`),
-`generate_surrogate_key` (`episode_id`), `recency` y `expression_is_true`, y los tests de rangos y de pares de
-columnas de `dbt_expectations`.
+Solo `dbt_utils` (1.4.1), fijado en `package-lock.yml`. Se instala en la imagen (`/opt/dbt/packages`, variable
+`DBT_PACKAGES_INSTALL_PATH`) porque el proyecto se monta en solo lectura; en CI, con `dbt deps`. Se usa para
+`date_spine` (`dim_date`), `generate_surrogate_key` (`episode_id`), `recency` y `expression_is_true`.
+
+## Macros
+
+La lógica que se repetía en varios marts está en una macro, para que no se separe:
+
+- `hydrological_year(month)`: el año hidrológico de un mes (de septiembre a agosto, con el número del año en que
+  acaba). Lo usan `fct_climate_monthly`, `fct_water_reserves_monthly` y `fct_resources_monthly`.
+- `register_of_year(year, municipality)`: el último padrón publicado hasta ese año (de la isla o de un municipio),
+  como `lateral` sobre `fct_population_yearly`: un año sin padrón aún usa el anterior. Lo usan el paro por
+  municipio, las viviendas turísticas y la presión humana.
+- `bathing_quality(class)`: el nombre de la clase de la directiva de aguas de baño (4 = excelente ... 1 =
+  insuficiente), igual para la clase calculada y la oficial.
+- `haversine_km`, `eaqi_band`, `pollen_level`, `staging_observations`, `transit_network_daily`, `event_sources`,
+  `day_of_year_366`, `unemployment_season` y `record_dbt_run`, cada una con su comentario.
+
+**Redondeo**: un cast a `numeric(p, s)` ya redondea (a la mitad, lejos del cero, como `round`), así que los marts
+escriben `x::numeric(p, s)` y no `round(x, s)::numeric(p, s)`.
 
 ## Contratos
 
-Las dimensiones compartidas y los marts que se consumen fuera tienen `contract: {enforced: true}`: nombres y tipos de
-columna fijos, `not_null` y clave primaria creados en PostgreSQL. Un cambio que rompa el contrato falla en el build,
-no en Grafana ni en la API. `tests/test_data_model_docs.py` comprueba que esta lista es la de `_marts.yml`:
+Todos los marts tienen `contract: {enforced: true}`: nombre, tipo y descripción de cada columna, fijos. La clave
+primaria y los `not_null` se crean en PostgreSQL, así que una clave duplicada hace fallar la construcción de la
+tabla y la versión anterior sigue sirviendo; un cambio de columna falla en el build, no en Grafana ni en la API.
+Donde el contrato ya garantiza el grano o el `not_null`, no hay además un test que lo repita.
 
-- Dimensiones: `dim_date`, `dim_locations`, `dim_metrics`, `dim_routes`.
-- Tiempo y mar: `agg_model_bias_by_station`, `fct_weather_episodes`, `fct_weather_warnings`,
-  `agg_wave_model_bias_by_buoy`.
-- Temperatura del mar: `dim_sea_temperature_climatology`, `fct_marine_heatwaves`, `fct_sea_temperature_monthly`,
-  `agg_sst_model_bias_by_point`.
-- Calidad del aire: `fct_air_quality_model_bias_daily`, `fct_air_quality_monthly`, `fct_pollen_dust_daily`,
-  `fct_dust_episodes`, `agg_dust_pm10_by_station`.
-- Energía y movilidad: `fct_electricity_daily`, `fct_bus_network_daily`, `fct_island_transit_daily`,
-  `fct_bike_stations_hourly`, `fct_bike_stations_daily`.
-- Población: `fct_population_yearly`, `fct_human_pressure_daily`.
-- Mensuales: `fct_tourism_monthly`, `fct_water_reserves_monthly`, `fct_climate_monthly`, `fct_resources_monthly`.
-- Turismo por municipio: `fct_tourist_dwellings`.
-- Paro registrado: `fct_unemployment_monthly`, `fct_unemployment_island_monthly`, `agg_unemployment_seasonality`.
-- Aguas de baño: `fct_bathing_water_seasons`, `fct_bathing_water_island_yearly`,
-  `fct_bathing_water_official_classes`.
-- Calidad: `fct_anomaly_evaluations`.
+Los dos incrementales grandes, `fct_observations` y `agg_daily_metrics`, llevan `not_null` en las columnas de su
+grano pero no clave primaria: su `unique_key` ya tiene un índice único (el que necesitan el merge y el
+delete+insert). Como dbt solo crea las constraints al crear la tabla, cambiarlas en un incremental pide
+`make dbt-full-refresh`.
+
+`tests/test_data_model_docs.py` exige que todo mart tenga contrato, que cada columna tenga su descripción y que esté
+en el `_<dominio>.yml` de su carpeta.
 
 ## Tests
 
+Una comprobación, un estilo:
+
 - Genéricos de dbt: `not_null`, `unique`, `accepted_values`, `relationships`.
-- Genéricos propios (`tests/generic/`): `unique_combination` (el grano de cada modelo) y `value_between` (rangos
-  físicos y de porcentajes).
-- De paquetes: `dbt_utils.recency` (aviso si no hay datos de los últimos 4 días), `dbt_utils.expression_is_true`,
-  `dbt_expectations.expect_column_values_to_be_between` y `expect_column_pair_values_A_to_be_greater_than_B`.
+- Genéricos propios (`tests/generic/`): `unique_combination` (el grano de staging, intermedios y seeds; el de cada
+  mart lo garantiza su clave primaria o su índice único) y `value_between` (todos los rangos: físicos, de
+  porcentajes y de cocientes).
+- De `dbt_utils`: `recency` (aviso si no hay datos de los últimos 4 días) y `expression_is_true` (relaciones entre
+  columnas, como fin ≥ inicio).
 - Singulares: completitud entre 0 y 1, que toda fuente de silver tenga su fila en `dim_sources` y que toda fuente
   tenga sus textos en cada idioma de `dim_source_texts`.
 - **Severidad**: un test en error omite todo lo que depende de su modelo, así que se reserva para los datos rotos
@@ -189,14 +207,17 @@ no en Grafana ni en la API. `tests/test_data_model_docs.py` comprueba que esta l
 - **Unit tests** de dbt (datos de entrada fijos y salida esperada, sin depender del warehouse):
   - `eaqi_band_is_the_worst_pollutant`: la banda del índice europeo es la del peor contaminante (también el SO₂),
     con las bandas revisadas en 2024; un valor justo en el límite cae en la banda de abajo.
-  - `location_takes_its_latest_coordinates`: una parada que se mueve toma su posición nueva, no la media de las dos.
+  - `location_takes_its_latest_coordinates` (sobre `int_locations`): una parada que se mueve toma su posición nueva,
+    no la media de las dos.
   - `aemet_rain_is_compared_with_the_model_over_its_pluviometric_day`: la lluvia de AEMET va de 07:00 a 07:00 UTC,
     así que el modelo se suma en esas mismas horas y no en el día local.
   - `earthquake_distance_and_latest_revision`: distancia Haversine (1° de latitud = 111,2 km) y que un sismo
     revisado conserve solo su última versión.
   - `consecutive_episode_days_form_one_episode`: un día tranquilo separa dos episodios.
+  - `pollen_and_dust_days_are_hourly_means_without_suspect_values`: el día de un punto es la media y el máximo de
+    sus horas, y un valor sospechoso no cuenta (9.999 µg/m³ de polvo no hacen un día de polvo).
   - `pollen_level_follows_the_rea_thresholds`: el nivel de polen es el de la media del día, no el de la hora punta,
-    con los umbrales de cada polen, y un valor sospechoso no cuenta.
+    con los umbrales de cada polen.
   - `dust_episode_pm10_excess_is_against_the_calm_days_around_it`: un día sin polvo separa dos episodios, y el PM10
     extra de cada uno se mide frente a los días sin polvo de alrededor, nunca frente al otro episodio.
   - `marine_heatwave_needs_five_days_and_joins_short_gaps`: una ola de calor marina necesita 5 días seguidos sobre

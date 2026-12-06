@@ -336,6 +336,35 @@ class TourismMonth(BaseModel):
     cruise_passengers_yoy: float | None
 
 
+class ElectricityDay(BaseModel):
+    """The Balearic electric system on one local day (gold.fct_electricity_daily, Red Eléctrica): energy in MWh.
+
+    Generation below demand is what came through the link with the mainland.
+    """
+
+    local_date: date
+    demand_mwh: float | None = Field(examples=[16250.4])
+    demand_hours: int = Field(
+        description="Hours with a demand value: 24 on a complete day, 23 or 25 when the clocks change."
+    )
+    peak_hour_demand_mwh: float | None = Field(description="Highest hourly demand of the day.")
+    generation_total_mwh: float | None = Field(description="Electricity generated in the islands.")
+    combined_cycle_mwh: float | None
+    gas_turbine_mwh: float | None
+    diesel_engines_mwh: float | None
+    cogeneration_mwh: float | None
+    non_renewable_waste_mwh: float | None
+    renewable_waste_mwh: float | None
+    solar_pv_mwh: float | None
+    other_renewables_mwh: float | None
+    co2_emissions_t: float | None = Field(description="CO2 emitted by the generation of the day, in tonnes.")
+    co2_intensity_t_per_mwh: float | None = Field(description="Tonnes of CO2 per MWh generated.")
+    renewable_share: float | None = Field(
+        examples=[0.18], description="Share of solar, renewable waste and other renewables in the generation (0 to 1)."
+    )
+    net_import_mwh: float | None = Field(description="Demand minus generation: what came through the link.")
+
+
 class ResourcesMonth(BaseModel):
     """Tourism, water, climate and electricity in one month, with anomalies (gold.fct_resources_monthly)."""
 
@@ -688,6 +717,25 @@ class WaveModelBias(BaseModel):
     model_ratio: float | None = Field(description="Mean model height over mean buoy height.")
     first_ts: datetime | None
     last_ts: datetime | None
+
+
+class SeaTemperatureModelBias(BaseModel):
+    """Error of the sea temperature model against the satellite at one coastal point: model minus satellite.
+
+    gold.agg_sst_model_bias_by_point compares the daily mean of Open-Meteo Marine with NOAA OISST on the same UTC day.
+    """
+
+    point: str = Field(examples=["bahia_de_palma"])
+    name: str | None = Field(default=None, examples=["Bahía de Palma"], description=NAME)
+    days_compared: int
+    sst_satellite_mean_c: float | None
+    sst_model_mean_c: float | None
+    sst_bias_c: float | None = Field(description="Mean of model minus satellite, in °C: positive, the model is warmer.")
+    sst_mae_c: float | None
+    sst_rmse_c: float | None
+    sst_correlation: float | None = Field(description="Pearson r of the daily temperatures.")
+    first_day: date | None
+    last_day: date | None
 
 
 class AirQualityNow(BaseModel):

@@ -30,6 +30,7 @@ from api.schemas import (
     DustEpisode,
     DustPm10Station,
     Earthquake,
+    ElectricityDay,
     ErrorResponse,
     Health,
     HumanPressureDay,
@@ -47,6 +48,7 @@ from api.schemas import (
     ResourcesMonth,
     SeaHour,
     SeaTemperatureDay,
+    SeaTemperatureModelBias,
     SeaTemperatureMonth,
     Series,
     SeriesDay,
@@ -604,6 +606,15 @@ def sea_temperature_daily(warehouse: WarehouseDep, from_: FromDay = None, to: To
     return [SeaTemperatureDay(**row) for row in warehouse.sea_temperature_daily(start, end)]
 
 
+@router.get("/sea/temperature/model-bias", tags=["environment"])
+def sea_temperature_model_bias(warehouse: WarehouseDep) -> list[SeaTemperatureModelBias]:
+    """How far the sea temperature of the model (Open-Meteo Marine) is from the satellite at each coastal point.
+
+    Daily means against NOAA OISST on the same UTC day: bias, mean error, RMSE and correlation.
+    """
+    return [SeaTemperatureModelBias(**row) for row in warehouse.sea_temperature_model_bias()]
+
+
 @router.get("/sea/temperature/monthly", tags=["monthly"])
 def sea_temperature_monthly(
     warehouse: WarehouseDep, from_: FromMonth = None, to: ToMonth = None
@@ -617,6 +628,16 @@ def marine_heatwaves(warehouse: WarehouseDep, from_: FromDay = None, to: ToDay =
     """Marine heatwaves of the coastal points that overlap the range, newest first (default: the last 365 days)."""
     start, end = _days(from_, to, 365)
     return [MarineHeatwave(**row) for row in warehouse.marine_heatwaves(start, end)]
+
+
+@router.get("/electricity/daily", tags=["energy"])
+def electricity_daily(warehouse: WarehouseDep, from_: FromDay = None, to: ToDay = None) -> list[ElectricityDay]:
+    """The Balearic electric system per day (Red Eléctrica; default: the last 365 days).
+
+    Demand, generation by technology, renewable share, CO2 and the net import through the link with the mainland.
+    """
+    start, end = _days(from_, to, 365)
+    return [ElectricityDay(**row) for row in warehouse.electricity_daily(start, end)]
 
 
 @router.get("/earthquakes", tags=["environment"])

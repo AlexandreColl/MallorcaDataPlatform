@@ -1,0 +1,215 @@
+version: 2
+
+models:
+  - name: fct_bus_network_daily
+    description: EMT Palma network per local day (stops with service, scheduled stop calls, busiest stop).
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [local_date]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "stops_with_service <= stops"
+    columns:
+      - {name: local_date, data_type: date, description: Day of service., constraints: [{type: not_null}]}
+      - {name: iso_day_of_week, data_type: integer, description: "ISO day of the week: 1 Monday to 7 Sunday."}
+      - {name: is_weekend, data_type: boolean, description: Saturday or Sunday.}
+      - {name: stops, data_type: bigint, description: Stops of the network.}
+      - name: stops_with_service
+        data_type: bigint
+        description: Stops with at least one scheduled departure that day.
+      - name: scheduled_stop_calls
+        data_type: double precision
+        description: Scheduled departures from all stops (a bus calling at ten stops counts ten).
+      - {name: avg_lines_per_served_stop, data_type: "numeric(6,2)", description: Mean lines per stop with service.}
+      - {name: busiest_stop, data_type: text, description: Stop with the most scheduled departures.}
+      - {name: busiest_stop_name, data_type: text, description: Name of that stop.}
+      - {name: busiest_stop_departures, data_type: double precision, description: Its scheduled departures.}
+
+  - name: fct_bike_stations_hourly
+    description: >-
+      BiciPalma, one row per station and UTC hour: the mean, minimum and maximum of the free bikes and free docks
+      of the 5-minute snapshots of that hour, the mean e-bikes and occupancy, and whether the station ran out of bikes
+      or of docks at some moment. Incremental delete+insert on the station-hours changed since the last build.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [station, ts]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "bikes_available_min <= bikes_available and bikes_available <= bikes_available_max"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "ebikes_available <= bikes_available"
+    columns:
+      - {name: station, data_type: text, description: "GBFS station_id as entity, e.g. station_91733840.", constraints: [{type: not_null}]}
+      - {name: station_name, data_type: text, description: "As BiciPalma numbers it, e.g. 01 PARC DE SES VELES."}
+      - {name: lat, data_type: double precision, description: Latitude of the station.}
+      - {name: lon, data_type: double precision, description: Longitude of the station.}
+      - {name: ts, data_type: timestamp with time zone, description: Start of the UTC hour., constraints: [{type: not_null}]}
+      - {name: local_date, data_type: date, description: Day in Mallorca of the hour.}
+      - {name: local_hour, data_type: integer, description: Hour of the day in Mallorca (0-23).}
+      - {name: bikes_available, data_type: "numeric(6,2)", description: Mean free bikes in the hour.}
+      - {name: bikes_available_min, data_type: integer, description: Fewest free bikes at any snapshot of the hour.}
+      - {name: bikes_available_max, data_type: integer, description: Most free bikes at any snapshot of the hour.}
+      - {name: ebikes_available, data_type: "numeric(6,2)", description: Mean free bikes with electric assist.}
+      - {name: docks_available, data_type: "numeric(6,2)", description: Mean free docks in the hour.}
+      - {name: docks_available_min, data_type: integer, description: Fewest free docks at any snapshot of the hour.}
+      - {name: docks_available_max, data_type: integer, description: Most free docks at any snapshot of the hour.}
+      - name: occupancy_pct
+        data_type: "numeric(5,1)"
+        description: Mean of bikes / (bikes + free docks) of the snapshots, in %. Broken docks count neither way.
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 100}
+      - {name: was_empty, data_type: boolean, description: No bike left at some snapshot of the hour.}
+      - {name: was_full, data_type: boolean, description: No free dock left at some snapshot of the hour.}
+      - {name: has_suspect, data_type: boolean, description: Some value of the hour was flagged by the quality rules.}
+      - name: last_updated_at
+        data_type: timestamp with time zone
+        description: "Newest silver row of the hour: the watermark of the incremental build."
+
+  - name: fct_bike_stations_daily
+    description: >-
+      BiciPalma, one row per station and local day: hours observed, mean bikes, e-bikes, docks and occupancy, the
+      hours it ran out of bikes or of docks, its working docks and its largest hourly swing of bikes.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [station, local_date]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "hours_empty <= hours_observed and hours_full <= hours_observed"
+    columns:
+      - name: station
+        data_type: text
+        description: GBFS station_id as entity, e.g. station_91733840.
+        constraints: [{type: not_null}]
+      - {name: station_name, data_type: text, description: "As BiciPalma numbers it, e.g. 01 PARC DE SES VELES."}
+      - {name: lat, data_type: double precision, description: Latitude of the station.}
+      - {name: lon, data_type: double precision, description: Longitude of the station.}
+      - name: local_date
+        data_type: date
+        description: Day in Mallorca (Europe/Madrid).
+        constraints: [{type: not_null}]
+      - name: hours_observed
+        data_type: integer
+        description: Hours with at least one snapshot (24 when the poller ran all day; 23 or 25 on clock changes).
+        data_tests:
+          - value_between:
+              arguments: {min_value: 1, max_value: 25}
+      - {name: bikes_available, data_type: "numeric(6,2)", description: Mean free bikes in the day.}
+      - {name: bikes_available_min, data_type: integer, description: Fewest free bikes at any snapshot of the day.}
+      - {name: bikes_available_max, data_type: integer, description: Most free bikes at any snapshot of the day.}
+      - {name: ebikes_available, data_type: "numeric(6,2)", description: Mean free bikes with electric assist.}
+      - {name: docks_available, data_type: "numeric(6,2)", description: Mean free docks in the day.}
+      - name: occupancy_pct
+        data_type: "numeric(5,1)"
+        description: Mean occupancy of the station in the day (%), from the hourly means.
+      - {name: working_docks, data_type: integer, description: Bikes plus free docks at the hour they added up most.}
+      - {name: hours_empty, data_type: integer, description: Hours in which the station ran out of bikes at some moment.}
+      - {name: hours_full, data_type: integer, description: Hours in which it ran out of free docks.}
+      - {name: largest_hourly_swing, data_type: integer, description: Largest maximum minus minimum of bikes in one hour.}
+
+  - name: dim_routes
+    description: >-
+      One row per line of the EMT Palma and CTM networks: its short and long name, kind (bus, train, metro, tram),
+      colour and path (the main shape of each direction, simplified, as a GeoJSON MultiLineString). The daily
+      departures of a line are the `scheduled_trips` series of the same entity.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [source, route]
+    columns:
+      - name: source
+        data_type: text
+        description: "Transit network: emt_palma (bus) or ctm (island buses, train and metro)."
+        constraints: [{type: not_null}]
+      - name: route
+        data_type: text
+        description: Route id of the network's GTFS feed.
+        constraints: [{type: not_null}]
+      - name: short_name
+        data_type: text
+        description: The line as passengers know it, e.g. 3 or T1.
+        constraints: [{type: not_null}]
+      - name: name
+        data_type: text
+        description: Long name of the line, usually its two ends.
+        constraints: [{type: not_null}]
+      - name: kind
+        data_type: text
+        description: "Mode of transport from the GTFS route_type: bus, train, metro or tram."
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["bus", "train", "metro", "tram"]
+              config: {severity: warn}
+      - name: color
+        data_type: text
+        description: "Colour of the line in the network's own GTFS, hexadecimal without #."
+      - name: geometry
+        data_type: jsonb
+        description: Path of the line as a GeoJSON LineString.
+        constraints: [{type: not_null}]
+
+  - name: fct_island_transit_daily
+    description: >-
+      CTM island network (TIB buses, SFM trains, metro) per local day: stops with service, scheduled stop calls,
+      busiest stop. Same columns as fct_bus_network_daily (both come from the transit_network_daily macro).
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [local_date]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "stops_with_service <= stops"
+    columns:
+      - {name: local_date, data_type: date, description: Day of service., constraints: [{type: not_null}]}
+      - {name: iso_day_of_week, data_type: integer, description: "ISO day of the week: 1 Monday to 7 Sunday."}
+      - {name: is_weekend, data_type: boolean, description: Saturday or Sunday.}
+      - {name: stops, data_type: bigint, description: "Stops of the network (buses, train and metro)."}
+      - name: stops_with_service
+        data_type: bigint
+        description: Stops with at least one scheduled departure that day.
+      - name: scheduled_stop_calls
+        data_type: double precision
+        description: Scheduled departures from all stops (a vehicle calling at ten stops counts ten).
+      - {name: avg_lines_per_served_stop, data_type: "numeric(6,2)", description: Mean lines per stop with service.}
+      - {name: busiest_stop, data_type: text, description: Stop with the most scheduled departures.}
+      - {name: busiest_stop_name, data_type: text, description: Name of that stop.}
+      - {name: busiest_stop_departures, data_type: double precision, description: Its scheduled departures.}
+
+unit_tests:
+  - name: bike_station_hour_pivots_its_metrics_and_flags_an_empty_moment
+    description: >-
+      Each metric of a station-hour becomes a column; a minimum of 0 bikes marks the hour as `was_empty` even when the
+      mean is above 0, and the local hour is that of Mallorca.
+    model: fct_bike_stations_hourly
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('stg_bicipalma__observations')
+        rows:
+          - {entity: station_1, ts: "2026-11-26 16:00:00+00", local_date: "2026-11-26", metric: bikes_available, value: 2.5, lat: 39.5, lon: 2.6, is_missing: false, is_suspect: false}
+          - {entity: station_1, ts: "2026-11-26 16:00:00+00", local_date: "2026-11-26", metric: bikes_available_min, value: 0, lat: 39.5, lon: 2.6, is_missing: false, is_suspect: false}
+          - {entity: station_1, ts: "2026-11-26 16:00:00+00", local_date: "2026-11-26", metric: bikes_available_max, value: 5, lat: 39.5, lon: 2.6, is_missing: false, is_suspect: false}
+          - {entity: station_1, ts: "2026-11-26 16:00:00+00", local_date: "2026-11-26", metric: docks_available_min, value: 15, lat: 39.5, lon: 2.6, is_missing: false, is_suspect: false}
+          - {entity: station_1, ts: "2026-11-26 16:00:00+00", local_date: "2026-11-26", metric: occupancy, value: 12.5, lat: 39.5, lon: 2.6, is_missing: false, is_suspect: false}
+      - input: ref('stg_silver__entities')
+        rows:
+          - {source: bicipalma, entity: station_1, name: 01 PARC DE SES VELES}
+    expect:
+      rows:
+        - {station: station_1, station_name: 01 PARC DE SES VELES, local_hour: 17, bikes_available: 2.50, bikes_available_min: 0, bikes_available_max: 5, occupancy_pct: 12.5, was_empty: true, was_full: false}

@@ -26,7 +26,7 @@ Cada capa sigue un patrón conocido del sector. Esta tabla da su nombre propio, 
 | Capas de dbt | **staging, intermediate y marts**, de la guía de estilo de dbt Labs | Limpiar, combinar y servir ([convenciones de nombres](#8-convenciones-de-nombres)) |
 | Cargas | **Incremental con marca de agua** (*watermark*) y **upsert** idempotente | `updated_at` dice qué ha cambiado; `MERGE` en Delta y en dbt, e `INSERT … ON CONFLICT` en Postgres. Relanzar nunca duplica ([ADR 0003](adr/0003-idempotencia.md)) |
 | Cambios en silver | **CDF** (*Change Data Feed*) de Delta | La lista de filas que cambió en cada versión (`make silver-changes`) |
-| Fronteras | **Contratos de datos** (*data contracts*) | Nombres, tipos y claves fijos en los marts que se leen fuera (`contract: enforced` de dbt) |
+| Fronteras | **Contratos de datos** (*data contracts*) | Nombres, tipos y claves fijos en todos los marts (`contract: enforced` de dbt) |
 | Periodos | **Huecos e islas** (*gaps and islands*) | Agrupar días u horas seguidos en episodios y avisos: la fecha menos el número de fila da el mismo grupo |
 
 **Patrones que no se usan, y por qué:**
@@ -121,7 +121,7 @@ con un grano declarado y dimensiones compartidas entre dominios.
 | Dimensión | Clave | Origen | Historia |
 |---|---|---|---|
 | `dim_sources` | `source` | Seed (`dbt/seeds/dim_sources.csv`): etiqueta, tipo de dato, descripción y la ficha de gobierno (dueño, licencia, acceso, datos personales, clasificación, ciclo de vida y SLA; [data-governance.md](data-governance.md)) | Se sobrescribe (tipo 1); vive en git |
-| `dim_locations` | `source, entity` | Derivada de silver: nombre (de `silver.entities`), coordenadas (las del último valor que las trae) y cobertura temporal | Tipo 1 en la tabla y tipo 2 en el snapshot `snap_locations`: si una estación se reubica, la versión anterior se cierra |
+| `dim_locations` | `source, entity` | Derivada de silver (publica `int_locations`): nombre (de `silver.entities`), coordenadas (las del último valor que las trae) y cobertura temporal | Tipo 1 en la tabla y tipo 2 en el snapshot `snap_locations`: si una estación se reubica, la versión anterior se cierra |
 | `dim_routes` | `source, route` | `silver.routes`: nombre, tipo (bus, tren, metro), color y recorrido en GeoJSON | Tipo 1: cada ejecución sustituye las líneas de la red |
 | `dim_metrics` | `source, metric` | Derivada de silver: unidad, número de entidades y cobertura | Tipo 1. La clave primaria impide que una métrica tenga dos unidades |
 | `dim_date` | `date_day` | Calendario de `dbt_utils.date_spine`, desde el 1-9-1981 (el primer día de NOAA OISST) hasta un año después de hoy: semana ISO, fin de semana y estación meteorológica | Fija |
@@ -206,50 +206,51 @@ Grafana, la API y quien escriba SQL no tienen que conocer los nombres de las mé
 
 ### Hechos y grano
 
-| Hecho | Grano: una fila por… | Tipo | Materialización | Contrato |
-|---|---|---|---|---|
-| `fct_observations` | fuente, entidad, métrica e instante | Transacción (la medida atómica) | Incremental, `merge` | — |
-| `agg_daily_metrics` | serie y día local | Snapshot periódico | Incremental, `delete+insert` | — |
-| `fct_observations_corrected` | serie e instante, desde la primera corrección | Transacción, con el valor original y el corregido | Tabla | — |
-| `fct_weather_daily` | estación o punto de modelo y día | Snapshot periódico, ancho | Tabla | — |
-| `fct_model_bias_daily` | estación y día | Snapshot periódico (modelo menos observación) | Tabla | — |
-| `agg_model_bias_by_station` | estación | Agregado | Tabla | ✅ |
-| `fct_weather_episodes` | episodio de lluvia, viento o mar | Agregado por episodio: días seguidos sobre un umbral, con inicio, fin y extremos | Tabla | ✅ |
-| `fct_sea_conditions_hourly` | punto de costa y hora | Snapshot periódico, ancho | Tabla | — |
-| `fct_wave_model_comparison_hourly` | boya y hora | Snapshot periódico: la ola medida por la boya junto a la del modelo en el punto más cercano | Tabla | — |
-| `agg_wave_model_bias_by_buoy` | boya | Agregado: sesgo, MAE, RMSE y correlación del modelo de oleaje | Tabla | ✅ |
-| `fct_sea_temperature_daily` | punto de costa y día (UTC) | Snapshot periódico: la temperatura del mar por satélite, su anomalía frente a la climatología del mismo día del año y si es día de ola de calor marina | Tabla | — |
-| `fct_marine_heatwaves` | ola de calor marina de un punto | Transacción (evento): inicio, fin, días, intensidad y categoría, con islas y huecos | Tabla | ✅ |
-| `fct_sea_temperature_monthly` | mes | Snapshot periódico, con la anomalía frente a 1991-2020 y los días de ola de calor | Tabla | ✅ |
-| `fct_sst_model_comparison_daily` | punto de costa y día (UTC) | Snapshot periódico: la temperatura del mar del modelo junto a la del satélite | Tabla | — |
-| `agg_sst_model_bias_by_point` | punto de costa | Agregado: sesgo, MAE, RMSE y correlación de la temperatura del mar del modelo | Tabla | ✅ |
-| `fct_weather_warnings` | aviso: zona, fenómeno y periodo seguido al mismo nivel | Agregado por periodo (*gaps and islands* sobre las horas de AEMET) | Tabla | ✅ |
-| `air_quality_hourly` | localidad y hora | Snapshot periódico, con la banda del índice europeo | Tabla | — |
-| `fct_air_quality_model_bias_daily` | estación, contaminante y día | Snapshot periódico | Tabla | ✅ |
-| `fct_air_quality_monthly` | fuente, estación, contaminante y mes | Snapshot periódico, con cobertura | Tabla | ✅ |
-| `fct_pollen_dust_daily` | punto del modelo y día local | Snapshot periódico: polen (con su nivel), polvo sahariano y UV de CAMS | Tabla | ✅ |
-| `fct_dust_episodes` | episodio de polvo sahariano | Transacción (evento): días seguidos de polvo, con islas y huecos, y el PM10 de las estaciones durante el episodio frente a los días de alrededor | Tabla | ✅ |
-| `agg_dust_pm10_by_station` | estación de la EEA | Agregado: PM10 y sesgo de CAMS los días con polvo y el resto | Tabla | ✅ |
-| `fct_electricity_daily` | día | Snapshot periódico, ancho | Tabla | ✅ |
-| `fct_bus_network_daily`, `fct_island_transit_daily` | día | Snapshot periódico | Tabla | ✅ |
-| `fct_bike_stations_hourly` | estación de BiciPalma y hora UTC | Snapshot periódico, ancho: media, mínimo y máximo de las instantáneas de 5 minutos de la hora. Incremental | Tabla | ✅ |
-| `fct_bike_stations_daily` | estación de BiciPalma y día | Agregado de las horas: ocupación media y horas sin bicis o sin anclajes | Tabla | ✅ |
-| `fct_tourism_monthly`, `fct_water_reserves_monthly`, `fct_climate_monthly`, `fct_resources_monthly` | mes | Snapshot periódico, con la anomalía frente al mismo mes | Tabla | ✅ |
-| `fct_bathing_water_seasons` | agua de baño y temporada | Snapshot periódico: muestras, peores resultados, restricciones y clase de la directiva 2006/7/CE calculada con cuatro temporadas, y su cambio | Tabla | ✅ |
-| `fct_bathing_water_island_yearly` | temporada | Agregado: aguas de baño de cada clase y porcentaje de excelentes, calculados y oficiales | Tabla | ✅ |
-| `fct_bathing_water_official_classes` | punto de muestreo y temporada | Snapshot periódico: clase oficial del informe anual de Sanidad (desde 2012) y su cambio | Tabla | ✅ |
-| `fct_earthquakes` | sismo, en su última revisión | Transacción (evento) | Tabla | — |
-| `fct_population_yearly` | municipio y año | Snapshot periódico: padrón a 1 de enero, densidad y cambio frente al padrón anterior | Tabla | ✅ |
-| `fct_tourist_dwellings` | municipio y mes de referencia | Snapshot periódico irregular: dos recuentos al año del INE, con el cambio frente al recuento anterior y el peso frente al padrón | Tabla | ✅ |
-| `fct_unemployment_monthly` | municipio y mes | Snapshot periódico: paro registrado del SEPE (último día hábil del mes) por sexo y edad y por sector, por 1.000 habitantes, interanual y anomalía frente al mismo mes | Tabla | ✅ |
-| `fct_unemployment_island_monthly` | mes | Snapshot periódico: la suma de los 53 municipios, con los totales «<5» contados aparte | Tabla | ✅ |
-| `agg_unemployment_seasonality` | zona (Mallorca o municipio) y año | Agregado: paro medio de invierno frente al de verano | Tabla | ✅ |
-| `fct_human_pressure_daily` | día | Snapshot periódico: personas presentes en la isla frente a las empadronadas | Tabla | ✅ |
-| `data_quality_summary`, `source_health` | regla / fuente | Estado actual | Tabla | — |
-| `fct_anomaly_evaluations` | ejecución del benchmark, fuente, detector y tipo de fallo | Transacción (evento): cada ejecución de `make evaluate`, con la más reciente de cada fuente marcada (`is_latest`) | Tabla | ✅ |
+| Hecho | Grano: una fila por… | Tipo | Materialización |
+|---|---|---|---|
+| `fct_observations` | fuente, entidad, métrica e instante | Transacción (la medida atómica) | Incremental, `merge` |
+| `agg_daily_metrics` | serie y día local | Snapshot periódico | Incremental, `delete+insert` |
+| `fct_observations_corrected` | serie e instante, desde la primera corrección | Transacción, con el valor original y el corregido | Tabla |
+| `fct_weather_daily` | estación o punto de modelo y día | Snapshot periódico, ancho | Tabla |
+| `fct_model_bias_daily` | estación y día | Snapshot periódico (modelo menos observación) | Tabla |
+| `agg_model_bias_by_station` | estación | Agregado | Tabla |
+| `fct_weather_episodes` | episodio de lluvia, viento o mar | Agregado por episodio: días seguidos sobre un umbral, con inicio, fin y extremos | Tabla |
+| `fct_sea_conditions_hourly` | punto de costa y hora | Snapshot periódico, ancho | Tabla |
+| `fct_wave_model_comparison_hourly` | boya y hora | Snapshot periódico: la ola medida por la boya junto a la del modelo en el punto más cercano | Tabla |
+| `agg_wave_model_bias_by_buoy` | boya | Agregado: sesgo, MAE, RMSE y correlación del modelo de oleaje | Tabla |
+| `fct_sea_temperature_daily` | punto de costa y día (UTC) | Snapshot periódico: la temperatura del mar por satélite, su anomalía frente a la climatología del mismo día del año y si es día de ola de calor marina | Tabla |
+| `fct_marine_heatwaves` | ola de calor marina de un punto | Transacción (evento): inicio, fin, días, intensidad y categoría, con islas y huecos | Tabla |
+| `fct_sea_temperature_monthly` | mes | Snapshot periódico, con la anomalía frente a 1991-2020 y los días de ola de calor | Tabla |
+| `fct_sst_model_comparison_daily` | punto de costa y día (UTC) | Snapshot periódico: la temperatura del mar del modelo junto a la del satélite | Tabla |
+| `agg_sst_model_bias_by_point` | punto de costa | Agregado: sesgo, MAE, RMSE y correlación de la temperatura del mar del modelo | Tabla |
+| `fct_weather_warnings` | aviso: zona, fenómeno y periodo seguido al mismo nivel | Agregado por periodo (*gaps and islands* sobre las horas de AEMET) | Tabla |
+| `air_quality_hourly` | localidad y hora | Snapshot periódico, con la banda del índice europeo | Tabla |
+| `fct_air_quality_model_bias_daily` | estación, contaminante y día | Snapshot periódico | Tabla |
+| `fct_air_quality_monthly` | fuente, estación, contaminante y mes | Snapshot periódico, con cobertura | Tabla |
+| `fct_pollen_dust_daily` | punto del modelo y día local | Snapshot periódico: polen (con su nivel), polvo sahariano y UV de CAMS | Tabla |
+| `fct_dust_episodes` | episodio de polvo sahariano | Transacción (evento): días seguidos de polvo, con islas y huecos, y el PM10 de las estaciones durante el episodio frente a los días de alrededor | Tabla |
+| `agg_dust_pm10_by_station` | estación de la EEA | Agregado: PM10 y sesgo de CAMS los días con polvo y el resto | Tabla |
+| `fct_electricity_daily` | día | Snapshot periódico, ancho | Tabla |
+| `fct_bus_network_daily`, `fct_island_transit_daily` | día | Snapshot periódico | Tabla |
+| `fct_bike_stations_hourly` | estación de BiciPalma y hora UTC | Snapshot periódico, ancho: media, mínimo y máximo de las instantáneas de 5 minutos de la hora. Incremental | Tabla |
+| `fct_bike_stations_daily` | estación de BiciPalma y día | Agregado de las horas: ocupación media y horas sin bicis o sin anclajes | Tabla |
+| `fct_tourism_monthly`, `fct_water_reserves_monthly`, `fct_climate_monthly`, `fct_resources_monthly` | mes | Snapshot periódico, con la anomalía frente al mismo mes | Tabla |
+| `fct_bathing_water_seasons` | agua de baño y temporada | Snapshot periódico: muestras, peores resultados, restricciones y clase de la directiva 2006/7/CE calculada con cuatro temporadas, y su cambio | Tabla |
+| `fct_bathing_water_island_yearly` | temporada | Agregado: aguas de baño de cada clase y porcentaje de excelentes, calculados y oficiales | Tabla |
+| `fct_bathing_water_official_classes` | punto de muestreo y temporada | Snapshot periódico: clase oficial del informe anual de Sanidad (desde 2012) y su cambio | Tabla |
+| `fct_earthquakes` | sismo, en su última revisión | Transacción (evento) | Tabla |
+| `fct_population_yearly` | municipio y año | Snapshot periódico: padrón a 1 de enero, densidad y cambio frente al padrón anterior | Tabla |
+| `fct_tourist_dwellings` | municipio y mes de referencia | Snapshot periódico irregular: dos recuentos al año del INE, con el cambio frente al recuento anterior y el peso frente al padrón | Tabla |
+| `fct_unemployment_monthly` | municipio y mes | Snapshot periódico: paro registrado del SEPE (último día hábil del mes) por sexo y edad y por sector, por 1.000 habitantes, interanual y anomalía frente al mismo mes | Tabla |
+| `fct_unemployment_island_monthly` | mes | Snapshot periódico: la suma de los 53 municipios, con los totales «<5» contados aparte | Tabla |
+| `agg_unemployment_seasonality` | zona (Mallorca o municipio) y año | Agregado: paro medio de invierno frente al de verano | Tabla |
+| `fct_human_pressure_daily` | día | Snapshot periódico: personas presentes en la isla frente a las empadronadas | Tabla |
+| `data_quality_summary`, `source_health` | regla / fuente | Estado actual | Tabla |
+| `fct_anomaly_evaluations` | ejecución del benchmark, fuente, detector y tipo de fallo | Transacción (evento): cada ejecución de `make evaluate`, con la más reciente de cada fuente marcada (`is_latest`) | Tabla |
 
-Cada grano está declarado como test: `unique_combination` en los modelos sin contrato y clave primaria en los que
-lo tienen. Un hecho que pierde su grano falla el build.
+Todos los marts tienen contrato, y cada grano lo garantiza la base de datos: la clave primaria del contrato o, en
+`fct_observations` y `agg_daily_metrics`, el índice único de su `unique_key`. Un hecho que pierde su grano falla el
+build y la tabla anterior sigue sirviendo.
 
 ### Claves naturales, no subrogadas
 
@@ -278,7 +279,7 @@ hace falta: `(source, entity)`, `(source, metric)`, `date_day`.
 |---|---|---|---|
 | **Fuente → silver** | Métricas, unidades, rangos físicos, frecuencia y retraso de cada fuente | `connectors/<fuente>/connector.yaml` y el esquema común de `core/models.py` | Las reglas de calidad marcan la fila (`suspect` o `missing`); la fila no se pierde |
 | **Silver → gold** | Las fuentes declaradas en dbt, su frescura, una unidad por métrica y la cobertura del calendario | `dbt/models/staging/_sources.yml`, los tests y las dimensiones | La frescura avisa; un test o una clave primaria fallan el build |
-| **Gold → consumidores** | Nombres, tipos y clave de los marts que se leen fuera | `contract: enforced` en `_marts.yml` y `exposures.yml` | El build falla antes de que Grafana o la API vean el cambio |
+| **Gold → consumidores** | Nombres, tipos, descripción y clave de cada mart | `contract: enforced` en el `_<dominio>.yml` de cada carpeta de marts, y `exposures.yml` | El build falla antes de que Grafana o la API vean el cambio |
 
 Los exposures dicen qué dashboard o endpoint lee cada mart. Antes de cambiar un contrato,
 `dbt ls --select +exposure:<nombre>` enseña a quién afecta.
@@ -339,7 +340,7 @@ Hay tres controles, de lo más técnico a lo acordado:
 |---|---|---|
 | Fuente nueva | Un conector, una línea en `_sources.yml`, una vista de staging y una fila en `dim_sources` con su ficha de gobierno completa (los tests lo exigen) | No |
 | Métrica nueva en una fuente | Se añade en su `connector.yaml`; aparece sola en silver, `agg_daily_metrics` y `dim_metrics` | No; un mart ancho la ignora hasta que se le añade una columna |
-| Columna nueva en un mart | `on_schema_change: append_new_columns` en los incrementales; en los de contrato, añadirla al YAML | No para quien lee por nombre |
+| Columna nueva en un mart | Añadirla al YAML de su contrato, con su tipo y su descripción; los incrementales la añaden con `on_schema_change: append_new_columns` | No para quien lee por nombre |
 | Cambiar la unidad de una métrica | Métrica nueva con otro nombre, o reprocesar el histórico desde bronze | Sí: la clave de `dim_metrics` lo rechaza |
 | Renombrar o quitar una columna con contrato | En el mismo PR que adapta a sus consumidores (los exposures dicen cuáles) | Sí: el contrato falla el build |
 | Cambiar la clave de silver | Una ADR nueva y reprocesar desde bronze | Sí, en todas las capas |
@@ -354,7 +355,7 @@ Los modelos siguen la guía de estilo de dbt Labs. El prefijo dice qué es cada 
 | Prefijo | Qué es | Esquema | Materialización | Ejemplos |
 |---|---|---|---|---|
 | `stg_<fuente>__<tabla>` | Staging: una vista por tabla de origen, con el doble guion bajo entre la fuente y la tabla | `dbt_staging` | Vista | `stg_aemet__observations`, `stg_ops__ingestion_runs` |
-| `int_<tema>` o `int_<tema>__<grano>` | Intermediate: lógica que reutilizan varios marts | `dbt_intermediate` | Vista | `int_weather__daily`, `int_station_model_pairs` |
+| `int_<tema>` o `int_<tema>__<grano>` | Intermediate: lógica que reutilizan varios marts; lee staging, seeds y otros intermedios, nunca un mart | `dbt_intermediate` | Vista, o tabla si lee una tabla | `int_weather__daily`, `int_locations` |
 | `fct_<tema>_<grano>` | Hecho, con el grano en el sufijo (`_hourly`, `_daily`, `_monthly`, `_yearly`) o sin sufijo si cada fila es un suceso | `gold` | Tabla o incremental | `fct_weather_daily`, `fct_earthquakes` |
 | `agg_<tema>_by_<dimensión>` | Agregado: resume un hecho por la dimensión que nombra, sin tiempo | `gold` | Tabla | `agg_model_bias_by_station`, `agg_wave_model_bias_by_buoy` |
 | `dim_<entidad>` | Dimensión, sea un modelo o un seed | `gold` | Tabla o seed | `dim_locations`, `dim_sources` |

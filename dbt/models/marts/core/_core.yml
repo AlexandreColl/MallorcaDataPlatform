@@ -1,0 +1,223 @@
+version: 2
+
+models:
+  - name: fct_observations
+    description: >
+      Non-missing observations from every source, with quality flags. Incremental merge on silver's `updated_at`:
+      each build only reads rows inserted or changed since the previous one. The grain is the unique index of the
+      model's config (source, entity, metric, ts), which the warehouse enforces; a primary key would only add a
+      second index of the same size.
+    config:
+      contract: {enforced: true}
+    data_tests:
+      - dbt_utils.recency:
+          arguments: {datepart: day, field: ts, interval: 4}
+          config: {severity: warn}  # an empty or stale warehouse warns, it does not fail the build
+    columns:
+      - name: source
+        data_type: text
+        description: Connector the value comes from.
+        constraints: [{type: not_null}]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_sources')
+                field: source
+              config: {severity: warn}  # a source missing from the catalogue must not skip the marts of the others
+      - {name: entity, data_type: text, description: "Station, model point, stop or series of the source.", constraints: [{type: not_null}]}
+      - {name: metric, data_type: text, description: "What the value measures (temperature_2m, pm10, ...).", constraints: [{type: not_null}]}
+      - {name: ts, data_type: timestamptz, description: UTC instant of the value (start of its hour or day)., constraints: [{type: not_null}]}
+      - {name: local_date, data_type: date, description: Day in Mallorca (Europe/Madrid) of `ts`.}
+      - name: value
+        data_type: double precision
+        description: >-
+          The value in its unit. Not a constraint: a value that turns missing is merged as null and then deleted by
+          the post-hook, so the test runs on the finished table.
+        data_tests: [not_null]
+      - {name: unit, data_type: text, description: Unit of the value.}
+      - name: quality
+        data_type: text
+        description: "`ok` or `suspect` (flagged by a quality rule)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["ok", "suspect"]
+      - {name: is_suspect, data_type: boolean, description: Flagged by a quality rule (quality = suspect).}
+      - {name: is_missing, data_type: boolean, description: Always false once built; true only between the merge and the post-hook.}
+      - {name: quality_reasons, data_type: text, description: "The rules that flagged it, separated by semicolons."}
+      - {name: updated_at, data_type: timestamptz, description: "When silver last wrote the row: the incremental watermark."}
+
+  - name: agg_daily_metrics
+    description: >
+      Daily min/avg/max (ok values only), suspect count and completeness per series and local day. Incremental
+      delete+insert: only the series-days touched since the last build are recomputed, from all their samples.
+      The grain is the unique index of the model's config, which the warehouse enforces.
+    config:
+      contract: {enforced: true}
+    columns:
+      - {name: source, data_type: text, description: Connector of the series., constraints: [{type: not_null}]}
+      - {name: entity, data_type: text, description: "Station, model point, stop or series of the source.", constraints: [{type: not_null}]}
+      - {name: metric, data_type: text, description: What the series measures., constraints: [{type: not_null}]}
+      - name: local_date
+        data_type: date
+        description: Day in Mallorca (Europe/Madrid).
+        constraints: [{type: not_null}]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - {name: unit, data_type: text, description: Unit of the values.}
+      - {name: n_samples, data_type: bigint, description: "Rows of the series that day, missing ones included."}
+      - {name: n_valid, data_type: bigint, description: Rows with a value.}
+      - {name: n_suspect, data_type: bigint, description: Rows flagged suspect.}
+      - {name: min_value, data_type: double precision, description: Lowest value of quality ok.}
+      - {name: avg_value, data_type: double precision, description: Mean of the values of quality ok.}
+      - {name: max_value, data_type: double precision, description: Highest value of quality ok.}
+      - name: completeness
+        data_type: numeric
+        description: Share of the rows with a value (n_valid over n_samples).
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - {name: last_updated_at, data_type: timestamptz, description: "Newest silver row of the day: the incremental watermark."}
+
+  - name: dim_locations
+    description: >
+      One row per source and entity with its name, coordinates and time coverage (events are not locations).
+      Entities that are not places (the island's electricity system, a tourism series) have no coordinates. The
+      name comes from silver.entities and is null for sources whose identifiers already read as names (Open-Meteo
+      points). History of the coordinates: snapshot `snap_locations` (SCD2).
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [source, entity]
+    columns:
+      - {name: source, data_type: text, description: Source of the entity., constraints: [{type: not_null}]}
+      - name: entity
+        data_type: text
+        description: Station, model point, stop or series of the source.
+        constraints: [{type: not_null}]
+      - name: name
+        data_type: text
+        description: Name of the place in silver.entities; null where the identifier already reads as one.
+      - name: elevation_m
+        data_type: double precision
+        description: Height above the sea in metres, when the source publishes it (AEMET stations, the Open-Meteo model cell).
+      - name: lat
+        data_type: double precision
+        description: Latitude of the newest value that has coordinates.
+        data_tests:
+          - value_between:
+              arguments: {min_value: -90, max_value: 90}
+      - name: lon
+        data_type: double precision
+        description: Longitude of the newest value that has coordinates.
+        data_tests:
+          - value_between:
+              arguments: {min_value: -180, max_value: 180}
+      - {name: first_seen, data_type: timestamptz, description: Oldest value of the entity.}
+      - {name: last_seen, data_type: timestamptz, description: Newest value of the entity.}
+      - {name: n_metrics, data_type: bigint, description: Metrics the entity has.}
+
+  - name: dim_metrics
+    description: >
+      One row per source and metric with its unit and coverage. The primary key makes one unit per metric part of
+      the contract: a connector that changes a metric's unit fails the build instead of mixing units in a series.
+      Events (earthquakes) are not series: see fct_earthquakes.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [source, metric]
+    columns:
+      - {name: source, data_type: text, description: Source of the metric., constraints: [{type: not_null}]}
+      - name: metric
+        data_type: text
+        description: Name of the metric in silver (temperature_2m, pm10, ...).
+        constraints: [{type: not_null}]
+      - {name: unit, data_type: text, description: Unit of its values., constraints: [{type: not_null}]}
+      - {name: n_entities, data_type: bigint, description: Entities with a value of the metric.}
+      - {name: first_date, data_type: date, description: First local day with a value.}
+      - {name: last_date, data_type: date, description: Last local day with a value.}
+
+  - name: dim_date
+    description: Calendar from `date_spine_start` to a year ahead (dbt_utils.date_spine), with ISO week, weekend and season.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [date_day]
+    columns:
+      - {name: date_day, data_type: date, description: The day., constraints: [{type: not_null}]}
+      - {name: year, data_type: integer, description: Calendar year.}
+      - {name: quarter, data_type: integer, description: Quarter of the year (1-4).}
+      - {name: month, data_type: integer, description: Month of the year (1-12).}
+      - {name: day_of_month, data_type: integer, description: Day of the month (1-31).}
+      - {name: iso_day_of_week, data_type: integer, description: "ISO day of the week: 1 Monday to 7 Sunday."}
+      - {name: is_weekend, data_type: boolean, description: Saturday or Sunday.}
+      - {name: iso_week, data_type: text, description: "ISO year and week, e.g. 2026-W05."}
+      - name: season
+        data_type: text
+        description: "Meteorological season: winter (December-February), spring, summer or autumn."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["winter", "spring", "summer", "autumn"]
+
+  - name: fct_resources_monthly
+    description: >-
+      One row per month with tourism (Dataestur, cruise passengers included), groundwater reserves, rainfall and temperature (AEMET),
+      electricity demand (REData) and registered unemployment (SEPE), each with its anomaly against the same calendar month, because every series is
+      seasonal. Feeds the "Turismo y recursos" and "Clima y agua" dashboards.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [month]
+    columns:
+      - {name: month, data_type: date, description: First day of the month., constraints: [{type: not_null}]}
+      - {name: hydrological_year, data_type: integer, description: "September to August, named after the year it ends in."}
+      - name: international_tourists
+        data_type: double precision
+        description: International tourists arrived in the month.
+      - {name: tourists_anomaly, data_type: "numeric(8,3)", description: Against the mean of the same month (0.1 = 10 % more).}
+      - {name: international_spending_eur, data_type: double precision, description: What they spent (euros).}
+      - {name: airport_passengers, data_type: double precision, description: Passengers of Palma airport.}
+      - {name: cruise_passengers, data_type: double precision, description: Cruise passengers of the port of Palma.}
+      - {name: cruise_passengers_anomaly, data_type: "numeric(8,3)", description: Against the mean of the same month.}
+      - {name: hotel_bed_occupancy_pct, data_type: double precision, description: Hotel beds occupied (%).}
+      - {name: electricity_demand_gwh, data_type: "numeric(8,1)", description: Balearic demand; null for months with less than 90 % of their hours.}
+      - {name: electricity_demand_anomaly, data_type: "numeric(8,3)", description: Against the mean of the same month.}
+      - name: reserves_pct
+        data_type: double precision
+        description: Groundwater reserves of the island (% of capacity).
+      - name: reserves_change_1m_pts
+        data_type: double precision
+        description: Change of the reserves since the month before (points).
+      - name: reserves_anomaly_pts
+        data_type: "numeric(5,1)"
+        description: Reserves minus their mean for the same calendar month (points).
+      - {name: rain_mm, data_type: "numeric(7,1)", description: Mean rain of the AEMET stations (mm).}
+      - name: rain_hydrological_year_mm
+        data_type: "numeric(7,1)"
+        description: Rain since September, the start of the hydrological year (mm).
+      - name: rain_anomaly
+        data_type: "numeric(8,3)"
+        description: Rain over its mean for the same calendar month, minus 1.
+      - {name: temperature_mean_c, data_type: "numeric(5,2)", description: Mean temperature of the AEMET stations (°C).}
+      - name: temperature_anomaly_c
+        data_type: "numeric(5,2)"
+        description: Temperature minus its mean for the same calendar month (°C).
+      - name: hot_days
+        data_type: "numeric(4,1)"
+        description: Days with a maximum of 30 °C or more, mean of the stations.
+      - {name: unemployed, data_type: integer, description: People registered as unemployed in Mallorca (SEPE).}
+      - name: unemployed_per_1000_inhabitants
+        data_type: "numeric(8,1)"
+        description: Registered unemployed per 1,000 inhabitants of the island.
+      - {name: unemployed_anomaly, data_type: "numeric(8,3)", description: Against the mean of the same month.}

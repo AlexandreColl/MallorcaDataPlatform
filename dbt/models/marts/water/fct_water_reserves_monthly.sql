@@ -32,14 +32,12 @@ with_climatology as (
 
 select
     c.month,
-    -- hydrological year: September to August, named after the year it ends in
-    (extract(year from c.month) + case when extract(month from c.month) >= 9 then 1 else 0 end)::integer
-        as hydrological_year,
+    {{ hydrological_year("c.month") }} as hydrological_year,
     c.reserves_pct,
     c.reserves_pct - p.reserves_pct as change_1m_pts,
     c.reserves_pct - y.reserves_pct as change_12m_pts,
-    round(c.same_month_mean_pct::numeric, 1)::numeric(5, 1) as same_month_mean_pct,
-    round((c.reserves_pct - c.same_month_mean_pct)::numeric, 1)::numeric(5, 1) as anomaly_pts,
+    c.same_month_mean_pct::numeric(5, 1) as same_month_mean_pct,
+    (c.reserves_pct - c.same_month_mean_pct)::numeric(5, 1) as anomaly_pts,
     c.same_month_years,
     a.aquifers,
     a.aquifers_below_30_pct,

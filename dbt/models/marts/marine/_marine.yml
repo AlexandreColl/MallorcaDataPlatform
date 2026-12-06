@@ -1,0 +1,359 @@
+version: 2
+
+models:
+  - name: fct_sea_conditions_hourly
+    description: Sea state per coastal point and hour from the Open-Meteo Marine model, one column per variable.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [point, ts]
+    columns:
+      - {name: point, data_type: text, description: Open-Meteo Marine coastal point., constraints: [{type: not_null}]}
+      - {name: lat, data_type: double precision, description: Latitude of the point.}
+      - {name: lon, data_type: double precision, description: Longitude of the point.}
+      - {name: ts, data_type: timestamptz, description: Start of the UTC hour., constraints: [{type: not_null}]}
+      - {name: local_date, data_type: date, description: Day in Mallorca of the hour.}
+      - name: wave_height_m
+        data_type: double precision
+        description: Significant wave height (m).
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 20}
+      - {name: wave_period_s, data_type: double precision, description: Wave period (s).}
+      - {name: wave_direction_deg, data_type: double precision, description: Direction the waves come from (degrees).}
+      - {name: swell_height_m, data_type: double precision, description: Swell wave height (m).}
+      - {name: sea_temperature_c, data_type: double precision, description: Sea surface temperature (°C).}
+      - {name: current_kmh, data_type: double precision, description: Speed of the ocean current (km/h).}
+      - {name: sea_level_m, data_type: double precision, description: Sea level height over the mean sea level (m).}
+      - {name: has_suspect, data_type: boolean, description: Some variable of the hour was flagged suspect.}
+
+  - name: fct_wave_model_comparison_hourly
+    description: >
+      Buoy vs model per SOCIB wave buoy and hour: the significant wave height measured and the one Open-Meteo Marine
+      gave at the nearest point, and the difference (model minus buoy; positive = the model overestimates). Valid
+      values on both sides only.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [buoy, ts]
+    columns:
+      - {name: buoy, data_type: text, description: SOCIB buoy that measures waves., constraints: [{type: not_null}]}
+      - {name: model_point, data_type: text, description: "Nearest Open-Meteo Marine point, within `model_pairing_max_km`."}
+      - {name: distance_km, data_type: double precision, description: Distance from the buoy to the model point.}
+      - {name: ts, data_type: timestamptz, description: Start of the UTC hour., constraints: [{type: not_null}]}
+      - {name: local_date, data_type: date, description: Day in Mallorca of the hour.}
+      - name: wave_height_buoy_m
+        data_type: double precision
+        description: Significant wave height measured by the buoy (m).
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 20}
+      - {name: wave_height_model_m, data_type: double precision, description: Significant wave height of the model (m).}
+      - name: wave_height_bias_m
+        data_type: double precision
+        description: Model minus buoy (m).
+        data_tests:
+          - value_between:
+              arguments: {min_value: -20, max_value: 20}
+
+  - name: agg_wave_model_bias_by_buoy
+    description: >-
+      Wave model quality per SOCIB buoy: bias, MAE, RMSE and correlation of the hourly significant wave height, the
+      mean of each side and the share of the buoy's height the model gives.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [buoy]
+    columns:
+      - {name: buoy, data_type: text, description: SOCIB buoy that measures waves., constraints: [{type: not_null}]}
+      - name: model_point
+        data_type: text
+        description: Nearest Open-Meteo Marine point, within `model_pairing_max_km`.
+      - {name: distance_km, data_type: double precision, description: Distance from the buoy to the model point.}
+      - {name: hours_compared, data_type: bigint, description: Hours with both the buoy and the model.}
+      - name: wave_height_buoy_mean_m
+        data_type: "numeric(6,2)"
+        description: Mean significant wave height of the buoy (m).
+      - name: wave_height_model_mean_m
+        data_type: "numeric(6,2)"
+        description: Mean significant wave height of the model (m).
+      - {name: wave_height_bias_m, data_type: "numeric(6,2)", description: Mean of model minus buoy.}
+      - name: wave_height_mae_m
+        data_type: "numeric(6,2)"
+        description: Mean absolute error of the model's height (m).
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0}
+      - name: wave_height_rmse_m
+        data_type: "numeric(6,2)"
+        description: Root mean square error of the model's height (m).
+      - name: wave_height_correlation
+        data_type: "numeric(4,3)"
+        description: Pearson r of the hourly heights; empty with fewer than two hours or a constant side.
+        data_tests:
+          - value_between:
+              arguments: {min_value: -1, max_value: 1}
+      - {name: model_ratio, data_type: "numeric(6,2)", description: Mean model height over mean buoy height.}
+      - {name: first_ts, data_type: timestamptz, description: First hour compared.}
+      - {name: last_ts, data_type: timestamptz, description: Last hour compared.}
+
+  - name: dim_sea_temperature_climatology
+    description: >
+      The usual satellite sea surface temperature of every NOAA OISST coastal point and day of the year (1-366,
+      29 February = 60): mean and 90th percentile of the final 1991-2020 values within 5 days of that day, smoothed
+      with a 31-day moving mean (Hobday et al., 2016). The reference of the anomaly and of the marine heatwaves.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [point, day_of_year]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments: {expression: "sst_p90_c > sst_climatology_c"}
+    columns:
+      - {name: point, data_type: text, description: NOAA OISST coastal point., constraints: [{type: not_null}]}
+      - name: day_of_year
+        data_type: integer
+        description: Day of a 366-day year (29 February is day 60 every year).
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments: {min_value: 1, max_value: 366}
+      - name: sst_climatology_c
+        data_type: "numeric(6,3)"
+        description: Usual temperature of that day in 1991-2020 (°C).
+      - name: sst_p90_c
+        data_type: "numeric(6,3)"
+        description: "90th percentile of that day in 1991-2020: the marine heatwave threshold (°C)."
+      - name: baseline_values
+        data_type: bigint
+        description: Daily values behind the day (30 years x 11 days = 330; fewer on 29 February).
+
+  - name: fct_sea_temperature_daily
+    description: >
+      Satellite sea surface temperature (NOAA OISST v2.1) per coastal point and day since September 1981: the final
+      value or, for the last two weeks, the preliminary one; its anomaly against the 1991-2020 climatology of the
+      same day of the year, and the marine heatwaves of Hobday et al. (2016) - 5 or more days in a row above the
+      90th percentile, two of them with 2 days or less in between are one - built with gaps and islands.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [point, day]
+    columns:
+      - {name: point, data_type: text, description: NOAA OISST coastal point., constraints: [{type: not_null}]}
+      - {name: day, data_type: date, description: UTC day the satellite analyses., constraints: [{type: not_null}]}
+      - {name: lat, data_type: double precision, description: Latitude of the point.}
+      - {name: lon, data_type: double precision, description: Longitude of the point.}
+      - name: sst_c
+        data_type: "numeric(5,2)"
+        description: Sea surface temperature (°C).
+        data_tests:
+          - value_between:
+              arguments: {min_value: 5, max_value: 35}
+      - name: is_preliminary
+        data_type: boolean
+        description: True while the final value of the day is not published yet (about 16 days).
+        constraints: [{type: not_null}]
+      - {name: sst_preliminary_c, data_type: "numeric(5,2)", description: "The preliminary value of the day, kept next to the final one."}
+      - {name: sst_climatology_c, data_type: "numeric(6,3)", description: Usual temperature of the day of the year in 1991-2020 (°C).}
+      - {name: sst_p90_c, data_type: "numeric(6,3)", description: "Its 90th percentile: the heatwave threshold (°C)."}
+      - name: sst_anomaly_c
+        data_type: "numeric(5,2)"
+        description: Value minus the climatology of the day (°C).
+        data_tests:
+          - value_between:
+              arguments: {min_value: -10, max_value: 10}
+      - {name: is_above_p90, data_type: boolean, description: The value is above the 90th percentile.}
+      - name: is_marine_heatwave
+        data_type: boolean
+        description: The day belongs to a marine heatwave.
+        constraints: [{type: not_null}]
+      - name: heatwave_id
+        data_type: text
+        description: The heatwave of fct_marine_heatwaves it belongs to.
+        data_tests:
+          - relationships:
+              arguments: {to: ref('fct_marine_heatwaves'), field: heatwave_id}
+
+  - name: fct_marine_heatwaves
+    description: >
+      One row per marine heatwave of a coastal point (Hobday et al., 2016): start, end, days, peak, mean and
+      accumulated intensity above the climatology and the category of Hobday et al. (2018) (moderate, strong,
+      severe, extreme: the peak in multiples of the gap between the 90th percentile and the climatology).
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [heatwave_id]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments: {expression: "end_date > start_date"}
+    columns:
+      - name: heatwave_id
+        data_type: text
+        description: Surrogate key of the heatwave (point and first day).
+        constraints: [{type: not_null}]
+      - {name: point, data_type: text, description: NOAA OISST coastal point.}
+      - {name: start_date, data_type: date, description: First day above the 90th percentile.}
+      - {name: end_date, data_type: date, description: Last day of the heatwave.}
+      - name: days
+        data_type: integer
+        description: Days of the heatwave, short gaps included.
+        data_tests:
+          - value_between:
+              arguments: {min_value: 5}
+      - {name: peak_day, data_type: date, description: Day of the highest anomaly.}
+      - {name: peak_sst_c, data_type: "numeric(5,2)", description: Temperature on the peak day (°C).}
+      - {name: max_intensity_c, data_type: "numeric(5,2)", description: Highest anomaly of the heatwave (°C).}
+      - {name: mean_intensity_c, data_type: "numeric(5,2)", description: Mean anomaly of the heatwave (°C).}
+      - {name: cumulative_intensity_c_days, data_type: "numeric(7,1)", description: Sum of the daily anomalies.}
+      - name: category
+        data_type: text
+        description: >-
+          Hobday et al. (2018) category by the peak's multiple of the gap between climatology and threshold: moderate,
+          strong, severe or extreme.
+        data_tests:
+          - accepted_values:
+              arguments: {values: [moderate, strong, severe, extreme]}
+      - name: has_preliminary_days
+        data_type: boolean
+        description: Some day is still a preliminary value, so the heatwave may change.
+
+  - name: fct_sea_temperature_monthly
+    description: >
+      The sea around Mallorca per month from the satellite: mean surface temperature of the coastal points, its
+      anomaly against the 1991-2020 climatology of the same days, the marine heatwave days (mean of the points) and
+      the days with a heatwave at any point. Next to fct_climate_monthly on the climate page.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [month]
+    columns:
+      - {name: month, data_type: date, description: First day of the month., constraints: [{type: not_null}]}
+      - {name: points, data_type: bigint, description: Coastal points with values in the month.}
+      - {name: days_reported, data_type: bigint, description: Days with a value at the point with the most.}
+      - {name: sst_mean_c, data_type: "numeric(5,2)", description: Mean temperature of the points (°C).}
+      - name: sst_climatology_c
+        data_type: "numeric(5,2)"
+        description: Mean 1991-2020 climatology of those days (°C).
+      - {name: sst_anomaly_c, data_type: "numeric(5,2)", description: Mean temperature minus that climatology (°C).}
+      - name: heatwave_days
+        data_type: "numeric(4,1)"
+        description: Days in a marine heatwave, mean of the points.
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 31}
+      - {name: days_with_heatwave, data_type: bigint, description: Days on which some point was in a marine heatwave.}
+      - {name: has_preliminary_days, data_type: boolean, description: Some value of the month is still preliminary.}
+
+  - name: fct_sst_model_comparison_daily
+    description: >
+      Satellite vs model per coastal point and UTC day: the OISST sea surface temperature and the daily mean of the
+      hourly one of Open-Meteo Marine at the same point, and the difference (model minus satellite). A model day
+      needs 20 hours.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [point, day]
+    columns:
+      - {name: point, data_type: text, description: Coastal point (the same name in both sources)., constraints: [{type: not_null}]}
+      - {name: day, data_type: date, description: UTC day., constraints: [{type: not_null}]}
+      - {name: sst_satellite_c, data_type: "numeric(5,2)", description: OISST sea surface temperature (°C).}
+      - {name: is_preliminary, data_type: boolean, description: The satellite value is still preliminary.}
+      - {name: sst_model_c, data_type: "numeric(5,2)", description: Mean of the model's hourly sea temperature (°C).}
+      - name: sst_bias_c
+        data_type: "numeric(5,2)"
+        description: Model minus satellite (positive = the model is warmer).
+        data_tests:
+          - value_between:
+              arguments: {min_value: -10, max_value: 10}
+      - {name: model_hours, data_type: bigint, description: Hours of the model in the day (20 or more).}
+
+  - name: agg_sst_model_bias_by_point
+    description: >-
+      Sea temperature model quality per coastal point against the satellite: bias, MAE, RMSE and correlation of
+      the daily values, the mean of each side and the days compared.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [point]
+    columns:
+      - {name: point, data_type: text, description: NOAA OISST coastal point., constraints: [{type: not_null}]}
+      - {name: days_compared, data_type: bigint, description: Days with both the satellite and the model.}
+      - name: sst_satellite_mean_c
+        data_type: "numeric(5,2)"
+        description: Mean satellite temperature over those days (°C).
+      - {name: sst_model_mean_c, data_type: "numeric(5,2)", description: Mean model temperature over those days (°C).}
+      - {name: sst_bias_c, data_type: "numeric(5,2)", description: Mean of model minus satellite.}
+      - name: sst_mae_c
+        data_type: "numeric(5,2)"
+        description: Mean absolute error of the model (°C).
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0}
+      - {name: sst_rmse_c, data_type: "numeric(5,2)", description: Root mean square error of the model (°C).}
+      - {name: sst_correlation, data_type: "numeric(4,3)", description: Pearson r of the daily values.}
+      - {name: first_day, data_type: date, description: First day compared.}
+      - {name: last_day, data_type: date, description: Last day compared.}
+
+unit_tests:
+  - name: marine_heatwave_needs_five_days_and_joins_short_gaps
+    description: >
+      Hobday et al. (2016) - at palma, 5 days above the 90th percentile, 2 below and 5 above again are one heatwave
+      of 12 days, the gap included; at soller, 4 days above are none.
+    model: fct_sea_temperature_daily
+    given:
+      - input: ref('int_sea_temperature__daily')
+        rows:
+          - {point: palma, day: "2026-08-01", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-02", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-03", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-04", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-05", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-06", sst_c: 26.5, is_preliminary: false}
+          - {point: palma, day: "2026-08-07", sst_c: 26.5, is_preliminary: false}
+          - {point: palma, day: "2026-08-08", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-09", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-10", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-11", sst_c: 28.0, is_preliminary: false}
+          - {point: palma, day: "2026-08-12", sst_c: 28.0, is_preliminary: true}
+          - {point: palma, day: "2026-08-13", sst_c: 26.0, is_preliminary: true}
+          - {point: soller, day: "2026-08-01", sst_c: 28.0, is_preliminary: false}
+          - {point: soller, day: "2026-08-02", sst_c: 28.0, is_preliminary: false}
+          - {point: soller, day: "2026-08-03", sst_c: 28.0, is_preliminary: false}
+          - {point: soller, day: "2026-08-04", sst_c: 28.0, is_preliminary: false}
+          - {point: soller, day: "2026-08-05", sst_c: 26.0, is_preliminary: false}
+      - input: ref('dim_sea_temperature_climatology')
+        format: sql
+        rows: |
+          select p.point, d as day_of_year, 26.0::numeric(6, 3) as sst_climatology_c,
+                 27.0::numeric(6, 3) as sst_p90_c, 330::bigint as baseline_values
+          from (values ('palma'), ('soller')) as p (point)
+          cross join generate_series(214, 226) as d  -- 1 to 13 August
+    expect:
+      rows:
+        - {point: palma, day: "2026-08-01", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-02", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-03", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-04", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-05", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-06", sst_anomaly_c: 0.50, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-07", sst_anomaly_c: 0.50, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-08", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-09", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-10", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-11", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-12", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: palma, day: "2026-08-13", sst_anomaly_c: 0.00, is_marine_heatwave: false}
+        - {point: soller, day: "2026-08-01", sst_anomaly_c: 2.00, is_marine_heatwave: false}
+        - {point: soller, day: "2026-08-02", sst_anomaly_c: 2.00, is_marine_heatwave: false}
+        - {point: soller, day: "2026-08-03", sst_anomaly_c: 2.00, is_marine_heatwave: false}
+        - {point: soller, day: "2026-08-04", sst_anomaly_c: 2.00, is_marine_heatwave: false}
+        - {point: soller, day: "2026-08-05", sst_anomaly_c: 0.00, is_marine_heatwave: false}

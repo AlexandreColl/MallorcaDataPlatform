@@ -303,6 +303,23 @@ LEFT JOIN gold.dim_locations AS m ON m.source = 'open_meteo_marine' AND m.entity
 ORDER BY b.buoy
 """
 
+_SEA_TEMPERATURE_MODEL_BIAS = """
+SELECT b.point, l.name, b.days_compared, b.sst_satellite_mean_c, b.sst_model_mean_c, b.sst_bias_c, b.sst_mae_c,
+       b.sst_rmse_c, b.sst_correlation, b.first_day, b.last_day
+FROM gold.agg_sst_model_bias_by_point AS b
+LEFT JOIN gold.dim_locations AS l ON l.source = 'noaa_oisst' AND l.entity = b.point
+ORDER BY b.point
+"""
+
+_ELECTRICITY_DAILY = """
+SELECT local_date, demand_mwh, demand_hours, peak_hour_demand_mwh, generation_total_mwh, combined_cycle_mwh,
+       gas_turbine_mwh, diesel_engines_mwh, cogeneration_mwh, non_renewable_waste_mwh, renewable_waste_mwh,
+       solar_pv_mwh, other_renewables_mwh, co2_emissions_t, co2_intensity_t_per_mwh, renewable_share, net_import_mwh
+FROM gold.fct_electricity_daily
+WHERE local_date BETWEEN %(start)s AND %(end)s
+ORDER BY local_date
+"""
+
 # The latest hour of each air quality station or model point in the last two days, with its European AQI band.
 _AIR_QUALITY_LATEST = """
 SELECT DISTINCT ON (a.source, a.entity)
@@ -638,6 +655,14 @@ class Warehouse:
     def wave_model_bias(self) -> list[Row]:
         """Error of the wave model against each SOCIB buoy."""
         return self.db.fetch_all(_WAVE_MODEL_BIAS)
+
+    def sea_temperature_model_bias(self) -> list[Row]:
+        """Error of the sea temperature model against the satellite at each coastal point."""
+        return self.db.fetch_all(_SEA_TEMPERATURE_MODEL_BIAS)
+
+    def electricity_daily(self, start: date, end: date) -> list[Row]:
+        """The Balearic electric system per local day in ``[start, end]``, oldest first."""
+        return self.db.fetch_all(_ELECTRICITY_DAILY, {"start": start, "end": end})
 
     def air_quality_latest(self) -> list[Row]:
         """The latest hour of each air quality station and model point."""
