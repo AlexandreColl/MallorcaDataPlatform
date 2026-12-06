@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: fct_climate_monthly
+    description: >-
+      Climate of Mallorca per month from the official AEMET stations (mean of the stations that reported at least
+      90 % of the month): rainfall and temperature with their anomaly against the same calendar month, hot and wet
+      days, and the rainfall accumulated in the hydrological year (September to August).
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [month]
+    columns:
+      - {name: month, data_type: date, description: First day of the month., constraints: [{type: not_null}]}
+      - {name: hydrological_year, data_type: integer, description: "September to August, named after the year it ends in."}
+      - {name: rain_stations, data_type: bigint, description: Stations with a complete month of rainfall.}
+      - {name: rain_mm, data_type: "numeric(7,1)", description: Mean rainfall of those stations.}
+      - name: rain_same_month_mean_mm
+        data_type: "numeric(7,1)"
+        description: Mean rain of the same calendar month over the years available (mm).
+      - {name: rain_anomaly, data_type: "numeric(8,3)", description: Rainfall against the mean of the same month (0.2 = 20 % more).}
+      - {name: rain_hydrological_year_mm, data_type: "numeric(7,1)", description: Rainfall since September.}
+      - {name: rain_hydrological_year_mean_mm, data_type: "numeric(7,1)", description: Mean of the same accumulated value in the other years.}
+      - {name: wet_days, data_type: "numeric(4,1)", description: "Days with at least 1 mm, mean of the stations."}
+      - name: temperature_stations
+        data_type: bigint
+        description: Stations with temperature on at least 90 % of the days of the month.
+      - {name: temperature_mean_c, data_type: "numeric(5,2)", description: Mean temperature of those stations (°C).}
+      - {name: temperature_anomaly_c, data_type: "numeric(5,2)", description: Against the mean of the same month.}
+      - {name: temperature_max_c, data_type: double precision, description: Highest daily maximum of any complete station.}
+      - {name: hot_days, data_type: "numeric(4,1)", description: "Days with a maximum of 30 °C or more, mean of the stations."}
+      - {name: same_month_years, data_type: bigint, description: Years of the same calendar month behind the means.}
+
+unit_tests:
+  - name: climate_month_needs_a_complete_station
+    description: A station with fewer than 90 % of its days does not count, so a missing week is not a dry month.
+    model: fct_climate_monthly
+    given:
+      - input: ref('int_weather__daily')
+        format: sql
+        rows: |
+          select 'aemet' as source, 'B278' as entity, d::date as local_date, 20.0 as temperature_mean,
+                 25.0 as temperature_max, 2.0 as precipitation_sum
+          from generate_series('2025-09-01'::date, '2025-09-30', interval '1 day') as d
+          union all
+          select 'aemet', 'B013', d::date, 15.0, 31.0, 10.0
+          from generate_series('2025-09-01'::date, '2025-09-20', interval '1 day') as d
+    expect:
+      rows:
+        - {month: "2025-09-01", hydrological_year: 2026, rain_stations: 1, rain_mm: 60.0, wet_days: 30.0, hot_days: 0.0, rain_anomaly: 0.000}

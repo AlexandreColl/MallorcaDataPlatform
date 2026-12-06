@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: fct_earthquakes
+    description: One row per earthquake located by the IGN (magnitude, depth, epicentre, distance from Palma).
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [event_id]
+    columns:
+      - {name: event_id, data_type: text, description: Id of the event in the IGN catalogue (via EMSC)., constraints: [{type: not_null}]}
+      - {name: ts, data_type: timestamptz, description: Origin time (UTC)., constraints: [{type: not_null}]}
+      - {name: local_date, data_type: date, description: Day in Mallorca of the origin time.}
+      - {name: lat, data_type: double precision, description: Latitude of the epicentre.}
+      - {name: lon, data_type: double precision, description: Longitude of the epicentre.}
+      - {name: magnitude, data_type: double precision, description: Magnitude of the latest revision., constraints: [{type: not_null}]}
+      - {name: depth_km, data_type: double precision, description: Depth of the hypocentre (km).}
+      - {name: is_suspect, data_type: boolean, description: Some value of the event was flagged by a quality rule.}
+      - {name: quality_reasons, data_type: text, description: "The rules that flagged it, separated by semicolons."}
+      - {name: distance_to_palma_km, data_type: double precision, description: Great-circle distance from the epicentre to Palma (km).}
+
+unit_tests:
+  - name: earthquake_distance_and_latest_revision
+    description: Haversine distance to Palma, and a revised event keeps only its latest origin time.
+    model: fct_earthquakes
+    given:
+      - input: ref('stg_ign__observations')
+        rows:
+          - {source: ign, entity: ev_palma, metric: magnitude, ts: "2026-10-01 10:00:00+00", local_date: "2026-10-01", value: 2.0, lat: 39.5696, lon: 2.6502, quality: ok, quality_reasons: null, is_missing: false, is_suspect: false, ingested_at: "2026-10-02 00:00:00+00"}
+          - {source: ign, entity: ev_north, metric: magnitude, ts: "2026-10-01 11:00:00+00", local_date: "2026-10-01", value: 1.5, lat: 40.5696, lon: 2.6502, quality: ok, quality_reasons: null, is_missing: false, is_suspect: false, ingested_at: "2026-10-02 00:00:00+00"}
+          - {source: ign, entity: ev_north, metric: magnitude, ts: "2026-10-01 11:00:05+00", local_date: "2026-10-01", value: 1.6, lat: 40.5696, lon: 2.6502, quality: ok, quality_reasons: null, is_missing: false, is_suspect: false, ingested_at: "2026-10-03 00:00:00+00"}
+    expect:
+      rows:
+        - {event_id: ev_palma, magnitude: 2.0, distance_to_palma_km: 0.0}
+        - {event_id: ev_north, magnitude: 1.6, distance_to_palma_km: 111.2}  # 1 degree of latitude; the revision wins

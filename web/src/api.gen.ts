@@ -319,6 +319,38 @@ export interface Earthquake {
   distance_to_palma_km: number | null;
 }
 
+/**
+ * The Balearic electric system on one local day (gold.fct_electricity_daily, Red Eléctrica): energy in MWh.
+ *
+ * Generation below demand is what came through the link with the mainland.
+ */
+export interface ElectricityDay {
+  local_date: string;
+  demand_mwh: number | null;
+  /** Hours with a demand value: 24 on a complete day, 23 or 25 when the clocks change. */
+  demand_hours: number;
+  /** Highest hourly demand of the day. */
+  peak_hour_demand_mwh: number | null;
+  /** Electricity generated in the islands. */
+  generation_total_mwh: number | null;
+  combined_cycle_mwh: number | null;
+  gas_turbine_mwh: number | null;
+  diesel_engines_mwh: number | null;
+  cogeneration_mwh: number | null;
+  non_renewable_waste_mwh: number | null;
+  renewable_waste_mwh: number | null;
+  solar_pv_mwh: number | null;
+  other_renewables_mwh: number | null;
+  /** CO2 emitted by the generation of the day, in tonnes. */
+  co2_emissions_t: number | null;
+  /** Tonnes of CO2 per MWh generated. */
+  co2_intensity_t_per_mwh: number | null;
+  /** Share of solar, renewable waste and other renewables in the generation (0 to 1). */
+  renewable_share: number | null;
+  /** Demand minus generation: what came through the link. */
+  net_import_mwh: number | null;
+}
+
 /** Who owns a source and under which terms it is used (the catalogue of sources, docs/data-governance.md). */
 export interface Governance {
   /** Subject area: weather, air, sea, mobility... */
@@ -619,6 +651,28 @@ export interface SeaTemperatureDay {
   /** Part of a marine heatwave (Hobday et al., 2016). */
   is_marine_heatwave: boolean;
   heatwave_id: string | null;
+}
+
+/**
+ * Error of the sea temperature model against the satellite at one coastal point: model minus satellite.
+ *
+ * gold.agg_sst_model_bias_by_point compares the daily mean of Open-Meteo Marine with NOAA OISST on the same UTC day.
+ */
+export interface SeaTemperatureModelBias {
+  point: string;
+  /** The name the source publishes (silver.entities); null when the identifier already reads as a name. */
+  name: string | null;
+  days_compared: number;
+  sst_satellite_mean_c: number | null;
+  sst_model_mean_c: number | null;
+  /** Mean of model minus satellite, in °C: positive, the model is warmer. */
+  sst_bias_c: number | null;
+  sst_mae_c: number | null;
+  sst_rmse_c: number | null;
+  /** Pearson r of the daily temperatures. */
+  sst_correlation: number | null;
+  first_day: string | null;
+  last_day: string | null;
 }
 
 /** The sea around Mallorca in one month, from the satellite (gold.fct_sea_temperature_monthly, OISST). */

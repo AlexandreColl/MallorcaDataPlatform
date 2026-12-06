@@ -1,6 +1,11 @@
 -- Each observation station (AEMET, SOCIB) paired with the nearest Open-Meteo model point, if one lies within
 -- `model_pairing_max_km`. The pairing is what lets us measure how far the model is from reality. The heights of
 -- both (where the source publishes them) let fct_model_bias_daily compare them at the same altitude.
+--
+-- A table because it reads one (int_locations): Postgres drops a view with the table it reads, so a view here would
+-- vanish whenever int_locations was rebuilt without it.
+{{ config(materialized='table') }}
+
 with stations as (
     select
         l.source,
@@ -8,7 +13,7 @@ with stations as (
         l.lat,
         l.lon,
         l.elevation_m
-    from {{ ref('dim_locations') }} as l
+    from {{ ref('int_locations') }} as l
     inner join {{ ref('dim_sources') }} as s on l.source = s.source
     where s.kind = 'observation' and l.lat is not null
 ),
@@ -19,7 +24,7 @@ model_points as (
         lat,
         lon,
         elevation_m
-    from {{ ref('dim_locations') }}
+    from {{ ref('int_locations') }}
     where source = 'open_meteo'
 )
 

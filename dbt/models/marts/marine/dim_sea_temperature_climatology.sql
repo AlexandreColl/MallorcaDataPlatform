@@ -61,8 +61,8 @@ smoothed as (
 select
     point,
     day_of_year,
-    round(sst_climatology_c::numeric, 3)::numeric(6, 3) as sst_climatology_c,
-    round(sst_p90_c::numeric, 3)::numeric(6, 3) as sst_p90_c,
+    sst_climatology_c::numeric(6, 3) as sst_climatology_c,
+    sst_p90_c::numeric(6, 3) as sst_p90_c,
     baseline_values
 from smoothed
 where day_of_year between 1 and 366

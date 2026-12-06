@@ -19,8 +19,8 @@ select
     s.day,
     s.sst_c as sst_satellite_c,
     s.is_preliminary,
-    round(m.sst_model_c::numeric, 2)::numeric(5, 2) as sst_model_c,
-    round((m.sst_model_c - s.sst_c)::numeric, 2)::numeric(5, 2) as sst_bias_c,
+    m.sst_model_c::numeric(5, 2) as sst_model_c,
+    (m.sst_model_c - s.sst_c)::numeric(5, 2) as sst_bias_c,
     m.model_hours
 from {{ ref('fct_sea_temperature_daily') }} as s
 inner join model as m on s.point = m.point and s.day = m.day
