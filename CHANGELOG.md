@@ -31,7 +31,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 - dbt: `dbt_expectations` is dropped and every check has one style (ranges with `value_between`, column pairs with
   `dbt_utils.expression_is_true`). The hydrological year, the latest municipal register up to a year and the name of
   a bathing water class are macros, and 92 `round()` calls before a `numeric(p, s)` cast, which already rounds, are
-  gone.
+  gone. **Upgrading**: rebuild the Airflow image (`docker compose build airflow-scheduler`, then recreate its three
+  services) before the next build. The image bakes the dbt packages in, and dbt refuses to start with others.
 
 - A task that fails on our side turns the DAG run red (task `watcher`, `one_failed`): the run used to end green after a
   failed ingestion, detection or correction, because `dbt_build` succeeded after it. A source that is down still does
@@ -49,6 +50,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ### Fixed
 
+- dbt analyses every table and incremental model as soon as it builds it (a post-hook of every model, macro
+  `analyze_if_table`). A model that read a table rebuilt a second earlier was planned without its statistics:
+  `fct_model_bias_daily` took 5 minutes, and on 2026-12-07 over an hour, on a select that takes 3 seconds with them.
 - A source in silver without its row in `dim_sources` (a connector still in development) failed two dbt tests and skipped up
   to 43 nodes, among them the weather marts and `source_health`. Both tests now warn, and a Python test requires every
   connector to be in the catalogue.

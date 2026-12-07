@@ -70,6 +70,9 @@ seeds:
 
 models:
   mallorca:
+    # Every table is analysed as soon as it is built, so the models that read it are planned with its statistics
+    # (macros/analyze_if_table.sql).
+    +post-hook: "{{ analyze_if_table() }}"
     # staging: one light model per source table (rename, types, local day). Views: always current, no storage.
     staging:
       +materialized: view
