@@ -155,6 +155,14 @@ Solo `dbt_utils` (1.4.1), fijado en `package-lock.yml`. Se instala en la imagen 
 `DBT_PACKAGES_INSTALL_PATH`) porque el proyecto se monta en solo lectura; en CI, con `dbt deps`. Se usa para
 `date_spine` (`dim_date`), `generate_surrogate_key` (`episode_id`), `recency` y `expression_is_true`.
 
+Si cambian los paquetes, hay que reconstruir la imagen de Airflow antes del siguiente build: con otros paquetes
+instalados, dbt no arranca (*dbt expects 1 package(s)... found 3*), y CI no lo ve porque ejecuta `dbt deps`.
+
+```bash
+docker compose build airflow-scheduler
+docker compose up -d --no-deps airflow-apiserver airflow-scheduler airflow-dag-processor
+```
+
 ## Macros
 
 La lógica que se repetía en varios marts está en una macro, para que no se separe:
@@ -171,6 +179,12 @@ La lógica que se repetía en varios marts está en una macro, para que no se se
 
 **Redondeo**: un cast a `numeric(p, s)` ya redondea (a la mitad, lejos del cero, como `round`), así que los marts
 escriben `x::numeric(p, s)` y no `round(x, s)::numeric(p, s)`.
+
+**Estadísticas**: cada tabla, incremental incluida, se analiza en cuanto se construye (post-hook de todos los modelos,
+macro `analyze_if_table`). Postgres planifica con las estadísticas de las tablas que lee, y una tabla recién
+reconstruida no tiene hasta que autovacuum la analiza, hasta un minuto después. `fct_model_bias_daily` empezaba un
+segundo después de reconstruirse `fct_weather_daily` y se planificaba a ciegas: tardaba 5 minutos, y el 7 de
+diciembre más de una hora, en un select que con estadísticas tarda 3 segundos.
 
 ## Contratos
 
