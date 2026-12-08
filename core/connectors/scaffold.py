@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 _NAME = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
 
 CONNECTOR_YAML = """\
+# yaml-language-server: $schema=../connector.schema.json
 name: {name}
 description: {title}. Replace with what the source publishes, how often and whether it needs a key
 entrypoint: connectors.{name}.extractor:{cls}

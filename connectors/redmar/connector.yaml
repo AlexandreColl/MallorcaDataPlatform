@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: redmar
 description: Puertos del Estado tide gauges (REDMAR) in Mallorca, hourly sea level from 2 Hz samples, no API key
 entrypoint: connectors.redmar.extractor:RedmarConnector

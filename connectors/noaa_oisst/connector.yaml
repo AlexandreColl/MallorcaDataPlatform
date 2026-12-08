@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: noaa_oisst
 description: NOAA OISST v2.1 satellite sea surface temperature around Mallorca (ERDDAP, daily since 1981, 0.25 deg), no API key
 entrypoint: connectors.noaa_oisst.extractor:NoaaOisstConnector

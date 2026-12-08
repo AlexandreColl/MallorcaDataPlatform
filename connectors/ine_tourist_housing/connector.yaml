@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: ine_tourist_housing
 description: INE experimental statistic of tourist dwellings - dwellings, beds and beds per dwelling listed on the main holiday rental platforms in each municipality of Mallorca, twice a year, no API key
 entrypoint: connectors.ine_tourist_housing.extractor:IneTouristHousingConnector

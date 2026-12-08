@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: ctm
 description: CTM island network (static GTFS) - TIB buses, SFM trains and metro, scheduled departures and lines per stop and day, no API key
 entrypoint: connectors.ctm.extractor:CtmConnector

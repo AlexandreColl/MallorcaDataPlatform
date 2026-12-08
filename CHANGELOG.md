@@ -17,6 +17,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   `GET /v1/sea/temperature/model-bias` (Open-Meteo Marine against the satellite at each coastal point) serve
   `fct_electricity_daily` and `agg_sst_model_bias_by_point`, two marts nothing read. Both are in the `rest_api`
   exposure and the web's types.
+- Spec-driven development: a feature starts in `specs/NNN-name/` (`spec.md`, `plan.md`, `tasks.md`, from
+  `specs/_template/`), and `tests/test_specs.py` requires a test citing each acceptance criterion of a finished spec
+  (`@pytest.mark.spec("NNN/C1")` or `meta: {spec: ...}` in dbt). `docs/constitution.md` gathers the principles every
+  plan is checked against, each with the ADR behind it and what enforces it, and `AGENTS.md` tells any coding agent
+  how to work here.
+- The contract of the API is versioned in `api/openapi.json`: a test fails when it is not what the API serves, the
+  web's types are generated from it, and the CI job *API contract (breaking changes)* fails a pull request with a
+  breaking change its title does not declare with `!` (oasdiff 1.42.0, the binary checked against its checksum). The
+  PR title check accepts the `!`.
+- `connectors/connector.schema.json`: the JSON Schema of `connector.yaml`, generated from `ConnectorConfig` and
+  `MetricSpec`. Every `connector.yaml` names it on its first line, so editors validate and complete it, and a test
+  validates the 21 connectors against it. `make contracts` writes the three generated contracts (it replaces
+  `make web-types`).
 
 ### Changed
 
@@ -50,6 +63,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ### Fixed
 
+- A misspelt key in a `connector.yaml` (`lag_day: 3`) was ignored and its default used. Loading the connector now
+  fails and names the right key.
 - dbt analyses every table and incremental model as soon as it builds it (a post-hook of every model, macro
   `analyze_if_table`). A model that read a table rebuilt a second earlier was planned without its statistics:
   `fct_model_bias_daily` took 5 minutes, and on 2026-12-07 over an hour, on a select that takes 3 seconds with them.

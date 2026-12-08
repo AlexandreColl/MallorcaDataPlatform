@@ -17,5 +17,6 @@ pytest==9.2.0
 pytest-cov==7.1.0
 ruff==0.17.6
 mypy==2.4.1  # `make typecheck`: core and api ([tool.mypy] in pyproject.toml)
+jsonschema==4.26.0  # tests: every connector.yaml against connectors/connector.schema.json
 types-PyYAML==6.0.12.20261122
 mypy-boto3-s3==1.44.6

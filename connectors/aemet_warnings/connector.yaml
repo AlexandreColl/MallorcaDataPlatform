@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: aemet_warnings
 description: AEMET weather warnings (Meteoalerta, CAP) for the warning zones of the region, hour by hour (needs a free API key)
 entrypoint: connectors.aemet_warnings.extractor:AemetWarningsConnector

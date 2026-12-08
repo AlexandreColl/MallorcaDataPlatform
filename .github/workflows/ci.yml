@@ -52,6 +52,47 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # The contract of the API (api/openapi.json) against the one of the base branch: a breaking change fails unless the
+  # title declares it with the `!` of Conventional Commits (docs/git-workflow.md). The pinned oasdiff binary, checked
+  # against its checksum, rather than its action, which uploads the specs to oasdiff.com by default.
+  api-contract:
+    name: API contract (breaking changes)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    env:
+      OASDIFF_VERSION: "1.42.0"
+      OASDIFF_SHA256: 38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: oasdiff
+        run: |
+          scripts/ci/retry.sh curl -fsSL -o "$RUNNER_TEMP/oasdiff.tar.gz" \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          echo "${OASDIFF_SHA256}  $RUNNER_TEMP/oasdiff.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/oasdiff.tar.gz" -C "$RUNNER_TEMP" oasdiff
+      - name: Breaking changes against the base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          base="$RUNNER_TEMP/base.json"
+          if git cat-file -e "origin/$BASE_REF:api/openapi.json" 2>/dev/null; then
+            git show "origin/$BASE_REF:api/openapi.json" > "$base"
+          else
+            echo "origin/$BASE_REF has no api/openapi.json yet: the contract is compared with itself."
+            cp api/openapi.json "$base"
+          fi
+          fail=(--fail-on ERR)
+          if [[ "$TITLE" =~ ^[^:]*!: ]]; then
+            echo "The title declares a breaking change: changes are reported, not failed."
+            fail=()
+          fi
+          # The report in the job summary, then the annotations on the changed lines, which decide the outcome.
+          "$RUNNER_TEMP/oasdiff" breaking "$base" api/openapi.json --format text | tee -a "$GITHUB_STEP_SUMMARY"
+          "$RUNNER_TEMP/oasdiff" breaking "$base" api/openapi.json --format githubactions "${fail[@]}"
+
   terraform:
     name: Terraform (mocked AWS)
     runs-on: ubuntu-26.04

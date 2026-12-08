@@ -3,8 +3,8 @@ import pytest
 from api import typescript
 
 
-def test_the_committed_web_types_are_the_ones_the_api_serves():
-    # Out of date: run `make web-types` and commit web/src/api.gen.ts.
+def test_the_committed_web_types_are_the_ones_of_the_contract():
+    # Out of date: run `make contracts` and commit api/openapi.json and web/src/api.gen.ts.
     assert typescript.OUTPUT.read_text(encoding="utf-8") == typescript.render()
 
 
