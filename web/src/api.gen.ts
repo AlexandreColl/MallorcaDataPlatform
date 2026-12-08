@@ -1,4 +1,4 @@
-// Generated from the OpenAPI schema of the API by `make web-types` (api/typescript.py). Do not edit by hand.
+// Generated from the contract of the API (api/openapi.json) by `make contracts`. Do not edit by hand.
 
 /** The latest hour of one air quality station or model point (gold.air_quality_hourly). */
 export interface AirQualityNow {

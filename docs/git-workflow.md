@@ -45,13 +45,19 @@ GitHub, en la terminal y en el IDE. Ámbitos: `core`, `connector`, `anomaly`, `a
 
 El workflow `pr-title.yml` exige este formato en el título del PR (que es el mensaje del squash).
 
+Un cambio incompatible se declara con `!` antes de los dos puntos: `✨ feat(api)!: page the observations by cursor`.
+El job *API contract (breaking changes)* compara `api/openapi.json` con el de la rama base (oasdiff) y falla si
+encuentra un cambio incompatible que el título no declara. Declararlo no lo oculta: el informe sale igualmente en el
+resumen del job.
+
 ## Publicar una versión
 
 ```bash
 git switch develop && git pull
 git switch -c release/v0.2.0
-# 1. sube la versión en pyproject.toml y core/__init__.py
-# 2. mueve lo de [Unreleased] a [0.2.0] - AAAA-MM-DD en CHANGELOG.md
+# 1. sube la versión en pyproject.toml, core/__init__.py y api/__init__.py
+# 2. make contracts: el contrato de la API (api/openapi.json) lleva la versión
+# 3. mueve lo de [Unreleased] a [0.2.0] - AAAA-MM-DD en CHANGELOG.md
 git commit -am "🔖 chore(release): v0.2.0"
 git push -u origin release/v0.2.0      # PR a main; tras mergear:
 git switch main && git pull
@@ -84,7 +90,7 @@ en cada push y PR. Cada job declara sus propios permisos (`permissions:`), así 
 
 | Workflow | Jobs (nombre del check) | Cuándo |
 |---|---|---|
-| `ci.yml` | `Lint (ruff)`, `Unit tests (PySpark)`, `dbt build (empty warehouse)`, `Docker compose config + image build` | push a `main`/`develop`, todos los PR |
+| `ci.yml` | `Lint (ruff)`, `Unit tests (PySpark)`, `dbt build (empty warehouse)`, `Docker compose config + image build`; en los PR, también `API contract (breaking changes)` | push a `main`/`develop`, todos los PR |
 | `e2e.yml` | `e2e` | PR y push a `main`, lunes 05:00 UTC, manual |
 | `pr-title.yml` | `conventional` | PR (título con gitmoji + Conventional Commits) |
 | `release.yml` | `release` | tag `vX.Y.Z` |

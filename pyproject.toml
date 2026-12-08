@@ -82,6 +82,7 @@ addopts = "-ra --import-mode=importlib"
 markers = [
     "spark: needs a local SparkSession (Java required)",
     "integration: needs a warehouse (API_DB_* or WAREHOUSE_* variables)",
+    "spec(*criteria): the acceptance criteria of specs/ the test checks, as 007/C2 (tests/test_specs.py)",
 ]
 
 [tool.coverage.run]

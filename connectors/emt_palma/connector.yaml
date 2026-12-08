@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: emt_palma
 description: EMT Palma city buses (static GTFS) - scheduled departures and lines per stop and day, no API key
 entrypoint: connectors.emt_palma.extractor:EmtPalmaConnector

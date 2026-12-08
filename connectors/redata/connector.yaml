@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: redata
 description: Red Eléctrica (REData) - Balearic electricity demand (hourly), generation mix and CO2 (daily), no API key
 entrypoint: connectors.redata.extractor:REDataConnector

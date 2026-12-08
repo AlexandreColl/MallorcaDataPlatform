@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: socib
 description: SOCIB weather stations and wave buoys in Mallorca (real observations, hourly from 1-30 min data), no API key
 entrypoint: connectors.socib.extractor:SocibConnector

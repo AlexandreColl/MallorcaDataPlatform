@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: eea_air_quality
 description: EEA air quality (verified from 2013, up-to-date for the current year) - hourly NO2, O3, PM10, PM2.5, SO2 and CO of the official stations of Mallorca (Govern network), no API key
 entrypoint: connectors.eea_air_quality.extractor:EeaAirQualityConnector

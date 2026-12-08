@@ -1,0 +1,139 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "connector.yaml",
+  "type": "object",
+  "description": "Declarative part of a connector (docs/adding-a-connector.md).",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Name of the connector: the name of its folder."
+    },
+    "description": {
+      "type": "string",
+      "description": "What the source publishes, in one line."
+    },
+    "entrypoint": {
+      "type": "string",
+      "pattern": "^[\\w.]+:\\w+$",
+      "description": "Class of the connector, as module:Class."
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Whether the pipeline runs it (default true)."
+    },
+    "frequency": {
+      "type": "string",
+      "pattern": "^([0-9]+[mhd]|1mo|1y|event)$",
+      "description": "Expected spacing of the values: 15m, 1h, 1d, 1mo, 1y, or event for irregular events (no gaps rule)."
+    },
+    "max_days": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Longest window of one run, in days (default 31)."
+    },
+    "catch_up_days": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Longest window a run grows to when it recovers missed days (1 to max_days)."
+    },
+    "recover_days": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How far back a longer gap is recovered, in extra runs (at least catch_up_days)."
+    },
+    "lag_days": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Days the source publishes late: windows end that many days earlier."
+    },
+    "min_days": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Shortest window a run asks for (1 to max_days): monthly sources re-read a year."
+    },
+    "secrets": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Environment variables the connector needs (API keys), read only by name."
+    },
+    "datasets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "frequency": {
+            "type": "string",
+            "pattern": "^([0-9]+[mhd]|1mo|1y|event)$",
+            "description": "Overrides frequency."
+          },
+          "poll_every": {
+            "type": "string",
+            "pattern": "^[0-9]+[mhd]$",
+            "description": "A live dataset: how often the poller keeps a snapshot (ADR 0026)."
+          }
+        }
+      },
+      "description": "What the connector reads, by dataset: the core reads frequency and poll_every, the extractor the rest."
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/metric"
+      },
+      "description": "The metrics the connector writes to silver, by name."
+    },
+    "options": {
+      "type": "object",
+      "description": "Settings of the extractor (URLs, limits): free-form."
+    }
+  },
+  "required": [
+    "name",
+    "entrypoint"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "metric": {
+      "type": "object",
+      "description": "A metric: its dataset, canonical unit and valid range.",
+      "properties": {
+        "dataset": {
+          "type": "string",
+          "description": "Dataset the metric belongs to (a key of datasets)."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Canonical unit of the values, after normalize() (degC, mm, km/h...)."
+        },
+        "min": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Lowest valid value; below it the range rule flags it."
+        },
+        "max": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Highest valid value; above it the range rule flags it."
+        },
+        "suppressed_below": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The source shows values below this only as a mark (SEPE's '<5'): stored as null, not a gap."
+        }
+      },
+      "required": [
+        "dataset",
+        "unit"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

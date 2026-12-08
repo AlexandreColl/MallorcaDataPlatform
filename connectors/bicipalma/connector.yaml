@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: bicipalma
 description: BiciPalma, Palma's public bikes (Nextbike GBFS 2.3, CC0) - free bikes, e-bikes and docks per station, polled every 5 minutes and summed up per hour, no API key
 entrypoint: connectors.bicipalma.extractor:BiciPalmaConnector

@@ -1,5 +1,8 @@
 # Contribuir
 
+- Cómo se trabaja (especificación, contratos, convenciones): [AGENTS.md](AGENTS.md)
+- Principios que no se negocian: [docs/constitution.md](docs/constitution.md)
+- Especificar una funcionalidad antes de construirla: [specs/README.md](specs/README.md)
 - Flujo de ramas, commits y releases: [docs/git-workflow.md](docs/git-workflow.md)
 - Añadir una fuente de datos: [docs/adding-a-connector.md](docs/adding-a-connector.md)
 
@@ -15,6 +18,7 @@ Antes de abrir un PR:
 make lint       # solo informa, igual que la CI
 make typecheck  # mypy sobre core y api
 make test
+make contracts  # si cambió la API o un connector.yaml, y revisa el diff
 make e2e        # con la plataforma levantada
 ```
 

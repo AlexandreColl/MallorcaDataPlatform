@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: open_meteo_marine
 description: Open-Meteo Marine (wave and ocean models) at coastal points around the island, hourly, no API key
 entrypoint: connectors.open_meteo_marine.extractor:OpenMeteoMarineConnector

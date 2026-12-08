@@ -18,7 +18,11 @@ connectors/<nombre>/
     └── test_<nombre>.py  # reproduce las grabaciones y comprueba que cada valor encaja con el YAML
 ```
 
-4. `connector.yaml`: el campo `name` debe coincidir con la carpeta. `frequency` alimenta la regla de
+4. `connector.yaml`: su primera línea apunta a `connectors/connector.schema.json`, así que un editor con un servidor
+   de YAML (la extensión YAML de VS Code, JetBrains) lo valida y completa mientras se escribe. Una clave que el
+   esquema no conoce es un error al cargar el conector, con la clave correcta sugerida: antes se ignoraba en silencio.
+   El esquema sale de `ConnectorConfig` y `MetricSpec` (`core/connectors/base.py`); si añades una clave del núcleo,
+   ejecuta `make contracts`. El campo `name` debe coincidir con la carpeta. `frequency` alimenta la regla de
    huecos (`1h`, `1d`…); si los datasets tienen granularidades distintas, cada uno puede declarar la suya
    (`datasets.<x>.frequency`, ver `connectors/redata`). `catch_up_days` (por defecto `max_days`) limita cuánto se
    alarga una ventana para recuperar días de ejecuciones fallidas; bájalo si la fuente no guarda tanto histórico
