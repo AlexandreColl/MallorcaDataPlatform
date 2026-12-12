@@ -6,3 +6,5 @@
 web/src/api.gen.ts linguist-generated=true
 # Recorded responses are kept byte for byte (the SEPE files end their lines with CRLF).
 connectors/*/tests/fixtures*/*.bin binary
+# The dbt sample (make dbt-sample): gzipped CSV, kept byte for byte.
+dbt/sample/*.csv.gz binary
