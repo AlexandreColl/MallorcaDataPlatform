@@ -260,12 +260,12 @@ jobs:
           (cd dbt && dbt build --profiles-dir . --select +exposure:rest_api --indirect-selection cautious)
           scripts/ci/retry.sh pip install -r requirements/api.txt $(grep -oE '^(pytest|httpx2)==[0-9.]+' requirements/dev.txt)
           pytest -q api/tests/test_integration.py
-      # The pipeline's writes (the upsert behind idempotent reruns, run tracking) against the same Postgres, and the
-      # SQL of the Grafana alerts against the tables and marts they read.
+      # The pipeline's writes (the upsert behind idempotent reruns, run tracking) against the same Postgres, the SQL of
+      # the Grafana alerts against the tables and marts they read, and the recording of the dbt sample.
       - name: Warehouse writes and alert queries against Postgres
         env:
           WAREHOUSE_INTEGRATION: "1"
-        run: pytest -q tests/test_warehouse.py tests/test_alerting.py
+        run: pytest -q tests/test_warehouse.py tests/test_alerting.py tests/test_dbt_sample.py
 
   compose:
     name: Docker compose config + image build
