@@ -1,0 +1,70 @@
+# The rows of the local warehouse that `make dbt-sample` records into dbt/sample/ (specs/001-tests-de-dbt-con-datos).
+# CI builds and tests the dbt models on them, so every mart has to get rows and the hard cases have to be in.
+#
+# Each slice takes the observations of a source between two local days (Europe/Madrid), both included, and
+# optionally only some entities or metrics. The other tables follow from the slices (core/dbt_sample.py):
+# - silver.entities and silver.routes: the entities and transit lines of the sampled observations;
+# - silver.corrections: the corrections inside a slice;
+# - ops.ingestion_runs and quality.check_results: the runs of a sliced source whose window touches the slice;
+# - quality.anomaly_evaluations: the detector benchmark of the sliced sources.
+#
+# After a change, `make dbt-sample` records the sample again. tests/test_dbt_sample.py keeps it under 5 MB.
+observations:
+  # Palma is where the sources meet: the AEMET station B228, the SOCIB station at ParcBit, the EEA station at Foners
+  # and the SOCIB buoy in the bay all pair with an Open-Meteo point of Palma (int_station_model_pairs and
+  # int_buoy_wave_model_pairs), so the model comparisons get rows.
+  #
+  # A stormy spell: AEMET warnings, waves over 2.5 m, corrections of the buoy, and NOAA days that have both the final
+  # and the preliminary value.
+  - {source: open_meteo, entities: [palma], from: 2026-11-11, to: 2026-11-13}
+  - {source: open_meteo_marine, entities: [bahia_de_palma], from: 2026-11-11, to: 2026-11-13}
+  - {source: socib, entities: [parcbit, bahia_de_palma_buoy], from: 2026-11-11, to: 2026-11-13}
+  - {source: eea_air_quality, entities: [foners], from: 2026-11-11, to: 2026-11-13}
+  - {source: redmar, entities: [palma], from: 2026-11-11, to: 2026-11-13}
+  - {source: aemet_warnings, from: 2026-11-11, to: 2026-11-13}
+  - {source: emt_palma, from: 2026-11-12, to: 2026-11-13}
+  - {source: ctm, from: 2026-11-12, to: 2026-11-13}
+
+  # The two clock changes of 2026, with the day before and after: days of 23 and 25 hours.
+  - {source: open_meteo, entities: [palma], from: 2026-03-28, to: 2026-03-30}
+  - {source: open_meteo, entities: [palma], from: 2026-10-24, to: 2026-10-26}
+  - {source: socib, entities: [parcbit], from: 2026-03-28, to: 2026-03-30}
+  - {source: socib, entities: [parcbit, bahia_de_palma_buoy], from: 2026-10-24, to: 2026-10-26}
+  - {source: eea_air_quality, entities: [foners], from: 2026-03-28, to: 2026-03-30}
+  - {source: eea_air_quality, entities: [foners], from: 2026-10-24, to: 2026-10-26}
+  - {source: open_meteo_marine, entities: [bahia_de_palma], from: 2026-10-24, to: 2026-10-26}
+  - {source: redata, from: 2026-03-28, to: 2026-03-30}
+  - {source: redata, from: 2026-10-24, to: 2026-10-26}
+
+  # A Saharan dust day (2026-03-04) with two days on each side: the dust episodes and the PM10 of the station.
+  - {source: open_meteo, entities: [palma], from: 2026-03-02, to: 2026-03-06}
+  - {source: eea_air_quality, entities: [foners], from: 2026-03-02, to: 2026-03-06}
+
+  # A whole month of electricity demand, so fct_resources_monthly has a complete month.
+  - {source: redata, from: 2026-11-01, to: 2026-11-30}
+
+  # BiciPalma is only polled since late November 2026: ten stations of central Palma.
+  - source: bicipalma
+    entities: [station_91758240, station_153000746, station_91754796, station_91755522, station_91759105,
+               station_91759299, station_91760176, station_91735985, station_91756194, station_91758393]
+    from: 2026-11-28
+    to: 2026-11-30
+
+  # Long series. Three years of the AEMET station (daily): whole months for fct_climate_monthly, and days of heavy
+  # rain and strong gusts for fct_weather_episodes. The whole NOAA series of the bay: the 1991-2020 climatology and
+  # its marine heatwaves.
+  - {source: aemet, entities: [B228], from: 2023-12-01, to: 2026-11-30}
+  - {source: noaa_oisst, entities: [bahia_de_palma], from: 1981-01-01, to: 2026-12-31}
+
+  # Three years of the monthly and yearly sources: the same month of other years, seasons and yearly changes.
+  - {source: dataestur, from: 2023-12-01, to: 2026-11-30}
+  - {source: water_reserves, from: 2023-12-01, to: 2026-11-30}
+  - {source: sepe_unemployment, from: 2023-12-01, to: 2026-11-30}
+  - {source: ibestat_iph, from: 2023-12-01, to: 2026-11-30}
+  - {source: nayade, from: 2023-12-01, to: 2026-11-30}
+  - {source: ine_tourist_housing, from: 2023-12-01, to: 2026-11-30}
+  - {source: ine_population, from: 2020-12-01, to: 2026-11-30}
+
+  # Events and history: every earthquake, and the last days of the GOIB air quality network (it ends in June 2021).
+  - {source: ign, from: 2020-01-01, to: 2026-12-31}
+  - {source: goib_air_quality, entities: [foners], from: 2021-06-28, to: 2021-06-30}

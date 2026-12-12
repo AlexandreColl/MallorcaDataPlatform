@@ -15,6 +15,7 @@ Examples:
     python -m core.cli silver-maintain
     python -m core.cli new-connector water_quality
     python -m core.cli record-fixtures redata --days 1
+    python -m core.cli record-dbt-sample
 """
 
 from __future__ import annotations
@@ -252,6 +253,19 @@ def _cmd_record_fixtures(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_record_dbt_sample(_: argparse.Namespace) -> int:
+    from core.dbt_sample import SAMPLE_DIR, file_name, load_selection, record
+    from core.warehouse import Warehouse
+
+    with Warehouse(Settings.from_env()).connect() as conn:
+        rows = record(conn, load_selection(), SAMPLE_DIR)
+    sizes = {table: (SAMPLE_DIR / file_name(table)).stat().st_size for table in rows}
+    for table, count in rows.items():
+        print(f"{table:<28} {count:>8} rows {sizes[table] / 1e6:>7.2f} MB")
+    print(f"{'total':<28} {sum(rows.values()):>8} rows {sum(sizes.values()) / 1e6:>7.2f} MB")
+    return 0
+
+
 def _cmd_poll(args: argparse.Namespace) -> int:
     from core.live import live_names, poll_connector
 
@@ -282,6 +296,9 @@ def _add_connector_tools(sub: argparse._SubParsersAction[argparse.ArgumentParser
     recording.add_argument("--region", default="mallorca")
     recording.add_argument("--max-mb", type=float, default=2.0, help="largest response to keep in git")
     recording.set_defaults(func=_cmd_record_fixtures)
+
+    sample = sub.add_parser("record-dbt-sample", help="record the warehouse sample that CI builds dbt on")
+    sample.set_defaults(func=_cmd_record_dbt_sample)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -30,6 +30,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   `MetricSpec`. Every `connector.yaml` names it on its first line, so editors validate and complete it, and a test
   validates the 21 connectors against it. `make contracts` writes the three generated contracts (it replaces
   `make web-types`).
+- `make dbt-sample` records a small sample of the local warehouse into `dbt/sample/`, one gzipped CSV per table that
+  dbt reads (0.7 MB, the rows chosen in `dbt/sample/selection.yml`), so CI can build and test dbt on real data
+  (spec 001). Recording the same rows gives the same bytes. `tests/test_dbt_sample.py` keeps the sample under 5 MB,
+  in step with `core/sql/warehouse.sql` and its selection, and limited to catalogue sources without personal data.
 
 ### Changed
 
