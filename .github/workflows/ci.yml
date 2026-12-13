@@ -223,25 +223,13 @@ jobs:
       - name: sqlfluff
         working-directory: dbt
         run: sqlfluff lint models --format github-annotation-native
-      # Slim CI: a pull request only builds what it changed (state:modified) plus its children, compared with the
-      # manifest of develop published by dbt-docs.yml. The warehouse is empty, so `@` also builds every parent of
-      # those children: a test of a child (a relationship to another model) needs all of its parents to exist.
-      # Without that manifest (first run, expired artifact) or outside pull requests, everything is built.
+      # Slim CI: a pull request only builds what it changed, its children and their parents. Outside pull requests,
+      # everything is built.
       - name: Manifest of develop (slim CI)
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow dbt-docs.yml --branch develop --status success \
-            --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)  # no workflow run yet: full build
-          if [ -n "$run_id" ] && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name dbt-manifest --dir dbt/state; then
-            # cautious: a test runs only when every model it reads was built (a relationships test against a model
-            # outside the selection would query a table that does not exist on the empty warehouse).
-            echo "DBT_SELECTION=--select @state:modified --state state --indirect-selection cautious" >> "$GITHUB_ENV"
-            echo "Slim CI against develop (run $run_id)"
-          else
-            echo "No manifest of develop: full build"
-          fi
+        run: scripts/ci/dbt-slim-ci.sh
       - name: dbt build
         working-directory: dbt
         run: dbt build --profiles-dir . $DBT_SELECTION
@@ -266,6 +254,63 @@ jobs:
         env:
           WAREHOUSE_INTEGRATION: "1"
         run: pytest -q tests/test_warehouse.py tests/test_alerting.py tests/test_dbt_sample.py
+
+  # The same build on real rows: the recorded sample of dbt/sample (specs/001), so the data tests and the logic of the
+  # marts see data in every pull request, not only in production.
+  dbt-sample:
+    name: dbt build (sample)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10  # specs/001 C14: past 10 minutes, the sample is trimmed
+    permissions:
+      contents: read
+      actions: read  # download the develop manifest for slim CI
+    services:
+      postgres:
+        image: postgres:18.6-alpine
+        env:
+          POSTGRES_USER: warehouse
+          POSTGRES_PASSWORD: warehouse
+          POSTGRES_DB: warehouse
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U warehouse"
+          --health-interval 5s --health-retries 20
+    env:
+      WAREHOUSE_HOST: localhost
+      WAREHOUSE_PORT: "5432"
+      WAREHOUSE_USER: warehouse
+      WAREHOUSE_PASSWORD: warehouse
+      WAREHOUSE_DB: warehouse
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: |
+            requirements/dbt.txt
+            requirements/dev.txt
+      - run: >-
+          scripts/ci/retry.sh pip install -r requirements/dbt.txt
+          $(grep -oE '^(pytest|psycopg\[binary\])==[0-9.]+' requirements/dev.txt)
+      - name: Load the sample
+        run: python -m core.dbt_sample
+      - name: dbt deps
+        working-directory: dbt
+        run: dbt deps
+      - name: Manifest of develop (slim CI)
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/dbt-slim-ci.sh
+      - name: dbt build
+        working-directory: dbt
+        run: dbt build --profiles-dir . $DBT_SELECTION
+      # A mart without rows fails the job, unless its YAML says why it may be empty (meta: may_be_empty).
+      - name: Every mart built has rows
+        env:
+          DBT_SAMPLE: "1"
+        run: pytest -q tests/test_dbt_sample.py
 
   compose:
     name: Docker compose config + image build

@@ -7,11 +7,15 @@ bytes and a new recording shows up in git as the rows that changed.
 
 The selection lists slices of ``silver.observations``: a source between two local days, optionally only some entities
 or metrics. The other tables follow from the slices, as ``TABLES`` below says.
+
+``python -m core.dbt_sample`` loads the sample into the empty warehouse of the environment (``WAREHOUSE_*``): the CI
+job ``dbt build (sample)`` builds dbt on it.
 """
 
 from __future__ import annotations
 
 import gzip
+import logging
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, LiteralString
@@ -19,14 +23,16 @@ from typing import TYPE_CHECKING, LiteralString
 import yaml
 from psycopg import sql
 
-from core.config import PROJECT_ROOT
-from core.warehouse import DDL_PATH
+from core.config import PROJECT_ROOT, Settings
+from core.warehouse import DDL_PATH, Warehouse
 
 if TYPE_CHECKING:
     from datetime import date
     from pathlib import Path
 
     import psycopg
+
+log = logging.getLogger(__name__)
 
 SAMPLE_DIR = PROJECT_ROOT / "dbt" / "sample"
 SELECTION = SAMPLE_DIR / "selection.yml"
@@ -192,3 +198,43 @@ def _write(conn: psycopg.Connection, copy_sql: sql.Composed, path: Path) -> int:
 def sample_files(sample_dir: Path = SAMPLE_DIR) -> dict[str, Path]:
     """The sample file of every table."""
     return {table: sample_dir / file_name(table) for table in TABLES}
+
+
+def load(conn: psycopg.Connection, sample_dir: Path = SAMPLE_DIR) -> dict[str, int]:
+    """Copy the sample into its tables, inside the caller's transaction. Returns the rows loaded per table.
+
+    The columns come from each file's header, so they do not depend on the column order of the warehouse.
+    """
+    rows = {}
+    for table, path in sample_files(sample_dir).items():
+        with gzip.open(path, "rb") as gz, conn.cursor() as cur:
+            header = gz.readline().decode("utf-8").strip().split(",")
+            copy_sql = sql.SQL("COPY {table} ({columns}) FROM STDIN WITH (FORMAT csv)").format(
+                table=sql.Identifier(*table.split(".")),
+                columns=sql.SQL(", ").join(sql.Identifier(c) for c in header),
+            )
+            with cur.copy(copy_sql) as copy:
+                while chunk := gz.read(1 << 20):
+                    copy.write(chunk)
+            rows[table] = cur.rowcount
+    return rows
+
+
+def main() -> int:
+    """Load the sample into the warehouse of the environment, which must have no observations yet."""
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    warehouse = Warehouse(Settings.from_env())
+    warehouse.ensure_schema()
+    with warehouse.connect() as conn:
+        # the sample is recorded from a warehouse: loading it into one that has data would mix them
+        if conn.execute("SELECT EXISTS (SELECT 1 FROM silver.observations)").fetchone() == (True,):
+            log.error("%s has observations: the sample loads into an empty warehouse", warehouse.settings.warehouse_db)
+            return 1
+        rows = load(conn)
+    for table, count in rows.items():
+        log.info("%-28s %8d rows", table, count)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
