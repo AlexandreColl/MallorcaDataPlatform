@@ -6,7 +6,7 @@ cuando se fusiona.
 - [x] **T1.** Medir el warehouse local y escribir `dbt/sample/selection.yml`. Añadir `core.cli record-dbt-sample` y
   `make dbt-sample`, y grabar la muestra con su README de atribuciones. Tests de que la grabación es determinista,
   del tamaño, de las columnas frente al DDL y de las fuentes del catálogo. (C3, C4)
-- [ ] **T2.** Job `dbt build (sample)` con `timeout-minutes: 10`, que carga la muestra, ejecuta `dbt build` y pasa el
+- [x] **T2.** Job `dbt build (sample)` con `timeout-minutes: 10`, que carga la muestra, ejecuta `dbt build` y pasa el
   test de que ningún mart sale vacío. Añadir `may_be_empty` donde haga falta, con su motivo. (C1, C2, C14)
 - [ ] **T3.** Las dos tandas: el test de los incrementales y del snapshot, y el test de una sola versión vigente en
   `snap_locations`. `tests/test_specs.py` busca también en `dbt/snapshots`. (C5, C6)

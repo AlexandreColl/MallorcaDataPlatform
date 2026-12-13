@@ -34,6 +34,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   dbt reads (0.7 MB, the rows chosen in `dbt/sample/selection.yml`), so CI can build and test dbt on real data
   (spec 001). Recording the same rows gives the same bytes. `tests/test_dbt_sample.py` keeps the sample under 5 MB,
   in step with `core/sql/warehouse.sql` and its selection, and limited to catalogue sources without personal data.
+- CI job `dbt build (sample)`: loads that sample into an empty warehouse (`python -m core.dbt_sample`), runs
+  `dbt build` on it (the slim CI selection in pull requests) and fails when a mart it built has no rows, unless its YAML
+  says why it may be empty (`meta: {may_be_empty: "<reason>"}`). The data tests of dbt now see real rows in every pull
+  request, not only in production. It runs alongside `dbt build (empty warehouse)`, within 10 minutes (spec 001).
 
 ### Changed
 

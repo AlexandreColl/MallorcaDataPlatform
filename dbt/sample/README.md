@@ -11,6 +11,23 @@ cada PR, el CI construye y prueba los modelos de dbt sobre ella
 - **Grabar dos veces da lo mismo.** Las mismas filas dan los mismos bytes. Por eso el diff de una grabación nueva
   solo muestra los datos que han cambiado.
 
+## Cómo la usa el CI
+
+El job `dbt build (sample)` hace esto:
+
+1. carga la muestra en un warehouse vacío con `python -m core.dbt_sample`, que se niega si ya hay observaciones;
+2. ejecuta `dbt build`: todo en `develop`, y en un PR lo que cambia, con sus hijos y los padres de estos (el slim CI);
+3. comprueba que cada mart que ha construido tiene filas.
+
+Un test de dbt que falla con la muestra hace fallar el PR. Un mart que puede quedar vacío con la muestra lo dice en su
+YAML, con el motivo:
+
+```yaml
+config:
+  meta:
+    may_be_empty: "<motivo>"
+```
+
 ## Grabarla de nuevo
 
 Se graba con `make dbt-sample`, con el stack levantado. Hay que hacerlo en estos casos:

@@ -90,7 +90,7 @@ en cada push y PR. Cada job declara sus propios permisos (`permissions:`), así 
 
 | Workflow | Jobs (nombre del check) | Cuándo |
 |---|---|---|
-| `ci.yml` | `Lint (ruff)`, `Unit tests (PySpark)`, `dbt build (empty warehouse)`, `Docker compose config + image build`; en los PR, también `API contract (breaking changes)` | push a `main`/`develop`, todos los PR |
+| `ci.yml` | `Lint (ruff)`, `Unit tests (PySpark)`, `dbt build (empty warehouse)`, `dbt build (sample)`, `Docker compose config + image build`; en los PR, también `API contract (breaking changes)` | push a `main`/`develop`, todos los PR |
 | `e2e.yml` | `e2e` | PR y push a `main`, lunes 05:00 UTC, manual |
 | `pr-title.yml` | `conventional` | PR (título con gitmoji + Conventional Commits) |
 | `release.yml` | `release` | tag `vX.Y.Z` |
