@@ -21,7 +21,7 @@
    prueba una instalación nueva, con la API y las alertas sobre tablas vacías. El nuevo hace esto:
    1. aplica el DDL y carga la muestra con `\copy`;
    2. ejecuta `dbt build`: en `develop` todo, y en un PR la misma selección del slim CI;
-   3. ejecuta `pytest` con `DBT_SAMPLE=1` para comprobar los marts vacíos (C2), las dos tandas (C5) y el snapshot
+   3. ejecuta `pytest` con `SAMPLE_BUILD=1` para comprobar los marts vacíos (C2), las dos tandas (C5) y el snapshot
       (C6).
 4. **Un mart que puede quedar vacío** lo declara en su YAML con `meta: {may_be_empty: "<motivo>"}`. El test de C2
    solo mira los marts que se han construido, según `target/run_results.json`, así que funciona también con el slim

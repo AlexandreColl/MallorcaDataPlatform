@@ -38,6 +38,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   `dbt build` on it (the slim CI selection in pull requests) and fails when a mart it built has no rows, unless its YAML
   says why it may be empty (`meta: {may_be_empty: "<reason>"}`). The data tests of dbt now see real rows in every pull
   request, not only in production. It runs alongside `dbt build (empty warehouse)`, within 10 minutes (spec 001).
+- The same job builds the sample again in two batches, in a database of its own: the second one brings rows that
+  arrive late, a corrected value, a value that becomes missing and a moved stop. `fct_observations`,
+  `agg_daily_metrics` and `fct_bike_stations_hourly` must end as a build from scratch, and `snap_locations` with one
+  current version per location, which a new test of the snapshot checks (spec 001).
 
 ### Changed
 
@@ -71,6 +75,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ### Fixed
 
+- `fct_bike_stations_hourly` kept the old value of a BiciPalma hour when a value of that hour went missing in silver:
+  its incremental build only looked for changes among the rows with a value, so it never recomputed that hour, while a
+  build from scratch left the value out. Found by the two-batch test of spec 001.
 - A misspelt key in a `connector.yaml` (`lag_day: 3`) was ignored and its default used. Loading the connector now
   fails and names the right key.
 - dbt analyses every table and incremental model as soon as it builds it (a post-hook of every model, macro

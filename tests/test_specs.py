@@ -26,6 +26,7 @@ _TEST_GLOBS = (
     "connectors/*/tests/**/*.py",
     "databricks/**/test_*.py",
     "dbt/models/**/*.yml",
+    "dbt/snapshots/**/*.yml",
     "dbt/tests/**/*.yml",
     "dbt/tests/**/*.sql",
 )
@@ -138,6 +139,15 @@ def test_a_criterion_without_a_test_is_reported_once_the_spec_is_finished(repo):
     _write(repo / "dbt" / "models" / "_core.yml", "      - unique\n")
     assert untested(repo) == ["007/C3"]
     _write(repo / "specs" / "007-moved-stations" / "spec.md", SPEC.replace("Hecha", "Aceptada"))
+    assert untested(repo) == []
+
+
+def test_a_test_of_a_dbt_snapshot_cites_too(repo):
+    _write(repo / "dbt" / "models" / "_core.yml", "      - unique\n")
+    _write(
+        repo / "dbt" / "snapshots" / "snap_stations.yml",
+        '      - unique:\n          config: {meta: {spec: "007/C3"}}\n',
+    )
     assert untested(repo) == []
 
 

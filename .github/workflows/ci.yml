@@ -306,10 +306,12 @@ jobs:
       - name: dbt build
         working-directory: dbt
         run: dbt build --profiles-dir . $DBT_SELECTION
-      # A mart without rows fails the job, unless its YAML says why it may be empty (meta: may_be_empty).
-      - name: Every mart built has rows
+      # A mart without rows fails the job, unless its YAML says why it may be empty (meta: may_be_empty). Then the
+      # sample is built again in two batches, in a database of its own: the incremental models must end as a build
+      # from scratch, and the snapshot of locations with one current version per location.
+      - name: No empty mart, and two batches give a build from scratch
         env:
-          DBT_SAMPLE: "1"
+          SAMPLE_BUILD: "1"
         run: pytest -q tests/test_dbt_sample.py
 
   compose:
