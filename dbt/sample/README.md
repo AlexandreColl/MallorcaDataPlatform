@@ -17,7 +17,11 @@ El job `dbt build (sample)` hace esto:
 
 1. carga la muestra en un warehouse vacío con `python -m core.dbt_sample`, que se niega si ya hay observaciones;
 2. ejecuta `dbt build`: todo en `develop`, y en un PR lo que cambia, con sus hijos y los padres de estos (el slim CI);
-3. comprueba que cada mart que ha construido tiene filas.
+3. comprueba que cada mart que ha construido tiene filas;
+4. vuelve a construir la muestra en dos tandas, en una base de datos aparte. La segunda tanda trae las filas que
+   silver escribió desde el 30 de noviembre de 2026 (muchas, de horas anteriores a la última de la primera tanda), un
+   valor corregido, un valor que pasa a faltar y una parada que se mueve. Los modelos incrementales tienen que acabar
+   igual que si se construyen desde cero, y el snapshot de ubicaciones con una sola versión vigente por ubicación.
 
 Un test de dbt que falla con la muestra hace fallar el PR. Un mart que puede quedar vacío con la muestra lo dice en su
 YAML, con el motivo:
@@ -41,7 +45,9 @@ Se graba con `make dbt-sample`, con el stack levantado. Hay que hacerlo en estos
 - la muestra pasa de 5 MB;
 - sus columnas no coinciden con el DDL;
 - un trozo de la selección no tiene filas;
-- lleva una fuente que no está en el catálogo o que tiene datos personales.
+- lleva una fuente que no está en el catálogo o que tiene datos personales;
+- tras grabarla de nuevo, la segunda tanda se queda sin filas tardías o sin BiciPalma. Se arregla moviendo la fecha de
+  corte (`CUTOFF`).
 
 ## Atribución
 

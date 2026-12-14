@@ -3,6 +3,8 @@
 -- of bikes or of docks at some moment of the hour, which the mean hides.
 --
 -- Incremental (delete+insert): only the station-hours whose silver rows changed since the last build are recomputed.
+-- A missing value stays as a row without value, so a value that goes missing recomputes its hour, and an hour whose
+-- values are all missing keeps its row, empty: the same in an incremental build as in a build from scratch.
 {{
     config(
         materialized='incremental',
@@ -14,9 +16,17 @@
 }}
 
 with observations as (
-    select *
+    select
+        entity,
+        metric,
+        ts,
+        local_date,
+        case when not is_missing then value end as value,
+        is_suspect,
+        lat,
+        lon,
+        updated_at
     from {{ ref('stg_bicipalma__observations') }}
-    where not is_missing
 ),
 
 {% if is_incremental() %}

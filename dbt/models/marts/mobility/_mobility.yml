@@ -32,7 +32,8 @@ models:
     description: >-
       BiciPalma, one row per station and UTC hour: the mean, minimum and maximum of the free bikes and free docks
       of the 5-minute snapshots of that hour, the mean e-bikes and occupancy, and whether the station ran out of bikes
-      or of docks at some moment. Incremental delete+insert on the station-hours changed since the last build.
+      or of docks at some moment. Incremental delete+insert on the station-hours changed since the last build. An hour
+      whose values all went missing keeps its row, without values.
     config:
       contract: {enforced: true}
     constraints:
