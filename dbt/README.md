@@ -235,7 +235,12 @@ Una comprobación, un estilo:
   - `dust_episode_pm10_excess_is_against_the_calm_days_around_it`: un día sin polvo separa dos episodios, y el PM10
     extra de cada uno se mide frente a los días sin polvo de alrededor, nunca frente al otro episodio.
   - `marine_heatwave_needs_five_days_and_joins_short_gaps`: una ola de calor marina necesita 5 días seguidos sobre
-    el percentil 90, y dos separadas por 2 días o menos son una sola, con el hueco dentro.
+    el percentil 90, y dos separadas por 2 días o menos son una sola, con el hueco dentro; con 3 días son dos.
+  - `sea_temperature_takes_the_final_value_over_the_preliminary` (sobre `int_sea_temperature__daily`): un día de la
+    NOAA con valor definitivo y provisional toma el definitivo; uno con solo el provisional lo toma y lo marca.
+  - `local_day_of_a_clock_change_has_23_or_25_hours` (sobre `stg_open_meteo__observations`) y
+    `clock_change_day_averages_its_23_or_25_hours` (sobre `int_weather__daily`): el día local del cambio de hora de
+    marzo tiene 23 horas y el de octubre 25, y el tiempo diario las cuenta y las promedia todas.
   - `tourism_change_is_against_the_same_month_a_year_earlier`: el interanual compara con el mismo mes del año
     anterior.
   - `cruise_passengers_per_call_and_change`: cruceristas por escala e interanual de los cruceristas; un mes sin
