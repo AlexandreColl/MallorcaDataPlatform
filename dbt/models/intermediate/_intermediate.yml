@@ -125,3 +125,54 @@ unit_tests:
       rows:
         - {point: palma, local_date: "2026-05-01", olive_pollen_mean: 30.0, olive_pollen_max: 60.0, dust_mean_ugm3: null, dust_max_ugm3: null}
         - {point: palma, local_date: "2026-05-02", olive_pollen_mean: null, olive_pollen_max: null, dust_mean_ugm3: 30.0, dust_max_ugm3: 30.0}
+
+  - name: sea_temperature_takes_the_final_value_over_the_preliminary
+    description: >
+      NOAA OISST publishes a preliminary value of each day and, some 16 days later, the final one. A day with both takes
+      the final value and keeps the preliminary next to it; a day with only the preliminary takes it and says so.
+    model: int_sea_temperature__daily
+    config: {meta: {spec: "001/C7"}}
+    given:
+      - input: ref('stg_noaa_oisst__observations')
+        rows:
+          - {entity: palma, ts: "2026-11-01 00:00:00+00", metric: sea_surface_temperature, value: 20.1, is_missing: false, is_suspect: false}
+          - {entity: palma, ts: "2026-11-01 00:00:00+00", metric: sea_surface_temperature_preliminary, value: 20.4, is_missing: false, is_suspect: false}
+          - {entity: palma, ts: "2026-11-20 00:00:00+00", metric: sea_surface_temperature_preliminary, value: 19.2, is_missing: false, is_suspect: false}
+    expect:
+      rows:
+        - {point: palma, day: "2026-11-01", sst_c: 20.1, sst_preliminary_c: 20.4, is_preliminary: false}
+        - {point: palma, day: "2026-11-20", sst_c: 19.2, sst_preliminary_c: 19.2, is_preliminary: true}
+
+  - name: clock_change_day_averages_its_23_or_25_hours
+    description: >
+      The local day of the spring clock change (29 March 2026) has 23 hours and the one of the autumn change
+      (25 October 2026) has 25: each one counts all of them and its mean, minimum and maximum use them all. The values
+      are the hour's position in the day, 0 to 22 and 0 to 24, so the means are 11 and 12.
+    model: int_weather__daily
+    config: {meta: {spec: "001/C8"}}
+    given:
+      - input: ref('stg_open_meteo__observations')
+        format: sql
+        rows: |
+          with hours as (
+              select ts, '2026-03-29'::date as local_date
+              from generate_series('2026-03-28 23:00+00'::timestamptz, '2026-03-29 21:00+00', interval '1 hour') as ts
+              union all
+              select ts, '2026-10-25'::date
+              from generate_series('2026-10-24 22:00+00'::timestamptz, '2026-10-25 22:00+00', interval '1 hour') as ts
+          )
+          select
+              'open_meteo'::text as source, 'palma'::text as entity, 'temperature_2m'::text as metric, ts, local_date,
+              (row_number() over (partition by local_date order by ts) - 1)::double precision as value,
+              '°C'::text as unit, 'ok'::text as quality, null::text as quality_reasons, false as is_missing,
+              false as is_suspect, 39.57::double precision as lat, 2.65::double precision as lon, 'run1'::text as run_id,
+              ts as ingested_at, ts as updated_at
+          from hours
+      - input: ref('stg_socib__observations')
+        rows: []
+      - input: ref('stg_aemet__observations')
+        rows: []
+    expect:
+      rows:
+        - {source: open_meteo, entity: palma, local_date: "2026-03-29", hours_observed: 23, temperature_mean: 11.0, temperature_min: 0.0, temperature_max: 22.0}
+        - {source: open_meteo, entity: palma, local_date: "2026-10-25", hours_observed: 25, temperature_mean: 12.0, temperature_min: 0.0, temperature_max: 24.0}
