@@ -42,6 +42,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   arrive late, a corrected value, a value that becomes missing and a moved stop. `fct_observations`,
   `agg_daily_metrics` and `fct_bike_stations_hourly` must end as a build from scratch, and `snap_locations` with one
   current version per location, which a new test of the snapshot checks (spec 001).
+- dbt unit tests of the sea temperature (a day takes NOAA's final value over the preliminary one), of the clock
+  changes (the local day of 29 March has 23 hours and that of 25 October 25, and the daily weather averages all of
+  them) and of the marine heatwaves (3 days below the threshold already split two heatwaves) (spec 001).
 
 ### Changed
 

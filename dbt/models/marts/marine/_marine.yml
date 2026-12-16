@@ -307,8 +307,10 @@ unit_tests:
   - name: marine_heatwave_needs_five_days_and_joins_short_gaps
     description: >
       Hobday et al. (2016) - at palma, 5 days above the 90th percentile, 2 below and 5 above again are one heatwave
-      of 12 days, the gap included; at soller, 4 days above are none.
+      of 12 days, the gap included; at pollensa, 3 days below between them leave two heatwaves; at soller, 4 days
+      above are none.
     model: fct_sea_temperature_daily
+    config: {meta: {spec: "001/C9"}}
     given:
       - input: ref('int_sea_temperature__daily')
         rows:
@@ -325,6 +327,19 @@ unit_tests:
           - {point: palma, day: "2026-08-11", sst_c: 28.0, is_preliminary: false}
           - {point: palma, day: "2026-08-12", sst_c: 28.0, is_preliminary: true}
           - {point: palma, day: "2026-08-13", sst_c: 26.0, is_preliminary: true}
+          - {point: pollensa, day: "2026-08-01", sst_c: 28.0, is_preliminary: false}
+          - {point: pollensa, day: "2026-08-02", sst_c: 28.0, is_preliminary: false}
+          - {point: pollensa, day: "2026-08-03", sst_c: 28.0, is_preliminary: false}
+          - {point: pollensa, day: "2026-08-04", sst_c: 28.0, is_preliminary: false}
+          - {point: pollensa, day: "2026-08-05", sst_c: 28.0, is_preliminary: false}
+          - {point: pollensa, day: "2026-08-06", sst_c: 26.5, is_preliminary: false}
+          - {point: pollensa, day: "2026-08-07", sst_c: 26.5, is_preliminary: false}
+          - {point: pollensa, day: "2026-08-08", sst_c: 26.5, is_preliminary: false}
+          - {point: pollensa, day: "2026-08-09", sst_c: 28.0, is_preliminary: false}
+          - {point: pollensa, day: "2026-08-10", sst_c: 28.0, is_preliminary: false}
+          - {point: pollensa, day: "2026-08-11", sst_c: 28.0, is_preliminary: false}
+          - {point: pollensa, day: "2026-08-12", sst_c: 28.0, is_preliminary: false}
+          - {point: pollensa, day: "2026-08-13", sst_c: 28.0, is_preliminary: false}
           - {point: soller, day: "2026-08-01", sst_c: 28.0, is_preliminary: false}
           - {point: soller, day: "2026-08-02", sst_c: 28.0, is_preliminary: false}
           - {point: soller, day: "2026-08-03", sst_c: 28.0, is_preliminary: false}
@@ -335,7 +350,7 @@ unit_tests:
         rows: |
           select p.point, d as day_of_year, 26.0::numeric(6, 3) as sst_climatology_c,
                  27.0::numeric(6, 3) as sst_p90_c, 330::bigint as baseline_values
-          from (values ('palma'), ('soller')) as p (point)
+          from (values ('palma'), ('pollensa'), ('soller')) as p (point)
           cross join generate_series(214, 226) as d  -- 1 to 13 August
     expect:
       rows:
@@ -352,6 +367,19 @@ unit_tests:
         - {point: palma, day: "2026-08-11", sst_anomaly_c: 2.00, is_marine_heatwave: true}
         - {point: palma, day: "2026-08-12", sst_anomaly_c: 2.00, is_marine_heatwave: true}
         - {point: palma, day: "2026-08-13", sst_anomaly_c: 0.00, is_marine_heatwave: false}
+        - {point: pollensa, day: "2026-08-01", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: pollensa, day: "2026-08-02", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: pollensa, day: "2026-08-03", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: pollensa, day: "2026-08-04", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: pollensa, day: "2026-08-05", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: pollensa, day: "2026-08-06", sst_anomaly_c: 0.50, is_marine_heatwave: false}
+        - {point: pollensa, day: "2026-08-07", sst_anomaly_c: 0.50, is_marine_heatwave: false}
+        - {point: pollensa, day: "2026-08-08", sst_anomaly_c: 0.50, is_marine_heatwave: false}
+        - {point: pollensa, day: "2026-08-09", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: pollensa, day: "2026-08-10", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: pollensa, day: "2026-08-11", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: pollensa, day: "2026-08-12", sst_anomaly_c: 2.00, is_marine_heatwave: true}
+        - {point: pollensa, day: "2026-08-13", sst_anomaly_c: 2.00, is_marine_heatwave: true}
         - {point: soller, day: "2026-08-01", sst_anomaly_c: 2.00, is_marine_heatwave: false}
         - {point: soller, day: "2026-08-02", sst_anomaly_c: 2.00, is_marine_heatwave: false}
         - {point: soller, day: "2026-08-03", sst_anomaly_c: 2.00, is_marine_heatwave: false}
