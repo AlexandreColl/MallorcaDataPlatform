@@ -11,7 +11,7 @@ cuando se fusiona.
 - [x] **T3.** Las dos tandas: el test de los incrementales y del snapshot, y el test de una sola versión vigente en
   `snap_locations`. `tests/test_specs.py` busca también en `dbt/snapshots`. (C5, C6)
 - [x] **T4.** Unit tests de la NOAA, del cambio de hora y de las olas de calor marinas. (C7, C8, C9)
-- [ ] **T5.** Unit tests de `source_health`, de las anomalías mensuales, de las correcciones y de la completitud.
+- [x] **T5.** Unit tests de `source_health`, de las anomalías mensuales, de las correcciones y de la completitud.
   (C10, C11, C12, C13)
 - [ ] **T6.** `dbt/README.md`, CHANGELOG y el bloque D del roadmap. Proponer el check obligatorio en
   `scripts/github-setup.sh`.

@@ -45,6 +45,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 - dbt unit tests of the sea temperature (a day takes NOAA's final value over the preliminary one), of the clock
   changes (the local day of 29 March has 23 hours and that of 25 October 25, and the daily weather averages all of
   them) and of the marine heatwaves (3 days below the threshold already split two heatwaves) (spec 001).
+- dbt unit tests of the SLA of the sources (a newest value 25 hours old breaches an SLA of 24, and a warning for
+  tomorrow is not a fresh value), of the monthly anomalies (against the same month of the other years, never the
+  month before), of the corrections (a corrected hour keeps its original value) and of the daily completeness (a
+  suspect value counts as a value but not for the minimum, the mean or the maximum) (spec 001).
 
 ### Changed
 

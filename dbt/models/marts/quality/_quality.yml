@@ -197,3 +197,65 @@ unit_tests:
         - {run_id: r1, source: socib, is_latest: true}
         - {run_id: r1, source: open_meteo, is_latest: false}
         - {run_id: r2, source: open_meteo, is_latest: true}
+
+  - name: source_sla_is_breached_when_its_data_is_older_than_agreed
+    description: >-
+      The three sources agree on 24 hours. Open-Meteo's newest value is 23 hours old, so it meets the SLA; SOCIB's is
+      25 hours old, so it breaches it. The AEMET warning for tomorrow says nothing about how fresh the source is: its
+      newest past value is 30 hours old, so it breaches it too. No source ran in the last 7 days, so the success rate
+      is unknown and the age decides.
+    model: source_health
+    config: {meta: {spec: "001/C10"}}
+    given:
+      - input: ref('stg_ops__ingestion_runs')
+        rows: []
+      - input: ref('dim_sources')
+        rows:
+          - {source: open_meteo, sla_data_age_hours: 24, sla_success_rate: 0.9}
+          - {source: socib, sla_data_age_hours: 24, sla_success_rate: 0.8}
+          - {source: aemet_warnings, sla_data_age_hours: 24, sla_success_rate: 0.9}
+      - input: ref('fct_observations')
+        format: sql
+        rows: |
+          with latest (source, entity, metric, ts) as (
+              values
+                  ('open_meteo', 'palma', 'temperature_2m', now() - interval '23 hours'),
+                  ('socib', 'ses_salines', 'air_temperature', now() - interval '25 hours'),
+                  ('aemet_warnings', 'mallorca_north', 'warning_level', now() - interval '30 hours'),
+                  ('aemet_warnings', 'mallorca_north', 'warning_level', now() + interval '12 hours')
+          )
+          select
+              source::text, entity::text, metric::text, ts, (ts at time zone 'Europe/Madrid')::date as local_date,
+              1.0::double precision as value, null::text as unit, 'ok'::text as quality, false as is_suspect,
+              false as is_missing, null::text as quality_reasons, ts as updated_at
+          from latest
+    expect:
+      rows:
+        - {source: open_meteo, data_age_hours: "23.0", observations: 1, sla_age_met: true, sla_success_met: null, sla_met: true}
+        - {source: socib, data_age_hours: "25.0", observations: 1, sla_age_met: false, sla_success_met: null, sla_met: false}
+        - {source: aemet_warnings, data_age_hours: "30.0", observations: 2, sla_age_met: false, sla_success_met: null, sla_met: false}
+
+  - name: corrected_observation_keeps_its_original_value
+    description: >-
+      At SOCIB's Ses Salines, the suspect 58 °C of 09:00 is corrected with the support series and keeps its original
+      value next to the corrected one; 10:00 has no correction and keeps its value; 11:00 had no row and gets the
+      interpolated one, with no original value. The hour before the first correction and the source without
+      corrections are left out.
+    model: fct_observations_corrected
+    config: {meta: {spec: "001/C12"}}
+    given:
+      - input: ref('stg_silver__corrections')
+        rows:
+          - {source: socib, entity: ses_salines, metric: air_temperature, ts: "2026-07-10 09:00:00+00", local_date: "2026-07-10", unit: "°C", original_value: 58.0, original_quality: suspect, corrected_value: 25.5, method: support, support_source: open_meteo, support_entity: ses_salines, bias: 0.8, confidence: 0.9}
+          - {source: socib, entity: ses_salines, metric: air_temperature, ts: "2026-07-10 11:00:00+00", local_date: "2026-07-10", unit: "°C", original_value: null, original_quality: absent, corrected_value: 26.5, method: interpolation, confidence: 0.95}
+      - input: ref('fct_observations')
+        rows:
+          - {source: socib, entity: ses_salines, metric: air_temperature, ts: "2026-07-10 08:00:00+00", local_date: "2026-07-10", value: 24.0, unit: "°C", quality: ok}
+          - {source: socib, entity: ses_salines, metric: air_temperature, ts: "2026-07-10 09:00:00+00", local_date: "2026-07-10", value: 58.0, unit: "°C", quality: suspect}
+          - {source: socib, entity: ses_salines, metric: air_temperature, ts: "2026-07-10 10:00:00+00", local_date: "2026-07-10", value: 26.0, unit: "°C", quality: ok}
+          - {source: aemet, entity: "B228", metric: temperature, ts: "2026-07-10 10:00:00+00", local_date: "2026-07-10", value: 27.0, unit: "°C", quality: ok}
+    expect:
+      rows:
+        - {ts: "2026-07-10 09:00:00+00", original_quality: suspect, original_value: 58.0, corrected_value: 25.5, value: 25.5, is_corrected: true, correction_method: support}
+        - {ts: "2026-07-10 10:00:00+00", original_quality: ok, original_value: 26.0, corrected_value: null, value: 26.0, is_corrected: false, correction_method: null}
+        - {ts: "2026-07-10 11:00:00+00", original_quality: absent, original_value: null, corrected_value: 26.5, value: 26.5, is_corrected: true, correction_method: interpolation}

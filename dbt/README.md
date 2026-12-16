@@ -266,6 +266,16 @@ Una comprobación, un estilo:
     una posterior no la incluya.
   - `bike_station_hour_pivots_its_metrics_and_flags_an_empty_moment`: cada métrica de una hora de BiciPalma es una
     columna, y un mínimo de 0 bicis marca la hora como vacía aunque la media sea mayor.
+  - `source_sla_is_breached_when_its_data_is_older_than_agreed` (sobre `source_health`): con un SLA de
+    24 horas, un último dato de hace 23 horas lo cumple y uno de hace 25 lo incumple; un aviso para mañana no
+    cuenta como dato reciente.
+  - `monthly_anomaly_is_against_the_same_month_of_other_years` (sobre `fct_resources_monthly`): la anomalía de un
+    mes es frente al mismo mes de los otros años, nunca frente al mes anterior.
+  - `corrected_observation_keeps_its_original_value` (sobre `fct_observations_corrected`): una hora corregida
+    conserva su valor original junto al corregido, y una sin corrección sale con el suyo.
+  - `daily_completeness_counts_values_and_stats_skip_suspect_ones` (sobre `agg_daily_metrics`): la completitud es
+    la proporción de horas con valor, y un valor sospechoso cuenta para ella pero no para el mínimo, la media ni
+    el máximo.
 
 ```bash
 make dbt                # source freshness (avisos) + dbt build
