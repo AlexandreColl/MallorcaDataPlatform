@@ -221,3 +221,57 @@ models:
         data_type: "numeric(8,1)"
         description: Registered unemployed per 1,000 inhabitants of the island.
       - {name: unemployed_anomaly, data_type: "numeric(8,3)", description: Against the mean of the same month.}
+
+unit_tests:
+  - name: daily_completeness_counts_values_and_stats_skip_suspect_ones
+    description: >-
+      On 10 July, 3 of the 4 hours have a value (completeness 0.75); the suspect 58 °C counts as a value but not for
+      the minimum, the mean or the maximum. On 11 July both hours are suspect: the day is complete and has no
+      statistics.
+    model: agg_daily_metrics
+    config: {meta: {spec: "001/C13"}}
+    overrides:
+      macros: {is_incremental: false}
+    given:
+      - input: ref('stg_silver__observations')
+        rows:
+          - {source: socib, entity: ses_salines, metric: air_temperature, ts: "2026-07-10 08:00:00+00", local_date: "2026-07-10", value: 24.0, unit: "°C", quality: ok, is_missing: false, is_suspect: false, updated_at: "2026-07-11 06:00:00+00"}
+          - {source: socib, entity: ses_salines, metric: air_temperature, ts: "2026-07-10 09:00:00+00", local_date: "2026-07-10", value: 26.0, unit: "°C", quality: ok, is_missing: false, is_suspect: false, updated_at: "2026-07-11 06:00:00+00"}
+          - {source: socib, entity: ses_salines, metric: air_temperature, ts: "2026-07-10 10:00:00+00", local_date: "2026-07-10", value: 58.0, unit: "°C", quality: suspect, is_missing: false, is_suspect: true, updated_at: "2026-07-11 06:00:00+00"}
+          - {source: socib, entity: ses_salines, metric: air_temperature, ts: "2026-07-10 11:00:00+00", local_date: "2026-07-10", value: null, unit: "°C", quality: missing, is_missing: true, is_suspect: false, updated_at: "2026-07-11 06:00:00+00"}
+          - {source: socib, entity: ses_salines, metric: air_temperature, ts: "2026-07-11 08:00:00+00", local_date: "2026-07-11", value: 57.0, unit: "°C", quality: suspect, is_missing: false, is_suspect: true, updated_at: "2026-07-12 06:00:00+00"}
+          - {source: socib, entity: ses_salines, metric: air_temperature, ts: "2026-07-11 09:00:00+00", local_date: "2026-07-11", value: 59.0, unit: "°C", quality: suspect, is_missing: false, is_suspect: true, updated_at: "2026-07-12 06:00:00+00"}
+    expect:
+      rows:
+        - {local_date: "2026-07-10", n_samples: 4, n_valid: 3, n_suspect: 1, min_value: 24.0, avg_value: 25.0, max_value: 26.0, completeness: "0.7500"}
+        - {local_date: "2026-07-11", n_samples: 2, n_valid: 2, n_suspect: 2, min_value: null, avg_value: null, max_value: null, completeness: "1.0000"}
+
+  - name: monthly_anomaly_is_against_the_same_month_of_other_years
+    description: >-
+      July 2025 doubles June 2025 but is the mean of the three Julys, so it has no anomaly; each June is only compared
+      with the other June. Against the month before, July 2025 would read +100 %.
+    model: fct_resources_monthly
+    config: {meta: {spec: "001/C11"}}
+    given:
+      - input: ref('stg_redata__observations')
+        rows: []
+      - input: ref('fct_tourism_monthly')
+        rows:
+          - {month: "2024-07-01", international_tourists: 1800000, cruise_passengers: 300000}
+          - {month: "2025-06-01", international_tourists: 1000000, cruise_passengers: 200000}
+          - {month: "2025-07-01", international_tourists: 2000000, cruise_passengers: 330000}
+          - {month: "2026-06-01", international_tourists: 1500000, cruise_passengers: 300000}
+          - {month: "2026-07-01", international_tourists: 2200000, cruise_passengers: 360000}
+      - input: ref('fct_water_reserves_monthly')
+        rows: []
+      - input: ref('fct_climate_monthly')
+        rows: []
+      - input: ref('fct_unemployment_island_monthly')
+        rows: []
+    expect:
+      rows:
+        - {month: "2024-07-01", tourists_anomaly: -0.100, cruise_passengers_anomaly: -0.091}
+        - {month: "2025-06-01", tourists_anomaly: -0.200, cruise_passengers_anomaly: -0.200}
+        - {month: "2025-07-01", tourists_anomaly: 0.000, cruise_passengers_anomaly: 0.000}
+        - {month: "2026-06-01", tourists_anomaly: 0.200, cruise_passengers_anomaly: 0.200}
+        - {month: "2026-07-01", tourists_anomaly: 0.100, cruise_passengers_anomaly: 0.091}
