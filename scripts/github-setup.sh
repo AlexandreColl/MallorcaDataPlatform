@@ -9,9 +9,10 @@ set -euo pipefail
 REPO=${1:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
 echo "configuring $REPO"
 
-# Merge strategy: squash features into develop, merge commits for release PRs into main.
+# main is the default branch: visitors see the latest release. Squash features into develop, merge commits for
+# release PRs into main.
 gh repo edit "$REPO" \
-  --default-branch develop \
+  --default-branch main \
   --enable-squash-merge \
   --enable-merge-commit \
   --enable-rebase-merge=false \
