@@ -19,9 +19,12 @@ gh repo edit "$REPO" \
   --enable-auto-merge=false
 
 # Status checks = job names in .github/workflows (they must have run at least once to be selectable in the UI).
+# The API contract job only runs in pull requests, which is where a ruleset requires its checks.
 CI_CHECKS='{"context": "Lint (ruff)"},
            {"context": "Unit tests (PySpark)"},
            {"context": "dbt build (empty warehouse)"},
+           {"context": "dbt build (sample)"},
+           {"context": "API contract (breaking changes)"},
            {"context": "Docker compose config + image build"},
            {"context": "conventional"}'
 

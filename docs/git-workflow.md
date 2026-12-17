@@ -90,7 +90,7 @@ en cada push y PR. Cada job declara sus propios permisos (`permissions:`), así 
 
 | Workflow | Jobs (nombre del check) | Cuándo |
 |---|---|---|
-| `ci.yml` | `Lint (ruff)`, `Unit tests (PySpark)`, `dbt build (empty warehouse)`, `dbt build (sample)`, `Docker compose config + image build`; en los PR, también `API contract (breaking changes)` | push a `main`/`develop`, todos los PR |
+| `ci.yml` | `Lint (ruff)`, `Web (types, tests, build)`, `Terraform (mocked AWS)`, `Unit tests (PySpark)`, `dbt build (empty warehouse)`, `dbt build (sample)`, `Docker compose config + image build`; en los PR, también `API contract (breaking changes)` | push a `main`/`develop`, todos los PR |
 | `e2e.yml` | `e2e` | PR y push a `main`, lunes 05:00 UTC, manual |
 | `pr-title.yml` | `conventional` | PR (título con gitmoji + Conventional Commits) |
 | `release.yml` | `release` | tag `vX.Y.Z` |
@@ -101,7 +101,7 @@ en cada push y PR. Cada job declara sus propios permisos (`permissions:`), así 
 
 | Rama | Reglas |
 |---|---|
-| `develop` | PR obligatorio, los 4 checks de CI + título del PR, rama al día con la base, conversaciones resueltas, sin force-push ni borrado |
+| `develop` | PR obligatorio, los 6 checks de CI (todos los de `ci.yml` menos `Web` y `Terraform`) + título del PR, rama al día con la base, conversaciones resueltas, sin force-push ni borrado |
 | `main` | lo mismo + `e2e` con las APIs reales |
 
 No se exigen aprobaciones (0 reviewers) porque en un proyecto individual GitHub no deja aprobar tu

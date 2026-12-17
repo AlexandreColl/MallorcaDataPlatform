@@ -939,7 +939,7 @@ updates none. How to install the CLI, the comparison with the local stack and th
 
 | Workflow | When | What it does |
 |---|---|---|
-| `ci.yml` | push to `main`/`develop`, PRs | ruff · pytest with PySpark (coverage of `core/` ≥ 80 %, branches included) · Terraform (`fmt`, `validate`, tflint and `terraform test` against a mocked AWS) · sqlfluff · dbt build on an empty Postgres (slim CI on PRs) · image build + DAG integrity test. Downloads are cached and retried, so a GitHub outage of a few minutes does not fail the run |
+| `ci.yml` | push to `main`/`develop`, PRs | ruff · pytest with PySpark (coverage of `core/` ≥ 80 %, branches included) · Terraform (`fmt`, `validate`, tflint and `terraform test` against a mocked AWS) · sqlfluff · dbt build on an empty Postgres and on a sample of the real warehouse, with the incremental models built in two batches (slim CI on PRs) · image build + DAG integrity test. Downloads are cached and retried, so a GitHub outage of a few minutes does not fail the run |
 | `dbt-docs.yml` | push to `develop` | `dbt docs` on [GitHub Pages](https://alexandrecoll.github.io/MallorcaDataPlatform/), the [coverage report](https://alexandrecoll.github.io/MallorcaDataPlatform/coverage/) of that commit's CI with the README badge, and the `develop` manifest for slim CI |
 | `e2e.yml` | PR to `main`, weekly | `docker compose up`, the DAG twice against the real APIs, checks bronze/silver/gold and idempotency |
 | `release.yml` | tag `vX.Y.Z` (or by hand with an existing tag) | A release with notes from the CHANGELOG + the Airflow and REST API images on GHCR (`airflow:X.Y.Z` and `api:X.Y.Z`, also `X.Y`) |

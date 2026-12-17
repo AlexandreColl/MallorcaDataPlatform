@@ -153,6 +153,21 @@ Fuentes posibles (probadas el 2026-11-26 con llamadas reales, aún sin conector)
 | ⬜ | Probar el envío real de las alertas a Telegram con un bot propio (probado sin token, con un token falso y al quitarlo; falta un mensaje real) |
 | ✅ | Cobertura de tests ≥ 80 % en `core/` (84 %, ramas incluidas): el CI falla por debajo, y el informe HTML y el badge del README se publican en GitHub Pages |
 
+### Operación
+
+Lo que queda para que la plataforma funcione sola y sin sorpresas. Cada tarea va en su propio PR.
+
+| Estado | Tarea |
+|---|---|
+| ✅ | **Tests de dbt con datos reales en cada PR** ([especificación 001](specs/001-tests-de-dbt-con-datos/spec.md)): una muestra de 0,7 MB del warehouse local (`make dbt-sample`) y el job `dbt build (sample)`. En él ningún mart sale vacío, y los incrementales y el snapshot, construidos en dos tandas, acaban igual que desde cero. Además hay 7 unit tests nuevos: NOAA definitiva o provisional, días de 23 y 25 horas, olas de calor marinas, SLA de las fuentes, anomalías frente al mismo mes, correcciones y completitud. Las dos tandas encontraron un fallo en `fct_bike_stations_hourly`: una hora cuyo valor pasaba a faltar conservaba el anterior |
+| 🟡 | `dbt build (sample)` y `API contract (breaking changes)`, checks obligatorios para fusionar en `develop` y `main` (`scripts/github-setup.sh`). Falta volver a ejecutar el script para aplicarlo en GitHub |
+| ✅ | Un reintento de la ingesta guarda su propia ventana, que es la que puntúa la detección de anomalías |
+| ⬜ | **Entornos separados**: un target `dev` de dbt con su propio esquema y base de datos, para que una rama en desarrollo no escriba en el silver y el gold de la plataforma. Hoy `generate_schema_name` ignora el target. Es la causa probable de los fallos de noviembre de 2026 |
+| ⬜ | Copia de seguridad del histórico de BiciPalma: solo existe en el volumen de MinIO y no se puede volver a descargar ([ADR 0026](docs/adr/0026-fuentes-en-vivo-sin-historico.md)) |
+| ⬜ | Puertos publicados solo en `127.0.0.1`: hoy escuchan en toda la red, Airflow no pide login y MinIO usa las credenciales de fábrica |
+| ⬜ | `execution_timeout` en las tareas de `mallorca_pipeline`: hoy solo lo tiene `live_poll`, y una tarea colgada bloquea las ejecuciones siguientes (`max_active_runs=1`) |
+| ⬜ | Ajuste de Postgres, que usa la configuración de fábrica (128 MB de `shared_buffers` para unos 10 GB), y de los dos modelos que tardan un minuto cada día: `dim_sea_temperature_climatology`, aunque su periodo es fijo (1991-2020), y `dim_locations`, que recorre los 17 millones de filas |
+
 ## Fase 6 · v1.0.0 — Puente a la nube (los huecos del CV)
 
 | Estado | Tarea |

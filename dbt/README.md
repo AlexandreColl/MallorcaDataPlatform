@@ -114,6 +114,10 @@ Silver guarda `updated_at`, que cambia al insertar una fila o al cambiar su cont
 - Los datos que llegan tarde (AEMET publica con 3 días de retraso) no necesitan nada especial: llegan con un
   `updated_at` nuevo.
 
+Lo comprueba el CI con datos reales. Construye la muestra en dos tandas, la segunda con filas que llegan tarde, un
+valor corregido y uno que pasa a faltar. Al final, `fct_observations`, `agg_daily_metrics` y
+`fct_bike_stations_hourly` tienen que quedar igual que construidos desde cero ([CI de dbt](#ci-de-dbt)).
+
 `make dbt-full-refresh` reconstruye todo desde cero (necesario una vez al actualizar desde una versión anterior,
 cuyas tablas gold no tenían las columnas nuevas).
 
@@ -148,6 +152,9 @@ vez: 79,2 mm en Es Capdellà, 20 estaciones por encima de 30 mm, rachas de 87 km
 parada, la versión anterior se cierra (`dbt_valid_to`) y se abre una nueva. Esquema `snapshots`. `int_locations`
 (y con él `dim_locations`) toma las coordenadas del último valor que las trae: con la media, una estación reubicada se habría ido desplazando
 día a día, y el ruido de la media ya había abierto versiones falsas en tres paradas de CTM.
+
+Un test exige una sola versión vigente por ubicación. Las dos tandas del CI mueven una parada, así que comprueban
+también que se cierra la versión anterior.
 
 ## Paquetes
 
@@ -218,7 +225,10 @@ Una comprobación, un estilo:
   (`assert_every_source_is_described` y el `relationships` de `fct_observations`): en noviembre de 2026 una fuente
   aún en desarrollo dejó sin reconstruir los marts de tiempo y `source_health`. Que todo conector tenga su fila
   lo exige `tests/test_freshness_sla.py` en CI.
-- **Unit tests** de dbt (datos de entrada fijos y salida esperada, sin depender del warehouse):
+- **Con datos**: en cada PR, estos tests corren sobre tablas vacías y también sobre la muestra del warehouse real
+  ([CI de dbt](#ci-de-dbt)).
+- **Unit tests** de dbt (datos de entrada fijos y salida esperada, sin depender del warehouse). Los que comprueban
+  un criterio de una especificación lo citan con `config: {meta: {spec: "001/C7"}}`:
   - `eaqi_band_is_the_worst_pollutant`: la banda del índice europeo es la del peor contaminante (también el SO₂),
     con las bandas revisadas en 2024; un valor justo en el límite cae en la banda de abajo.
   - `location_takes_its_latest_coordinates` (sobre `int_locations`): una parada que se mueve toma su posición nueva,
@@ -306,6 +316,18 @@ usa el slim CI.
   de CI (`requirements/dbt.txt`). `make sqlfluff SQL=models/marts/x.sql` revisa un solo modelo, y `make sqlfluff-fix`
   aplica las correcciones que sqlfluff sabe hacer.
 - **Slim CI**: en un PR, `dbt build --select @state:modified --state state` construye solo lo que cambia, sus
-  hijos y, como el warehouse de CI está vacío, los padres de todos ellos. El estado de referencia es el manifest de `develop`. Si no
+  hijos y, como el warehouse de CI no tiene gold, los padres de todos ellos. El estado de referencia es el manifest de `develop`. Si no
   existe (primera vez o artefacto caducado), se construye todo.
-- El build se ejecuta dos veces para que también corra el camino incremental.
+- **Dos jobs**, con la misma selección:
+  - `dbt build (empty warehouse)` construye sobre un Postgres vacío, como una instalación nueva. Construye dos veces
+    para que también corra el camino incremental, y después prueba la API y las consultas de las alertas sobre esas
+    tablas.
+  - `dbt build (sample)` construye sobre una muestra del warehouse real, así que los tests de datos ven filas en
+    cada PR. La muestra está en `sample/`, y su [README](sample/README.md) explica qué contiene y cómo se graba
+    (`make dbt-sample`). Después, `tests/test_dbt_sample.py` comprueba dos cosas. Primero, que cada mart construido
+    tiene filas, salvo uno que diga en su YAML por qué puede quedar vacío (`meta: {may_be_empty: "<motivo>"}`).
+    Segundo, construye la muestra en dos tandas en una base de datos aparte. Los tres incrementales tienen que
+    acabar igual que construidos desde cero, y `snap_locations` con una sola versión vigente por ubicación. El job
+    tiene un límite de 10 minutos: si lo pasa, se recorta la muestra.
+
+  Lo acordado está en la [especificación 001](../specs/001-tests-de-dbt-con-datos/spec.md).

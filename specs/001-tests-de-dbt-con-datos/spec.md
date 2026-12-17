@@ -1,6 +1,6 @@
 # 001 · Los tests de dbt prueban datos reales en cada PR
 
-- **Estado:** Aceptada
+- **Estado:** Hecha
 - **Fecha:** 2026-12-12
 - **PR:** [#205](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/205) (T1), [#206](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/206) (T2), [#207](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/207) (T3), [#208](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/208) (T4), [#209](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/209) (T5)
 
