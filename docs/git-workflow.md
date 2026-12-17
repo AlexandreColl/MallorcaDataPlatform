@@ -105,7 +105,8 @@ en cada push y PR. Cada job declara sus propios permisos (`permissions:`), así 
 | `main` | lo mismo + `e2e` con las APIs reales |
 
 No se exigen aprobaciones (0 reviewers) porque en un proyecto individual GitHub no deja aprobar tu
-propio PR. Además fija `develop` como rama por defecto, squash merge para features, merge commit para
-los PR de release y borrado automático de ramas mergeadas.
+propio PR. Además fija `main` como rama por defecto, la que ve quien visita el repositorio: la última versión
+publicada. También fija squash merge para features, merge commit para los PR de release y borrado automático de
+ramas mergeadas. Como la rama por defecto es `main`, un PR de una feature se abre con `--base develop`.
 
 Se puede ver y editar en *Settings → Rules → Rulesets*.
