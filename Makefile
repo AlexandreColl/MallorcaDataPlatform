@@ -120,10 +120,11 @@ lint: ## Lint and format check, report only (same as CI)
 typecheck: ## Type-check core and api with mypy (same as CI)
 	$(COMPOSE) --profile tools run --rm toolbox mypy
 
-# sqlfluff's dbt templater compiles every model with dbt, so the warehouse must be up (`make up`). dbt writes its
-# target and logs to /tmp, like DBT_ARGS: the container's user cannot write into the mounted checkout.
+# sqlfluff's dbt templater compiles every model with dbt against the platform's warehouse, which must be up (`make up`)
+# and is only read. dbt writes its target and logs to /tmp, like DBT_ARGS: the container's user cannot write into the
+# mounted checkout.
 SQLFLUFF = $(COMPOSE) --profile tools run --rm -w /opt/project/dbt \
-	-e DBT_TARGET_PATH=/tmp/dbt/target -e DBT_LOG_PATH=/tmp/dbt/logs toolbox /opt/dbt-venv/bin/sqlfluff
+	-e DBT_TARGET=prod -e DBT_TARGET_PATH=/tmp/dbt/target -e DBT_LOG_PATH=/tmp/dbt/logs toolbox /opt/dbt-venv/bin/sqlfluff
 
 sqlfluff: ## Lint the dbt models with sqlfluff (same as CI). One model: make sqlfluff SQL=models/marts/x.sql
 	$(SQLFLUFF) lint $(or $(SQL),models)
@@ -135,7 +136,8 @@ format: ## Apply ruff fixes (including unsafe ones) and format
 	$(COMPOSE) --profile tools run --rm toolbox bash -c "ruff check . && ruff format ."
 
 DBT = cd /opt/project/dbt && /opt/dbt-venv/bin/dbt
-DBT_ARGS = --profiles-dir . --target-path /tmp/dbt/target --log-path /tmp/dbt/logs
+# The target of the platform: without it, dbt builds in the development database (dbt/profiles.yml).
+DBT_ARGS = --profiles-dir . --target prod --target-path /tmp/dbt/target --log-path /tmp/dbt/logs
 
 dbt: ## Run dbt source freshness (warnings only) and dbt build against the warehouse
 	$(COMPOSE) exec airflow-scheduler bash -c "($(DBT) source freshness $(DBT_ARGS) || true) && $(DBT) build $(DBT_ARGS)"

@@ -136,7 +136,7 @@ def run_dbt(*args, database, target):
     subprocess.run(  # noqa: S603 - dbt with the test's own arguments
         [DBT, *args, "--profiles-dir", ".", "--target-path", str(target), "--log-path", str(target / "logs")],
         cwd=ROOT / "dbt",
-        env={**os.environ, "WAREHOUSE_DB": database},
+        env={**os.environ, "WAREHOUSE_DB": database, "DBT_TARGET": "prod"},  # prod is the target that reads it
         check=True,
     )
 

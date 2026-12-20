@@ -48,7 +48,8 @@ from core.connectors import registry
 DBT = "/opt/dbt-venv/bin/dbt"
 # dbt with OpenLineage events, used when they have somewhere to go.
 DBT_OL = "/opt/dbt-venv/bin/dbt-ol"
-DBT_ARGS = "--profiles-dir . --target-path /tmp/dbt/target --log-path /tmp/dbt/logs"
+# The platform's target, as an argument: dbt-ol does not read DBT_TARGET. Without it, dbt builds in development.
+DBT_ARGS = "--profiles-dir . --target prod --target-path /tmp/dbt/target --log-path /tmp/dbt/logs"
 # Freshness only warns (a late source is visible in the logs and in gold.source_health) and never blocks the build.
 DBT_COMMAND = (
     f"cd /opt/project/dbt && ({DBT} source freshness {DBT_ARGS} || true)"

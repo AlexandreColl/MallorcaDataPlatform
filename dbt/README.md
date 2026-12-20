@@ -95,6 +95,20 @@ Todos con contrato (ver [Contratos](#contratos)).
 | quality | `fct_anomaly_evaluations` | ejecución, fuente, detector y tipo de fallo del benchmark de anomalías (`make evaluate`): fallos inyectados, detectados y precisión, con la ejecución más reciente de cada fuente marcada |
 | quality | `fct_observations_corrected` | serie y hora de las estaciones desde la primera corrección: valor original, corregido y `value` (el corregido donde lo hay), con método, apoyo, sesgo y confianza |
 
+## Targets
+
+`profiles.yml` tiene dos targets en el mismo servidor, con los mismos esquemas y cada uno en su base de datos:
+
+| Target | Base de datos | Quién lo usa |
+|---|---|---|
+| `prod` | `WAREHOUSE_DB` (`warehouse`), la de la plataforma | El DAG, `make dbt` y `make dbt-full-refresh`; `make sqlfluff`, que solo lee; y el CI, sobre una base de datos que se tira al acabar |
+| `dev` (por defecto) | `WAREHOUSE_DEV_DB` (`warehouse_dev`) | Todo lo demás |
+
+Sin `--target`, dbt construye en desarrollo: olvidarlo no reescribe el gold de la plataforma. Para lanzar dbt a mano
+contra la plataforma hay que añadir `--target prod`. Todavía no hay un comando que cree `warehouse_dev`, y sin ella
+el target `dev` falla al conectar. Llega con la siguiente tarea de la
+[especificación 002](../specs/002-entornos-separados/spec.md).
+
 ## Registro de cada build
 
 Al terminar, `dbt build` deja una fila en `ops.dbt_runs` (hook `on-run-end`, macro `record_dbt_run`): si era un build

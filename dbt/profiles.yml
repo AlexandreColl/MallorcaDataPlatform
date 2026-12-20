@@ -1,7 +1,8 @@
 mallorca:
+  # Without --target (or DBT_TARGET), dbt builds in the development database, never in the platform (specs/002).
   target: dev
   outputs:
-    dev:
+    prod: &postgres
       type: postgres
       host: "{{ env_var('WAREHOUSE_HOST', 'localhost') }}"
       port: "{{ env_var('WAREHOUSE_PORT', '5432') | as_number }}"
@@ -10,3 +11,6 @@ mallorca:
       dbname: "{{ env_var('WAREHOUSE_DB', 'warehouse') }}"
       schema: gold
       threads: 4
+    dev:
+      <<: *postgres
+      dbname: "{{ env_var('WAREHOUSE_DEV_DB', 'warehouse_dev') }}"

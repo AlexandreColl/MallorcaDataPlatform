@@ -204,6 +204,7 @@ jobs:
       WAREHOUSE_USER: warehouse
       WAREHOUSE_PASSWORD: warehouse
       WAREHOUSE_DB: warehouse
+      DBT_TARGET: prod  # the target that reads WAREHOUSE_DB: the default one is for development
       PGPASSWORD: warehouse
     steps:
       - uses: actions/checkout@v7
@@ -281,6 +282,7 @@ jobs:
       WAREHOUSE_USER: warehouse
       WAREHOUSE_PASSWORD: warehouse
       WAREHOUSE_DB: warehouse
+      DBT_TARGET: prod  # the target that reads WAREHOUSE_DB: the default one is for development
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
