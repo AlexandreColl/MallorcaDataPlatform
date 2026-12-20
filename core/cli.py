@@ -17,6 +17,7 @@ Examples:
     python -m core.cli record-fixtures redata --days 1
     python -m core.cli record-dbt-sample
     python -m core.cli dev-db
+    python -m core.cli check-checkout
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ import sys
 from datetime import date
 from typing import TYPE_CHECKING
 
-from core.config import Settings, available_regions
+from core.config import Settings, available_regions, check_checkout
 from core.connectors import registry
 
 if TYPE_CHECKING:
@@ -57,6 +58,15 @@ def _cmd_init(_: argparse.Namespace) -> int:
     ensure_bucket(store.client, settings.silver_bucket)
     Warehouse(settings).ensure_schema()
     print("buckets and warehouse schema ready")
+    return 0
+
+
+def _cmd_check_checkout(_: argparse.Namespace) -> int:
+    try:
+        print(check_checkout())
+    except (ValueError, OSError) as exc:
+        print(exc)
+        return 1
     return 0
 
 
@@ -334,6 +344,9 @@ def main(argv: list[str] | None = None) -> int:
 
     _add_connector_tools(sub)
     sub.add_parser("init", help="create buckets and warehouse schema").set_defaults(func=_cmd_init)
+
+    checkout = sub.add_parser("check-checkout", help="fail unless the checkout is on MDP_DEPLOY_BRANCH")
+    checkout.set_defaults(func=_cmd_check_checkout)
 
     run = sub.add_parser("run", help="run the pipeline for one or more connectors")
     run.add_argument("--connectors", nargs="*", help="default: all enabled connectors")

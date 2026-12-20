@@ -33,9 +33,12 @@
    construye con el target `dev`. Así cada PR comprueba C3 sin un segundo build, y `python -m core.dbt_sample` sobra.
 5. **La comprobación del checkout** (C6) es `python -m core.cli check-checkout`. Lee `/opt/project/.git/HEAD` y
    falla si la rama no es `MDP_DEPLOY_BRANCH`. Sin esa variable no comprueba nada: un clon nuevo, que está en
-   `main`, y el E2E del CI, que está en un commit suelto, funcionan como hoy. La llama la primera tarea del DAG
-   diario, de la que dependen las demás, y los comandos del Makefile que escriben en la plataforma la ejecutan antes
-   que su orden. `live_poll` y `make poll` no la llaman.
+   `main`, y el E2E del CI, que está en un commit suelto, funcionan como hoy. Los comandos del Makefile que escriben
+   en la plataforma la ejecutan antes que su orden. `live_poll` y `make poll` no la llaman.
+
+   En el DAG diario es la primera tarea, `check_checkout`, de tipo *setup*. La detección, las correcciones y dbt se
+   ejecutan aunque falle algo antes (`all_done`), así que una tarea normal no las pararía. Airflow, en cambio, no
+   ejecuta nada que dependa de un *setup* que ha fallado, y la ejecución acaba en rojo.
 6. **El E2E no cambia.** `make e2e` y `e2e.yml` prueban la pila, que en local ejecuta `develop`. Una rama del
    pipeline se prueba con `make dev-run`.
 
@@ -78,6 +81,8 @@
   `docker compose run toolbox` lanzado a mano sigue apuntando a la plataforma.
 - **Sin `MDP_DEPLOY_BRANCH` no hay comprobación.** Es lo que se quiere en un clon nuevo y en el CI. En la plataforma
   se fija en el despliegue.
+- **La comprobación está en el checkout que comprueba.** Una rama anterior a ella no la tiene: ni su DAG ni
+  su Makefile comprobarían nada.
 - **Un `dbt build` de desarrollo a la vez que el de las 6:00** comparte Postgres y lo hace ir más lento, pero no lo
   rompe.
 

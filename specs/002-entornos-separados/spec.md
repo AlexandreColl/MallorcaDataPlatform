@@ -2,7 +2,7 @@
 
 - **Estado:** Aceptada
 - **Fecha:** 2026-12-20
-- **PR:** [#212](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/212) (T1), [#213](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/213) (T2)
+- **PR:** [#212](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/212) (T1), [#213](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/213) (T2), [#214](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/214) (T3)
 
 ## Problema
 
@@ -45,8 +45,9 @@ plataforma solo ejecuta `develop`, y nada de lo que se hace en desarrollo cambia
   APIs reales. Escribe en los buckets `bronze-dev` y `silver-dev` y en la base de datos de desarrollo, y no en los de
   la plataforma.
 - **C6.** Con `MDP_DEPLOY_BRANCH` fijado en `.env`, lo que escribe en la plataforma (el DAG diario, `make run-local`,
-  `make backfill`, `make detect`, `make correct`, `make evaluate`, `make dbt` y `make dbt-full-refresh`) se niega a
-  empezar si el checkout que monta la pila está en otra rama. El error dice en qué rama está.
+  `make backfill`, `make detect`, `make correct`, `make evaluate`, `make silver-maintain`, `make dbt` y
+  `make dbt-full-refresh`) se niega a empezar si el checkout que monta la pila está en otra rama. El error dice en
+  qué rama está.
 
 ## Fuera de alcance
 

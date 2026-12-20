@@ -1,5 +1,5 @@
-"""What is being developed stays out of the platform's data (specs/002): the two targets of dbt and the development
-environment of ``make dev-db``, ``make dev-dbt`` and ``make dev-run``.
+"""What is being developed stays out of the platform's data (specs/002): the two targets of dbt, the development
+environment of ``make dev-db``, ``make dev-dbt`` and ``make dev-run``, and the branch the platform runs.
 
 The DAG's side is in ``tests/test_dag_integrity.py``, which needs Airflow. The integration test needs a warehouse
 (``WAREHOUSE_INTEGRATION=1``, CI's dbt job) and works in a database of its own. CI's job ``dbt build (sample)`` runs on
@@ -17,7 +17,7 @@ import pytest
 import yaml
 from psycopg import sql
 
-from core import cli
+from core import cli, config
 from core.config import Settings
 from core.dbt_sample import sample_files
 from core.warehouse import Warehouse
@@ -152,3 +152,99 @@ def test_dev_run_loads_only_the_days_it_is_asked_for():
     # the sample brings runs of weeks ago, and catching up from them would download every day since
     assert "--days $(DAYS)" in recipe("dev-run")
     assert "--no-catch-up" in recipe("dev-run")
+
+
+DETACHED = "813250edd9c7ae0a15f7317c09480afe322c8be8"
+
+
+@pytest.fixture
+def checkout(tmp_path, monkeypatch):
+    """A platform that runs ``deploy_branch`` from a checkout whose ``.git/HEAD`` says ``head``."""
+
+    def build(deploy_branch, head):
+        (tmp_path / ".git").mkdir()
+        (tmp_path / ".git" / "HEAD").write_text(f"{head}\n", encoding="utf-8")
+        monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
+        monkeypatch.setenv("MDP_DEPLOY_BRANCH", deploy_branch)
+
+    return build
+
+
+@pytest.mark.spec("002/C6")
+@pytest.mark.parametrize(
+    ("head", "found"),
+    [
+        ("ref: refs/heads/feature/connector-x", "feature/connector-x"),
+        ("ref: refs/heads/develop-2", "develop-2"),
+        (DETACHED, DETACHED),  # a commit checked out without a branch, even the one develop points to
+    ],
+)
+def test_the_platform_refuses_a_checkout_on_another_branch(checkout, capsys, head, found):
+    checkout("develop", head)
+
+    assert cli.main(["check-checkout"]) == 1
+    out = capsys.readouterr().out
+    assert f"its checkout is on {found}" in out
+    assert "develop (MDP_DEPLOY_BRANCH)" in out
+
+
+@pytest.mark.spec("002/C6")
+@pytest.mark.parametrize(
+    ("deploy_branch", "head"),
+    [
+        ("develop", "ref: refs/heads/develop"),
+        ("release/1.x", "ref: refs/heads/release/1.x"),
+        ("", "ref: refs/heads/main"),  # a new clone
+        ("", DETACHED),  # the E2E of CI
+    ],
+)
+def test_the_platform_runs_its_branch_and_any_branch_without_the_variable(checkout, deploy_branch, head):
+    checkout(deploy_branch, head)
+
+    assert cli.main(["check-checkout"]) == 0
+
+
+@pytest.mark.spec("002/C6")
+def test_the_platform_refuses_a_checkout_whose_branch_it_cannot_read(tmp_path, monkeypatch):
+    # in a git worktree .git is a file that points outside the folder the containers mount
+    (tmp_path / ".git").write_text("gitdir: /home/me/repo/.git/worktrees/x\n", encoding="utf-8")
+    monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
+
+    monkeypatch.setenv("MDP_DEPLOY_BRANCH", "develop")
+    assert cli.main(["check-checkout"]) == 1
+    monkeypatch.delenv("MDP_DEPLOY_BRANCH")
+    assert cli.main(["check-checkout"]) == 0
+
+
+@pytest.mark.spec("002/C6")
+def test_the_deploy_branch_of_env_reaches_the_containers_and_is_empty_by_default():
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    for service in ("airflow-scheduler", "airflow-dag-processor", "airflow-apiserver"):
+        assert compose["services"][service]["environment"]["MDP_DEPLOY_BRANCH"] == "${MDP_DEPLOY_BRANCH:-}"
+    # .env starts as a copy of it, in a new clone and in the E2E: neither is on develop
+    assert "\nMDP_DEPLOY_BRANCH=\n" in (ROOT / ".env.example").read_text(encoding="utf-8")
+
+
+# The commands that run in the platform's scheduler without the check, and why.
+UNCHECKED = {
+    "run": "the DAG it starts checks",
+    "poll": "a poll that is lost cannot be recovered",
+    "evaluate-corrections": "reads",
+    "silver-history": "reads",
+    "silver-changes": "reads",
+    "connectors": "reads",
+}
+
+
+@pytest.mark.spec("002/C6")
+def test_the_commands_that_write_in_the_platform_check_its_checkout_first():
+    found = re.search(r"^([a-z -]+): check-checkout$", MAKEFILE, re.MULTILINE)
+    assert found
+    checked = set(found.group(1).split())
+    assert {"run-local", "backfill", "detect", "correct", "evaluate", "dbt", "dbt-full-refresh"} <= checked
+    assert "core.cli check-checkout" in recipe("check-checkout")
+
+    targets = re.findall(r"^([a-z0-9-]+): ## ", MAKEFILE, re.MULTILINE)
+    in_the_scheduler = {t for t in targets if "exec airflow-scheduler " in recipe(t)}
+    assert checked | set(UNCHECKED) | {"check-checkout"} == in_the_scheduler
+    assert not checked & set(UNCHECKED)
