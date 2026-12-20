@@ -15,6 +15,8 @@ Trigger with a config such as:
   `unavailable` a source that was down (its task is skipped after the retries, and the run stays green).
 * Any task that fails on our side turns the run red (`watcher`), although the tasks after it still run: Airflow only
   looks at the last task, and gold is built after a failed ingestion too.
+* It only runs the platform's branch: with `MDP_DEPLOY_BRANCH` set, `check_checkout` fails when the checkout is on
+  another one, and nothing else runs.
 * It runs every day by itself (`MDP_SCHEDULE`, default `@daily`, without catch-up): after the computer was off, the
   scheduler starts the pending run as soon as Airflow is back, once.
 * With `only_missing` (default) a connector does not download again the days a successful run already loaded: it
@@ -39,7 +41,7 @@ from datetime import timedelta
 from typing import Any
 
 import pendulum
-from airflow.sdk import Asset, Param, TriggerRule, dag, get_current_context, task
+from airflow.sdk import Asset, Param, TriggerRule, dag, get_current_context, setup, task
 from airflow.sdk.exceptions import AirflowFailException
 
 from core.config import Settings, available_regions
@@ -97,6 +99,19 @@ def _task_outcome(connector: str, exc: Exception, *, retries_left: bool) -> Exce
     return None
 
 
+@setup
+@task(retries=0)
+def check_checkout() -> str:
+    """Fail when the checkout is not on the branch the platform runs (`MDP_DEPLOY_BRANCH`, specs/002).
+
+    It is a setup task because some tasks below run with `all_done`, also after a failure: Airflow runs nothing that
+    depends on a setup that failed, whatever its rule, and the run ends failed.
+    """
+    from core.config import check_checkout as run_check
+
+    return run_check()
+
+
 @task(trigger_rule=TriggerRule.ONE_FAILED, retries=0)
 def watcher() -> None:
     """Fail the run when any task failed; skipped when none did.
@@ -140,7 +155,7 @@ def watcher() -> None:
     },
 )
 def mallorca_pipeline() -> None:
-    """Resolve connectors -> one mapped ingest task per connector -> anomaly detection -> corrections -> dbt build."""
+    """Check the branch -> resolve connectors -> one ingest task per connector -> anomalies -> corrections -> dbt."""
 
     @task
     def resolve_connectors(params: dict[str, Any] | None = None) -> list[str]:
@@ -232,6 +247,7 @@ def mallorca_pipeline() -> None:
     detected = detect_anomalies(connectors)
     corrected = correct_values(connectors)
     built = dbt_build()
+    check_checkout() >> connectors
     ingested >> detected >> corrected >> built
     [connectors, ingested, detected, corrected, built] >> watcher()
 

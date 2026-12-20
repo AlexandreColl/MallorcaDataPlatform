@@ -54,6 +54,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   and loads the dbt sample (only a database whose name ends in `_dev`), `make dev-dbt [SELECT=...]` builds dbt in it,
   and `make dev-run CONNECTORS=x DAYS=n` runs connectors with their real APIs without touching the platform's data.
   The CI job `dbt build (sample)` is now one of these environments.
+- `MDP_DEPLOY_BRANCH` in `.env`: the branch the platform runs. While its checkout is on another one, the daily DAG
+  fails in its first task, `check_checkout`, without running anything else, and so do `make run-local`, `backfill`,
+  `detect`, `correct`, `evaluate`, `silver-maintain`, `dbt` and `dbt-full-refresh` (`make check-checkout`). The error
+  says which branch it is on. Empty, the default, checks nothing, and the live poller never checks (spec 002).
 
 ### Changed
 

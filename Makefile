@@ -22,7 +22,7 @@ CONNECTORS_JSON := $(subst $(space),$(comma),$(CONNECTORS_JSON))
 RUN_CONF := {"connectors": $(CONNECTORS_JSON), "days": $(DAYS), "region": "$(REGION)", "only_missing": $(ONLY_MISSING)}
 
 .DEFAULT_GOAL := help
-.PHONY: help init build up down clean ps logs run run-local poll connectors test lint typecheck sqlfluff sqlfluff-fix format dbt dbt-full-refresh dev-db dev-dbt dev-run psql e2e detect evaluate correct evaluate-corrections silver-history silver-changes silver-maintain backfill new-connector record-fixtures dbt-sample api-role api-test contracts minio-pipeline-user screenshots tf-check tf-fmt
+.PHONY: help init build up down clean ps logs run check-checkout run-local poll connectors test lint typecheck sqlfluff sqlfluff-fix format dbt dbt-full-refresh dev-db dev-dbt dev-run psql e2e detect evaluate correct evaluate-corrections silver-history silver-changes silver-maintain backfill new-connector record-fixtures dbt-sample api-role api-test contracts minio-pipeline-user screenshots tf-check tf-fmt
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -55,6 +55,12 @@ logs: ## Follow logs (SERVICE=airflow-scheduler to filter)
 
 run: ## Trigger the DAG (only missing days): make run CONNECTORS=open_meteo,redata DAYS=30 [ONLY_MISSING=false]
 	$(COMPOSE) exec airflow-scheduler airflow dags trigger mallorca_pipeline --conf '$(RUN_CONF)'
+
+# What writes in the platform only runs from its branch (MDP_DEPLOY_BRANCH in .env, specs/002). The DAG checks it too.
+run-local backfill detect correct evaluate silver-maintain dbt dbt-full-refresh: check-checkout
+
+check-checkout: ## Fail unless the platform's checkout is on the branch it deploys (MDP_DEPLOY_BRANCH)
+	$(COMPOSE) exec airflow-scheduler python -m core.cli check-checkout
 
 run-local: ## Run the pipeline without Airflow (CLI inside the image)
 	$(COMPOSE) exec airflow-scheduler python -m core.cli run --connectors $(subst $(comma),$(space),$(CONNECTORS)) --days $(DAYS) --region $(REGION)

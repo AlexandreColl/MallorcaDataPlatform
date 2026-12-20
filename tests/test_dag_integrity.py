@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import core.config
 from core.config import Settings
 
 dagbag = pytest.importorskip("airflow.dag_processing.dagbag")
@@ -39,7 +40,8 @@ def test_any_failed_task_fails_the_run():
 
     assert watcher.trigger_rule == "one_failed"
     assert watcher.retries == 0
-    assert watcher.upstream_task_ids == set(dag.task_ids) - {"watcher"}  # a task left out could fail unnoticed
+    # A task left out could fail unnoticed. Not the check of the branch: nothing runs after it fails, not even watcher.
+    assert watcher.upstream_task_ids == set(dag.task_ids) - {"watcher", "check_checkout"}
     with pytest.raises(AirflowFailException):
         watcher.python_callable()
 
@@ -126,6 +128,29 @@ def test_the_dag_builds_the_platform(monkeypatch):
     for dbt_command in ("source freshness", "build"):
         (args,) = re.findall(rf" {dbt_command} ([^|)&]*)", command)
         assert "--target prod " in args
+
+
+@pytest.mark.spec("002/C6")
+def test_the_dag_stops_before_its_first_write_on_another_branch(monkeypatch, tmp_path):
+    dag = dagbag.DagBag(dag_folder=DAGS_DIR).dags["mallorca_pipeline"]
+    check = dag.get_task("check_checkout")
+
+    assert [t.task_id for t in dag.roots] == ["check_checkout"]
+    assert check.retries == 0  # waiting does not change the branch
+    # Airflow runs nothing that depends on a setup task that failed. After another kind of task, the detection, the
+    # corrections and dbt (`all_done`) would run on that branch.
+    assert check.is_setup
+    assert check.downstream_task_ids == {"resolve_connectors"}
+    for task in dag.tasks:
+        if task.task_id != "check_checkout":
+            assert "check_checkout" in {t.task_id for t in task.get_upstreams_only_setups()}, task.task_id
+
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".git" / "HEAD").write_text("ref: refs/heads/feature/x\n", encoding="utf-8")
+    monkeypatch.setattr(core.config, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setenv("MDP_DEPLOY_BRANCH", "develop")
+    with pytest.raises(ValueError, match="its checkout is on feature/x"):
+        check.python_callable()
 
 
 def test_a_source_that_is_down_is_skipped_and_our_failures_fail(monkeypatch):

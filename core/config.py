@@ -96,6 +96,30 @@ class Settings:
         return f"jdbc:postgresql://{self.warehouse_host}:{self.warehouse_port}/{self.warehouse_db}"
 
 
+def check_checkout() -> str:
+    """Refuse to go on when the platform's checkout is not on the branch it deploys (``MDP_DEPLOY_BRANCH``).
+
+    The containers run the code of the checkout they mount, whatever branch it is on: from another one, code that is
+    still being developed would write in the platform's data. Without the variable any branch can run.
+
+    Returns:
+        What was found, to print or log it.
+
+    Raises:
+        ValueError: if the checkout is on another branch, or on a commit without a branch.
+        OSError: if its branch cannot be read (in a git worktree, ``.git`` points outside the mounted folder).
+    """
+    deployed = _env("MDP_DEPLOY_BRANCH", "").strip()
+    if not deployed:
+        return "MDP_DEPLOY_BRANCH is not set: the platform runs any branch"
+    head = (PROJECT_ROOT / ".git" / "HEAD").read_text(encoding="utf-8").strip()
+    branch = head.removeprefix("ref: refs/heads/")
+    if branch != deployed:
+        msg = f"the platform runs {deployed} (MDP_DEPLOY_BRANCH) and its checkout is on {branch}: nothing was run"
+        raise ValueError(msg)
+    return f"the platform's checkout is on {branch}"
+
+
 def available_regions(regions_dir: Path | None = None) -> list[str]:
     """Names of the regions defined in ``config/regions``."""
     regions_dir = regions_dir or PROJECT_ROOT / "config" / "regions"
