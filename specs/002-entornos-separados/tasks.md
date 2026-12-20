@@ -6,7 +6,7 @@ cuando se fusiona.
 - [x] **T1.** Targets `prod` y `dev` en `dbt/profiles.yml`, con `dev` por defecto. `--target prod` en el DAG,
   `make dbt` y `make dbt-full-refresh`, y `DBT_TARGET=prod` en los jobs de dbt del CI y en `dbt-docs.yml`. Tests de
   los targets y de que la plataforma construye con `prod`. (C1, C2)
-- [ ] **T2.** El entorno de desarrollo: `config/dev.env`, `core.cli dev-db`, y `make dev-db`, `make dev-dbt` y
+- [x] **T2.** El entorno de desarrollo: `config/dev.env`, `core.cli dev-db`, y `make dev-db`, `make dev-dbt` y
   `make dev-run`. Test de integración en el CI: `dev-db` sobre una base `_dev` deja las tablas y la muestra, y `dbt
   build` con el target `dev` pasa; con otro nombre se niega. (C3, C4, C5)
 - [ ] **T3.** `core.cli check-checkout` y `MDP_DEPLOY_BRANCH` en `.env.example`. Primera tarea del DAG diario y

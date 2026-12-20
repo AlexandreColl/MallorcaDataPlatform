@@ -250,14 +250,15 @@ jobs:
           scripts/ci/retry.sh pip install -r requirements/api.txt $(grep -oE '^(pytest|httpx2)==[0-9.]+' requirements/dev.txt)
           pytest -q api/tests/test_integration.py
       # The pipeline's writes (the upsert behind idempotent reruns, run tracking) against the same Postgres, the SQL of
-      # the Grafana alerts against the tables and marts they read, and the recording of the dbt sample.
+      # the Grafana alerts against the tables and marts they read, the recording of the dbt sample and `dev-db`.
       - name: Warehouse writes and alert queries against Postgres
         env:
           WAREHOUSE_INTEGRATION: "1"
-        run: pytest -q tests/test_warehouse.py tests/test_alerting.py tests/test_dbt_sample.py
+        run: pytest -q tests/test_warehouse.py tests/test_alerting.py tests/test_dbt_sample.py tests/test_environments.py
 
   # The same build on real rows: the recorded sample of dbt/sample (specs/001), so the data tests and the logic of the
-  # marts see data in every pull request, not only in production.
+  # marts see data in every pull request, not only in production. The job is a development environment (specs/002):
+  # the database, the load and the target of `make dev-db` and `make dev-dbt`.
   dbt-sample:
     name: dbt build (sample)
     runs-on: ubuntu-26.04
@@ -271,7 +272,7 @@ jobs:
         env:
           POSTGRES_USER: warehouse
           POSTGRES_PASSWORD: warehouse
-          POSTGRES_DB: warehouse
+          POSTGRES_DB: warehouse_dev
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U warehouse"
@@ -281,8 +282,7 @@ jobs:
       WAREHOUSE_PORT: "5432"
       WAREHOUSE_USER: warehouse
       WAREHOUSE_PASSWORD: warehouse
-      WAREHOUSE_DB: warehouse
-      DBT_TARGET: prod  # the target that reads WAREHOUSE_DB: the default one is for development
+      WAREHOUSE_DB: warehouse_dev  # dbt's default target, dev, builds in it
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -296,7 +296,7 @@ jobs:
           scripts/ci/retry.sh pip install -r requirements/dbt.txt
           $(grep -oE '^(pytest|psycopg\[binary\])==[0-9.]+' requirements/dev.txt)
       - name: Load the sample
-        run: python -m core.dbt_sample
+        run: python -m core.cli dev-db
       - name: dbt deps
         working-directory: dbt
         run: dbt deps

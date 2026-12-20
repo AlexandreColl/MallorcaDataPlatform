@@ -75,6 +75,24 @@ class Warehouse:
             conn.execute("SELECT pg_advisory_xact_lock(7302)")
             conn.execute(DDL_PATH.read_text(encoding="utf-8"))
 
+    def drop_schemas(self) -> None:
+        """Drop every schema with what it holds, dbt's included. Only in a development database: one named ``*_dev``.
+
+        Raises:
+            ValueError: in any other database, so the platform's warehouse can never be emptied by mistake.
+        """
+        name = self.settings.warehouse_db
+        if not name.endswith("_dev"):
+            msg = f"{name} is not a development database: only one whose name ends in _dev can be emptied"
+            raise ValueError(msg)
+        with self.connect() as conn:
+            schemas = conn.execute(
+                "SELECT nspname FROM pg_namespace"
+                " WHERE nspname NOT LIKE 'pg\\_%' AND nspname NOT IN ('information_schema', 'public')"
+            ).fetchall()
+            for (schema,) in schemas:
+                conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+
     @contextmanager
     def lock(self, key: int) -> Iterator[None]:
         """Hold a Postgres advisory lock for the block: one holder at a time across processes and machines."""
