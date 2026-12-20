@@ -1,6 +1,7 @@
 """DAG import, structure and lineage checks. Runs inside the Airflow image (`make test`); skipped elsewhere."""
 
 import importlib.util
+import re
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -115,6 +116,16 @@ def test_dbt_sends_lineage_only_with_somewhere_to_send_it():
             check=True,
         )
         assert out.stdout.strip() == expected
+
+
+@pytest.mark.spec("002/C2")
+def test_the_dag_builds_the_platform(monkeypatch):
+    command = _load_dag_module(monkeypatch, None).DBT_COMMAND
+
+    # As an argument and not as DBT_TARGET: dbt-ol only reads the argument to name the datasets of its lineage.
+    for dbt_command in ("source freshness", "build"):
+        (args,) = re.findall(rf" {dbt_command} ([^|)&]*)", command)
+        assert "--target prod " in args
 
 
 def test_a_source_that_is_down_is_skipped_and_our_failures_fail(monkeypatch):

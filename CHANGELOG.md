@@ -52,6 +52,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ### Changed
 
+- dbt has two targets: `prod` builds in the platform's warehouse (`WAREHOUSE_DB`) and `dev`, the default, in a
+  development database apart (`WAREHOUSE_DEV_DB`, `warehouse_dev`), so a `dbt build` from a branch no longer rewrites
+  the platform's gold. The DAG, `make dbt` and `make dbt-full-refresh` build with `prod` (spec 002). **Upgrading**: a
+  dbt command run by hand against the platform needs `--target prod`.
 - `scripts/github-setup.sh` requires two more checks to merge into `develop` and `main`: `dbt build (sample)` and
   `API contract (breaking changes)` (spec 001). It keeps `main` as the default branch, as it is on GitHub: it used to
   set `develop`, so running it again would have changed the branch visitors see.
