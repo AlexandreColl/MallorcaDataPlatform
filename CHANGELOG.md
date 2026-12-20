@@ -34,10 +34,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   dbt reads (0.7 MB, the rows chosen in `dbt/sample/selection.yml`), so CI can build and test dbt on real data
   (spec 001). Recording the same rows gives the same bytes. `tests/test_dbt_sample.py` keeps the sample under 5 MB,
   in step with `core/sql/warehouse.sql` and its selection, and limited to catalogue sources without personal data.
-- CI job `dbt build (sample)`: loads that sample into an empty warehouse (`python -m core.dbt_sample`), runs
-  `dbt build` on it (the slim CI selection in pull requests) and fails when a mart it built has no rows, unless its YAML
-  says why it may be empty (`meta: {may_be_empty: "<reason>"}`). The data tests of dbt now see real rows in every pull
-  request, not only in production. It runs alongside `dbt build (empty warehouse)`, within 10 minutes (spec 001).
+- CI job `dbt build (sample)`: loads that sample into an empty warehouse, runs `dbt build` on it (the slim CI
+  selection in pull requests) and fails when a mart it built has no rows, unless its YAML says why it may be empty
+  (`meta: {may_be_empty: "<reason>"}`). The data tests of dbt now see real rows in every pull request, not only in
+  production. It runs alongside `dbt build (empty warehouse)`, within 10 minutes (spec 001).
 - The same job builds the sample again in two batches, in a database of its own: the second one brings rows that
   arrive late, a corrected value, a value that becomes missing and a moved stop. `fct_observations`,
   `agg_daily_metrics` and `fct_bike_stations_hourly` must end as a build from scratch, and `snap_locations` with one
@@ -49,6 +49,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   tomorrow is not a fresh value), of the monthly anomalies (against the same month of the other years, never the
   month before), of the corrections (a corrected hour keeps its original value) and of the daily completeness (a
   suspect value counts as a value but not for the minimum, the mean or the maximum) (spec 001).
+- A development environment in the containers of the platform: the database `warehouse_dev` and the buckets
+  `bronze-dev` and `silver-dev`, named in `config/dev.env` (spec 002). `make dev-db` creates or empties the database
+  and loads the dbt sample (only a database whose name ends in `_dev`), `make dev-dbt [SELECT=...]` builds dbt in it,
+  and `make dev-run CONNECTORS=x DAYS=n` runs connectors with their real APIs without touching the platform's data.
+  The CI job `dbt build (sample)` is now one of these environments.
 
 ### Changed
 

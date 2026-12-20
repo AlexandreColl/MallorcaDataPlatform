@@ -15,7 +15,7 @@ cada PR, el CI construye y prueba los modelos de dbt sobre ella
 
 El job `dbt build (sample)` hace esto:
 
-1. carga la muestra en un warehouse vacío con `python -m core.dbt_sample`, que se niega si ya hay observaciones;
+1. carga la muestra en una base de datos de desarrollo vacía con `python -m core.cli dev-db`;
 2. ejecuta `dbt build`: todo en `develop`, y en un PR lo que cambia, con sus hijos y los padres de estos (el slim CI);
 3. comprueba que cada mart que ha construido tiene filas;
 4. vuelve a construir la muestra en dos tandas, en una base de datos aparte. La segunda tanda trae las filas que
@@ -31,6 +31,9 @@ config:
   meta:
     may_be_empty: "<motivo>"
 ```
+
+En local, `make dev-db` y `make dev-dbt` hacen los dos primeros pasos en `warehouse_dev`
+([Targets](../README.md#targets)).
 
 ## Grabarla de nuevo
 

@@ -8,14 +8,13 @@ bytes and a new recording shows up in git as the rows that changed.
 The selection lists slices of ``silver.observations``: a source between two local days, optionally only some entities
 or metrics. The other tables follow from the slices, as ``TABLES`` below says.
 
-``python -m core.dbt_sample`` loads the sample into the empty warehouse of the environment (``WAREHOUSE_*``): the CI
-job ``dbt build (sample)`` builds dbt on it.
+``python -m core.cli dev-db`` loads it into a development database (``make dev-db``, specs/002). The CI job ``dbt build
+(sample)`` does the same and builds dbt on it.
 """
 
 from __future__ import annotations
 
 import gzip
-import logging
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, LiteralString
@@ -23,16 +22,14 @@ from typing import TYPE_CHECKING, LiteralString
 import yaml
 from psycopg import sql
 
-from core.config import PROJECT_ROOT, Settings
-from core.warehouse import DDL_PATH, Warehouse
+from core.config import PROJECT_ROOT
+from core.warehouse import DDL_PATH
 
 if TYPE_CHECKING:
     from datetime import date
     from pathlib import Path
 
     import psycopg
-
-log = logging.getLogger(__name__)
 
 SAMPLE_DIR = PROJECT_ROOT / "dbt" / "sample"
 SELECTION = SAMPLE_DIR / "selection.yml"
@@ -218,23 +215,3 @@ def load(conn: psycopg.Connection, sample_dir: Path = SAMPLE_DIR) -> dict[str, i
                     copy.write(chunk)
             rows[table] = cur.rowcount
     return rows
-
-
-def main() -> int:
-    """Load the sample into the warehouse of the environment, which must have no observations yet."""
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
-    warehouse = Warehouse(Settings.from_env())
-    warehouse.ensure_schema()
-    with warehouse.connect() as conn:
-        # the sample is recorded from a warehouse: loading it into one that has data would mix them
-        if conn.execute("SELECT EXISTS (SELECT 1 FROM silver.observations)").fetchone() == (True,):
-            log.error("%s has observations: the sample loads into an empty warehouse", warehouse.settings.warehouse_db)
-            return 1
-        rows = load(conn)
-    for table, count in rows.items():
-        log.info("%-28s %8d rows", table, count)
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

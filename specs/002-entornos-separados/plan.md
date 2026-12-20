@@ -14,18 +14,23 @@
    los comandos `make dev-*` se los pasan al `toolbox`.
 3. **dbt** tiene dos salidas en `profiles.yml`: `prod` lee `WAREHOUSE_DB` y `dev` lee `WAREHOUSE_DEV_DB` (por defecto
    `warehouse_dev`), con `target: dev` por defecto. Olvidar el target lleva a desarrollo, nunca a la plataforma. El
-   DAG y `make dbt` pasan `--target prod`. En el CI no hay plataforma: sus jobs fijan `DBT_TARGET=prod` sobre su base
-   de datos de usar y tirar. `generate_schema_name` no cambia: los dos targets usan los mismos esquemas, cada uno en
-   su base de datos.
+   DAG y `make dbt` pasan `--target prod`. En el CI no hay plataforma: los jobs que construyen sobre un warehouse
+   vacío fijan `DBT_TARGET=prod` sobre su base de datos de usar y tirar. `generate_schema_name` no cambia: los dos
+   targets usan los mismos esquemas, cada uno en su base de datos.
 4. **`make dev-db`** hace tres cosas:
    1. crea `warehouse_dev` si no existe, con `psql` como `postgres` (el rol `warehouse` no puede crear bases de
       datos);
    2. ejecuta `python -m core.cli dev-db`, que se niega si la base de datos no acaba en `_dev` (C4), borra sus
-      esquemas, crea los buckets y las tablas como `core.cli init` y carga la muestra con `core.dbt_sample`;
-   3. deja los buckets como estaban: la muestra solo llena Postgres, que es lo que lee dbt.
+      esquemas, crea las tablas con el DDL del warehouse y carga la muestra con `core.dbt_sample`;
+   3. deja los buckets como estaban: la muestra solo llena Postgres, que es lo que lee dbt. Los crea la primera
+      ejecución de un conector, como en la plataforma.
 
    `make dev-dbt [SELECT=…]` construye con el target `dev`, y `make dev-run CONNECTORS=x DAYS=n` ejecuta
-   `core.cli run` con los nombres de `config/dev.env`.
+   `core.cli run` con los nombres de `config/dev.env`. Lleva `--no-catch-up`: la muestra trae ejecuciones de hace
+   semanas, y recuperar desde ellas descargaría todos los días que han pasado.
+
+   El job `dbt build (sample)` del CI pasa a ser un entorno de desarrollo: carga la muestra con `core.cli dev-db` y
+   construye con el target `dev`. Así cada PR comprueba C3 sin un segundo build, y `python -m core.dbt_sample` sobra.
 5. **La comprobación del checkout** (C6) es `python -m core.cli check-checkout`. Lee `/opt/project/.git/HEAD` y
    falla si la rama no es `MDP_DEPLOY_BRANCH`. Sin esa variable no comprueba nada: un clon nuevo, que está en
    `main`, y el E2E del CI, que está en un commit suelto, funcionan como hoy. La llama la primera tarea del DAG

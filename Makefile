@@ -22,7 +22,7 @@ CONNECTORS_JSON := $(subst $(space),$(comma),$(CONNECTORS_JSON))
 RUN_CONF := {"connectors": $(CONNECTORS_JSON), "days": $(DAYS), "region": "$(REGION)", "only_missing": $(ONLY_MISSING)}
 
 .DEFAULT_GOAL := help
-.PHONY: help init build up down clean ps logs run run-local poll connectors test lint typecheck sqlfluff sqlfluff-fix format dbt dbt-full-refresh psql e2e detect evaluate correct evaluate-corrections silver-history silver-changes silver-maintain backfill new-connector record-fixtures dbt-sample api-role api-test contracts minio-pipeline-user screenshots tf-check tf-fmt
+.PHONY: help init build up down clean ps logs run run-local poll connectors test lint typecheck sqlfluff sqlfluff-fix format dbt dbt-full-refresh dev-db dev-dbt dev-run psql e2e detect evaluate correct evaluate-corrections silver-history silver-changes silver-maintain backfill new-connector record-fixtures dbt-sample api-role api-test contracts minio-pipeline-user screenshots tf-check tf-fmt
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -136,14 +136,31 @@ format: ## Apply ruff fixes (including unsafe ones) and format
 	$(COMPOSE) --profile tools run --rm toolbox bash -c "ruff check . && ruff format ."
 
 DBT = cd /opt/project/dbt && /opt/dbt-venv/bin/dbt
+DBT_DIRS = --profiles-dir . --target-path /tmp/dbt/target --log-path /tmp/dbt/logs
 # The target of the platform: without it, dbt builds in the development database (dbt/profiles.yml).
-DBT_ARGS = --profiles-dir . --target prod --target-path /tmp/dbt/target --log-path /tmp/dbt/logs
+DBT_ARGS = --target prod $(DBT_DIRS)
 
 dbt: ## Run dbt source freshness (warnings only) and dbt build against the warehouse
 	$(COMPOSE) exec airflow-scheduler bash -c "($(DBT) source freshness $(DBT_ARGS) || true) && $(DBT) build $(DBT_ARGS)"
 
 dbt-full-refresh: ## Rebuild every dbt model from scratch (incremental ones included)
 	$(COMPOSE) exec airflow-scheduler bash -c "$(DBT) build --full-refresh $(DBT_ARGS)"
+
+# The development environment (specs/002): a database and two buckets of its own, named in config/dev.env, in the
+# containers of the platform, which must be running. The toolbox mounts the checkout make runs from, so a branch can
+# be developed in another checkout than the platform's; --no-deps never recreates the platform's containers from it.
+DEV = $(COMPOSE) --profile tools run --rm --no-deps --env-from-file config/dev.env toolbox
+DEV_DB = $(shell sed -n 's/^WAREHOUSE_DB=//p' config/dev.env)
+
+dev-db: ## Create the development database, or empty it, and load the warehouse sample of dbt/sample
+	$(COMPOSE) exec -T postgres sh -c 'psql -U postgres -d $(DEV_DB) -c "" 2> /dev/null || createdb -U postgres -O "$$WAREHOUSE_USER" $(DEV_DB)'
+	$(DEV) python -m core.cli dev-db
+
+dev-dbt: ## dbt build in the development database: make dev-dbt [SELECT=+fct_weather_daily]
+	$(DEV) bash -c "$(DBT) build --target dev $(DBT_DIRS) $(if $(SELECT),--select $(SELECT))"
+
+dev-run: ## Run connectors with their real APIs into the development environment: make dev-run CONNECTORS=open_meteo DAYS=2
+	$(DEV) python -m core.cli run --connectors $(subst $(comma),$(space),$(CONNECTORS)) --days $(DAYS) --region $(REGION) --no-catch-up
 
 psql: ## Open psql on the warehouse
 	$(COMPOSE) exec postgres psql -U postgres -d warehouse

@@ -101,13 +101,33 @@ Todos con contrato (ver [Contratos](#contratos)).
 
 | Target | Base de datos | Quién lo usa |
 |---|---|---|
-| `prod` | `WAREHOUSE_DB` (`warehouse`), la de la plataforma | El DAG, `make dbt` y `make dbt-full-refresh`; `make sqlfluff`, que solo lee; y el CI, sobre una base de datos que se tira al acabar |
-| `dev` (por defecto) | `WAREHOUSE_DEV_DB` (`warehouse_dev`) | Todo lo demás |
+| `prod` | `WAREHOUSE_DB` (`warehouse`), la de la plataforma | El DAG, `make dbt` y `make dbt-full-refresh`; `make sqlfluff`, que solo lee; y los jobs del CI que construyen sobre un warehouse vacío |
+| `dev` (por defecto) | `WAREHOUSE_DEV_DB` (`warehouse_dev`) | `make dev-dbt`, el job de la muestra del CI y todo lo demás |
 
 Sin `--target`, dbt construye en desarrollo: olvidarlo no reescribe el gold de la plataforma. Para lanzar dbt a mano
-contra la plataforma hay que añadir `--target prod`. Todavía no hay un comando que cree `warehouse_dev`, y sin ella
-el target `dev` falla al conectar. Llega con la siguiente tarea de la
-[especificación 002](../specs/002-entornos-separados/spec.md).
+contra la plataforma hay que añadir `--target prod`.
+
+Una rama se prueba en la base de datos de desarrollo, con Postgres levantado y desde el checkout de la rama:
+
+```bash
+make dev-db                              # crea warehouse_dev, o la vacía, y carga la muestra de sample/
+make dev-dbt                             # dbt build con el target dev
+make dev-dbt SELECT=+fct_weather_daily   # solo un mart y sus padres
+make dev-run CONNECTORS=redata DAYS=7    # días reales de un conector (necesita también MinIO)
+```
+
+- `make dev-db` borra lo que hubiera, así que repetirlo da siempre lo mismo. Solo acepta una base de datos cuyo
+  nombre acabe en `_dev`.
+- `make dev-run` escribe en `warehouse_dev` y en los buckets `bronze-dev` y `silver-dev` (los nombres están en
+  `config/dev.env`). Carga solo los días que se le piden: no recupera los que faltan desde la muestra.
+- BiciPalma no se puede cargar con `make dev-run`: sus sondeos solo están en el bronze de la plataforma. Para los
+  marts de bicis está la muestra.
+- Los marts se miran con `docker compose exec postgres psql -U postgres -d warehouse_dev`. Grafana, la API y la web
+  siguen leyendo la plataforma.
+- Si las contraseñas del `.env` de la plataforma no son las de `.env.example`, el checkout de la rama necesita una
+  copia de ese `.env`.
+
+Lo acordado está en la [especificación 002](../specs/002-entornos-separados/spec.md).
 
 ## Registro de cada build
 
@@ -337,11 +357,12 @@ usa el slim CI.
     para que también corra el camino incremental, y después prueba la API y las consultas de las alertas sobre esas
     tablas.
   - `dbt build (sample)` construye sobre una muestra del warehouse real, así que los tests de datos ven filas en
-    cada PR. La muestra está en `sample/`, y su [README](sample/README.md) explica qué contiene y cómo se graba
-    (`make dbt-sample`). Después, `tests/test_dbt_sample.py` comprueba dos cosas. Primero, que cada mart construido
-    tiene filas, salvo uno que diga en su YAML por qué puede quedar vacío (`meta: {may_be_empty: "<motivo>"}`).
-    Segundo, construye la muestra en dos tandas en una base de datos aparte. Los tres incrementales tienen que
-    acabar igual que construidos desde cero, y `snap_locations` con una sola versión vigente por ubicación. El job
-    tiene un límite de 10 minutos: si lo pasa, se recorta la muestra.
+    cada PR. Es un entorno de desarrollo como el de `make dev-db` y `make dev-dbt` ([Targets](#targets)). La muestra
+    está en `sample/`, y su [README](sample/README.md) explica qué contiene y cómo se graba (`make dbt-sample`).
+    Después, `tests/test_dbt_sample.py` comprueba dos cosas. Primero, que cada mart construido tiene filas, salvo
+    uno que diga en su YAML por qué puede quedar vacío (`meta: {may_be_empty: "<motivo>"}`). Segundo, construye la
+    muestra en dos tandas en una base de datos aparte. Los tres incrementales tienen que acabar igual que
+    construidos desde cero, y `snap_locations` con una sola versión vigente por ubicación. El job tiene un límite de
+    10 minutos: si lo pasa, se recorta la muestra.
 
   Lo acordado está en la [especificación 001](../specs/001-tests-de-dbt-con-datos/spec.md).

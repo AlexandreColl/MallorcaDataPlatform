@@ -16,6 +16,7 @@ Examples:
     python -m core.cli new-connector water_quality
     python -m core.cli record-fixtures redata --days 1
     python -m core.cli record-dbt-sample
+    python -m core.cli dev-db
 """
 
 from __future__ import annotations
@@ -266,6 +267,25 @@ def _cmd_record_dbt_sample(_: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_dev_db(_: argparse.Namespace) -> int:
+    from core.dbt_sample import load
+    from core.warehouse import Warehouse
+
+    warehouse = Warehouse(Settings.from_env())
+    try:
+        warehouse.drop_schemas()
+    except ValueError as exc:
+        print(exc)
+        return 1
+    warehouse.ensure_schema()
+    with warehouse.connect() as conn:
+        rows = load(conn)
+    for table, count in rows.items():
+        print(f"{table:<28} {count:>8} rows")
+    print(f"{warehouse.settings.warehouse_db} ready, with the sample of dbt/sample")
+    return 0
+
+
 def _cmd_poll(args: argparse.Namespace) -> int:
     from core.live import live_names, poll_connector
 
@@ -280,7 +300,7 @@ def _cmd_poll(args: argparse.Namespace) -> int:
 
 
 def _add_connector_tools(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """The commands that help write a connector, and the live poller."""
+    """The commands that help develop a connector or a dbt model, and the live poller."""
     poll = sub.add_parser("poll", help="keep the current state of the live sources in bronze (no Spark)")
     poll.add_argument("--connectors", nargs="*", help="default: every enabled live connector")
     poll.add_argument("--region", default="mallorca")
@@ -299,6 +319,9 @@ def _add_connector_tools(sub: argparse._SubParsersAction[argparse.ArgumentParser
 
     sample = sub.add_parser("record-dbt-sample", help="record the warehouse sample that CI builds dbt on")
     sample.set_defaults(func=_cmd_record_dbt_sample)
+
+    dev_db = sub.add_parser("dev-db", help="empty the development database (*_dev) and load the warehouse sample")
+    dev_db.set_defaults(func=_cmd_dev_db)
 
 
 def main(argv: list[str] | None = None) -> int:

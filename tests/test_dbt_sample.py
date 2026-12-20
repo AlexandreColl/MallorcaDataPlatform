@@ -5,12 +5,10 @@ two batches gives what one build from scratch gives.
 The recording and loading tests need a warehouse: they run with ``WAREHOUSE_INTEGRATION=1`` (CI's dbt job, or the
 stack's warehouse locally) and leave nothing behind, because they work inside a transaction that they roll back.
 The tests of the marts run with ``SAMPLE_BUILD=1``, after ``dbt build`` on the sample (CI's job ``dbt build (sample)``).
-The two batches are built in a database of their own, ``<WAREHOUSE_DB>_batches``, which the test creates and drops:
-the warehouse user needs the CREATEDB privilege, as CI's has.
+The two batches are built in a database of their own (``scratch_database``, in ``conftest.py``).
 """
 
 import csv
-import dataclasses
 import gzip
 import json
 import os
@@ -162,22 +160,6 @@ def rows_in_one_only(conn, table, schema, other):
         " UNION ALL (SELECT {p} FROM {b} EXCEPT ALL SELECT {p} FROM {a})) AS d"
     ).format(p=projection, a=sql.Identifier(schema, table), b=sql.Identifier(other, table))
     return conn.execute(query).fetchone()[0]
-
-
-@pytest.fixture
-def batches():
-    """A database of its own on the warehouse server, dropped at the end: the settings that reach it."""
-    settings = Settings.from_env()
-    batches = dataclasses.replace(settings, warehouse_db=f"{settings.warehouse_db}_batches")
-    name = sql.Identifier(batches.warehouse_db)
-    with Warehouse(settings).connect() as conn:
-        conn.autocommit = True
-        conn.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(name))
-        conn.execute(sql.SQL("CREATE DATABASE {}").format(name))
-    yield batches
-    with Warehouse(settings).connect() as conn:
-        conn.autocommit = True
-        conn.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(name))
 
 
 @pytest.mark.spec("001/C4")
@@ -337,7 +319,7 @@ def test_the_marts_checked_are_the_built_ones_that_may_not_be_empty():
 
 
 @pytest.mark.skipif(os.environ.get("SAMPLE_BUILD") != "1", reason="needs SAMPLE_BUILD=1, after dbt build on the sample")
-@pytest.mark.spec("001/C2")
+@pytest.mark.spec("001/C2", "002/C3")
 def test_every_mart_built_on_the_sample_has_rows():
     run_results = json.loads((DBT_TARGET / "run_results.json").read_text(encoding="utf-8"))
     manifest = json.loads((DBT_TARGET / "manifest.json").read_text(encoding="utf-8"))
@@ -358,9 +340,10 @@ def test_every_mart_built_on_the_sample_has_rows():
 
 @pytest.mark.skipif(os.environ.get("SAMPLE_BUILD") != "1", reason="needs SAMPLE_BUILD=1, after dbt build on the sample")
 @pytest.mark.spec("001/C5", "001/C6")
-def test_building_the_sample_in_two_batches_gives_what_one_build_from_scratch_gives(batches, tmp_path):
+def test_building_the_sample_in_two_batches_gives_what_one_build_from_scratch_gives(scratch_database, tmp_path):
     lineage = [*(f"+{model}" for model in INCREMENTALS), "+snap_locations"]
     build = ["build", "--select", *lineage, "--exclude-resource-type", "test", "--exclude-resource-type", "unit_test"]
+    batches = scratch_database("batches")
     warehouse = Warehouse(batches)
     warehouse.ensure_schema()
     with warehouse.connect() as conn:
