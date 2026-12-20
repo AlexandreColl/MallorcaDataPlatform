@@ -3,7 +3,7 @@
 Cada tarea es un cambio que se puede revisar solo, en el orden en que se hace. Dice qué criterios cubre y se marca
 cuando se fusiona.
 
-- [ ] **T1.** Targets `prod` y `dev` en `dbt/profiles.yml`, con `dev` por defecto. `--target prod` en el DAG,
+- [x] **T1.** Targets `prod` y `dev` en `dbt/profiles.yml`, con `dev` por defecto. `--target prod` en el DAG,
   `make dbt` y `make dbt-full-refresh`, y `DBT_TARGET=prod` en los jobs de dbt del CI y en `dbt-docs.yml`. Tests de
   los targets y de que la plataforma construye con `prod`. (C1, C2)
 - [ ] **T2.** El entorno de desarrollo: `config/dev.env`, `core.cli dev-db`, y `make dev-db`, `make dev-dbt` y
