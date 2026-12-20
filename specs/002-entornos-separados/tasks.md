@@ -9,7 +9,7 @@ cuando se fusiona.
 - [x] **T2.** El entorno de desarrollo: `config/dev.env`, `core.cli dev-db`, y `make dev-db`, `make dev-dbt` y
   `make dev-run`. Test de integración en el CI: `dev-db` sobre una base `_dev` deja las tablas y la muestra, y `dbt
   build` con el target `dev` pasa; con otro nombre se niega. (C3, C4, C5)
-- [ ] **T3.** `core.cli check-checkout` y `MDP_DEPLOY_BRANCH` en `.env.example`. Primera tarea del DAG diario y
+- [x] **T3.** `core.cli check-checkout` y `MDP_DEPLOY_BRANCH` en `.env.example`. Primera tarea del DAG diario y
   comprobación previa en los comandos del Makefile que escriben en la plataforma. Tests de la comprobación y de que
   el DAG empieza por ella. (C6)
 - [ ] **T4.** `AGENTS.md`, `CONTRIBUTING.md`, `docs/git-workflow.md`, `dbt/README.md` y los README: cómo se prueba

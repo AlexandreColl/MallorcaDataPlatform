@@ -2,7 +2,7 @@
 
 - **Estado:** Aceptada
 - **Fecha:** 2026-12-20
-- **PR:** [#212](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/212) (T1), [#213](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/213) (T2)
+- **PR:** [#212](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/212) (T1), [#213](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/213) (T2), [#214](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/214) (T3)
 
 ## Problema
 
