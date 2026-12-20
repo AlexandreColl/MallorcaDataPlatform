@@ -53,7 +53,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 ### Changed
 
 - `scripts/github-setup.sh` requires two more checks to merge into `develop` and `main`: `dbt build (sample)` and
-  `API contract (breaking changes)` (spec 001). It takes effect when the script runs again.
+  `API contract (breaking changes)` (spec 001). It keeps `main` as the default branch, as it is on GitHub: it used to
+  set `develop`, so running it again would have changed the branch visitors see.
 - dbt: every mart has an enforced contract, with the type and a description of every column, and its grain as a
   primary key (or, in `fct_observations` and `agg_daily_metrics`, the unique index of their `unique_key`). The tests
   that repeated a constraint are gone. `_marts.yml` is split into one `_<domain>.yml` per domain folder, with the
