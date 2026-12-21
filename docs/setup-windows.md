@@ -85,6 +85,9 @@ make e2e           # ejecuta el DAG dos veces y comprueba idempotencia
 
 Airflow, Grafana y MinIO se abren desde el navegador de Windows en `localhost` (WSL2 reenvía los puertos).
 
+Este clon es el de la pila. Para cambiar el código se usa otro, y este se queda en `develop`:
+[dónde se ejecuta cada rama](git-workflow.md#dónde-se-ejecuta-cada-rama).
+
 ### Alternativa: Docker Desktop
 
 Si prefieres interfaz gráfica, Docker Desktop también funciona con WSL2: activa

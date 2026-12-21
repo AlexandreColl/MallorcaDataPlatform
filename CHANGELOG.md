@@ -58,6 +58,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   fails in its first task, `check_checkout`, without running anything else, and so do `make run-local`, `backfill`,
   `detect`, `correct`, `evaluate`, `silver-maintain`, `dbt` and `dbt-full-refresh` (`make check-checkout`). The error
   says which branch it is on. Empty, the default, checks nothing, and the live poller never checks (spec 002).
+- `docs/git-workflow.md` says where each branch runs: the stack's checkout stays on `develop`, and a branch is worked on
+  in another clone and tested in the development environment. `AGENTS.md`, `CONTRIBUTING.md`, the connector guide and
+  the READMEs point to it, and no longer send a branch to `make e2e` or `make run`, which run the platform (spec 002).
 
 ### Changed
 

@@ -4,6 +4,8 @@
 - Principios que no se negocian: [docs/constitution.md](docs/constitution.md)
 - Especificar una funcionalidad antes de construirla: [specs/README.md](specs/README.md)
 - Flujo de ramas, commits y releases: [docs/git-workflow.md](docs/git-workflow.md)
+- Probar una rama sin tocar los datos de la plataforma:
+  [docs/git-workflow.md](docs/git-workflow.md#dónde-se-ejecuta-cada-rama)
 - Añadir una fuente de datos: [docs/adding-a-connector.md](docs/adding-a-connector.md)
 
 Una vez por clon, instala los hooks para que ruff arregle y formatee en cada commit:
@@ -19,8 +21,18 @@ make lint       # solo informa, igual que la CI
 make typecheck  # mypy sobre core y api
 make test
 make contracts  # si cambió la API o un connector.yaml, y revisa el diff
-make e2e        # con la plataforma levantada
 ```
+
+Si cambia un conector, el pipeline o un modelo de dbt, prueba además la rama en el entorno de desarrollo, con Postgres y
+MinIO levantados:
+
+```bash
+make dev-db                              # base de datos de desarrollo con la muestra
+make dev-run CONNECTORS=redata DAYS=1    # el conector, con su API real
+make dev-dbt                             # los modelos y sus tests
+```
+
+`make e2e` prueba la plataforma, que ejecuta `develop`, y no la rama.
 
 ## Estilo de código
 

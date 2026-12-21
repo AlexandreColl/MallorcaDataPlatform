@@ -15,6 +15,56 @@
 feature/connector-redata ──PR(squash)──► develop ──PR(release/v0.2.0)──► main ──tag v0.2.0──► Release
 ```
 
+## Dónde se ejecuta cada rama
+
+La plataforma, la pila que levanta `make up`, ejecuta el código del checkout que monta, esté en la rama que esté. Para
+que una rama a medias no escriba en sus datos, se trabaja con dos checkouts:
+
+| Checkout | Rama | Para qué |
+|---|---|---|
+| El de la pila | Siempre `develop`, con `git pull` después de cada merge | Airflow, Grafana, la API y la web, con los datos de la plataforma |
+| El de desarrollo, otro clon | La rama en la que se trabaja | Editar, pasar los tests y probar la rama en el entorno de desarrollo |
+
+Para ejecutar la plataforma sin cambiar su código basta con un clon.
+
+`MDP_DEPLOY_BRANCH=develop` en el `.env` de la pila hace que se cumpla. El DAG diario y los comandos de `make` que
+escriben en la plataforma (`run-local`, `backfill`, `detect`, `correct`, `evaluate`, `silver-maintain`, `dbt` y
+`dbt-full-refresh`) se niegan a empezar desde otra rama, y el error dice en cuál está el checkout. Sin la variable no se
+comprueba nada. Al cambiarla hay que recrear los servicios de Airflow:
+
+```bash
+docker compose up -d airflow-apiserver airflow-scheduler airflow-dag-processor
+make check-checkout   # dice en qué rama está el checkout de la pila
+```
+
+### Probar una rama
+
+El entorno de desarrollo son una base de datos (`warehouse_dev`) y dos buckets (`bronze-dev` y `silver-dev`) en los
+mismos Postgres y MinIO, que tienen que estar levantados desde el checkout de la pila. Estos comandos se lanzan desde el
+checkout de desarrollo, ejecutan el código de su rama y no tocan los datos de la plataforma:
+
+```bash
+make dev-db                              # crea warehouse_dev, o la vacía, y carga la muestra de dbt/sample
+make dev-run CONNECTORS=redata DAYS=1    # si cambia un conector o el pipeline: lo ejecuta con su API real
+make dev-dbt                             # construye y prueba los modelos de la rama (SELECT=… para unos pocos)
+docker compose exec postgres psql -U postgres -d warehouse_dev   # para mirar el resultado
+```
+
+Los detalles y los límites están en [dbt/README.md](../dbt/README.md#targets).
+
+- **`make e2e` no prueba la rama.** Dispara el DAG de la pila, que ejecuta `develop`. El E2E de un cambio corre en el PR
+  de la versión a `main`. El workflow también se puede lanzar a mano sobre una rama subida:
+  `gh workflow run e2e.yml --ref feature/<tema>`.
+- **El DAG, los dashboards, la API y la web** no tienen entorno de desarrollo. Antes del merge los cubren sus tests, y
+  funcionando se ven en la pila después del merge.
+- **Copia el `.env` de la pila al checkout de desarrollo.** Lleva las contraseñas, las claves de las APIs y
+  `MDP_DEPLOY_BRANCH`.
+- **No lances `make up` ni `docker compose up` desde el checkout de desarrollo.** El proyecto de Compose se llama igual
+  en los dos, así que recrearía la pila montando la rama. Con el `.env` copiado, la siguiente ejecución diaria se
+  negaría a empezar.
+- **Reconstruye la imagen de desarrollo** cuando cambien `requirements/`, `dbt/packages.yml` o el Dockerfile:
+  `docker compose --profile tools build toolbox`.
+
 ## Commits: gitmoji + Conventional Commits
 
 `<emoji> tipo(ámbito): descripción` — el emoji en Unicode (✨, no `:sparkles:`) para que se vea igual en

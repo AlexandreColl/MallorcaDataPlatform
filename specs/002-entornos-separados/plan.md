@@ -75,7 +75,8 @@
 
 - **`docker compose up` desde el checkout de desarrollo** recrearía la pila montando ese checkout, porque el
   proyecto de compose se llama igual. Los comandos `make dev-*` solo usan `run --rm --no-deps`, y la documentación
-  lo advierte. Si pasa igualmente, C6 detiene la siguiente ejecución diaria.
+  lo advierte. Si pasa igualmente, C6 detiene la siguiente ejecución diaria, pero solo si el `.env` de ese checkout
+  tiene `MDP_DEPLOY_BRANCH`. Por eso la documentación pide copiar el de la pila.
 - **El `toolbox` hereda el entorno de la plataforma** (`<<: *airflow-common`). `make test` y `make dbt-sample`
   siguen viendo `warehouse`, como hoy, porque lo necesitan. Solo los comandos `make dev-*` cambian los nombres. Un
   `docker compose run toolbox` lanzado a mano sigue apuntando a la plataforma.
