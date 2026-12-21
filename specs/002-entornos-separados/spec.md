@@ -1,8 +1,8 @@
 # 002 · Lo que se desarrolla no toca los datos de la plataforma
 
-- **Estado:** Aceptada
+- **Estado:** Hecha
 - **Fecha:** 2026-12-20
-- **PR:** [#212](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/212) (T1), [#213](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/213) (T2), [#214](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/214) (T3)
+- **PR:** [#212](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/212) (T1), [#213](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/213) (T2), [#214](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/214) (T3), [#215](https://github.com/AlexandreColl/MallorcaDataPlatform/pull/215) (T4)
 
 ## Problema
 

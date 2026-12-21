@@ -25,7 +25,7 @@ RUN_CONF := {"connectors": $(CONNECTORS_JSON), "days": $(DAYS), "region": "$(REG
 .PHONY: help init build up down clean ps logs run check-checkout run-local poll connectors test lint typecheck sqlfluff sqlfluff-fix format dbt dbt-full-refresh dev-db dev-dbt dev-run psql e2e detect evaluate correct evaluate-corrections silver-history silver-changes silver-maintain backfill new-connector record-fixtures dbt-sample api-role api-test contracts minio-pipeline-user screenshots tf-check tf-fmt
 
 help: ## Show this help
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
 init: ## Create .env from .env.example (if missing)
 	@test -f .env || (cp .env.example .env && echo "created .env")
@@ -193,5 +193,5 @@ screenshots: ## Screenshot the web and Grafana dashboards into docs/img (Playwri
 	docker run --rm --network host -v "$(CURDIR)":/work -w /work mcr.microsoft.com/playwright/python:v1.55.0-noble \
 		bash -c "pip install -q playwright==1.55.0 && python scripts/web_screenshots.py docs/img/web && python scripts/grafana_screenshots.py docs/img/grafana"
 
-e2e: ## End-to-end check (same as CI): run twice and assert idempotency
+e2e: ## End-to-end check of the running platform, not of this branch: run the DAG twice and assert idempotency
 	./scripts/e2e.sh

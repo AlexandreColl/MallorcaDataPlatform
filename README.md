@@ -99,6 +99,11 @@ make backfill CONNECTORS=aemet START=2016-09-01 END=2026-10-25  # histórico, un
 
 Otros comandos: `make help`.
 
+**Para cambiar el código, usa otro clon.** La pila ejecuta el checkout que monta. Una rama se prueba desde el suyo con
+`make dev-db`, `make dev-run` y `make dev-dbt`, que escriben en una base de datos y unos buckets de desarrollo. Con
+`MDP_DEPLOY_BRANCH=develop` en el `.env`, la plataforma se niega a ejecutar otra rama
+([detalle](docs/git-workflow.md#dónde-se-ejecuta-cada-rama)).
+
 **Al reiniciar el PC no se pierde ni se repite nada.** Postgres, MinIO, Grafana y los logs viven en volúmenes de
 Docker (`make down` los conserva; solo `make clean` los borra). El DAG corre solo cada día (`MDP_SCHEDULE=@daily`):
 si el PC estaba apagado, Airflow lanza la ejecución pendiente al arrancar, una vez. Cada conector descarga solo los

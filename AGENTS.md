@@ -35,6 +35,8 @@ declara con `!` ([docs/git-workflow.md](docs/git-workflow.md)).
 - ruff con todas las reglas y mypy en `core/` y `api/` ([CONTRIBUTING.md](CONTRIBUTING.md)).
 - Una fuente nueva sigue [docs/adding-a-connector.md](docs/adding-a-connector.md) (`make new-connector NAME=x`), y
   sus tests usan respuestas reales grabadas, sin red.
+- Lo que se desarrolla no toca los datos de la plataforma. El checkout que monta la pila está siempre en `develop`, y
+  una rama se trabaja en otro. Nunca lances `make up` ni `docker compose up` desde el checkout de una rama.
 - Las claves van en `.env` y nunca en el repositorio. La configuración local de los agentes (`.claude/` y similares)
   tampoco se versiona.
 - Un cambio va con su test, su línea en `CHANGELOG.md` (sección *Unreleased*) y la documentación que deja de ser
@@ -44,8 +46,12 @@ declara con `!` ([docs/git-workflow.md](docs/git-workflow.md)).
 
 ```bash
 make lint && make typecheck && make test
-make contracts   # si cambió la API o un connector.yaml: revisa el diff de los contratos
-make e2e         # si cambió el pipeline, con la plataforma levantada
+make contracts                                             # si cambió la API o un connector.yaml: revisa el diff
+make dev-db && make dev-run CONNECTORS=x && make dev-dbt   # si cambió un conector, el pipeline o dbt
 ```
+
+Los comandos `make dev-*` prueban la rama en una base de datos y unos buckets de desarrollo. `make e2e` no la prueba:
+ejecuta el DAG de la plataforma, que solo corre `develop`
+([dónde se ejecuta cada rama](docs/git-workflow.md#dónde-se-ejecuta-cada-rama)).
 
 El PR dice qué cambia, cómo se ha probado y qué queda **sin probar**, y enlaza su especificación si la tiene.

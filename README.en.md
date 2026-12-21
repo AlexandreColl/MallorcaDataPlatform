@@ -101,6 +101,11 @@ make backfill CONNECTORS=aemet START=2016-09-01 END=2026-10-25  # history, one r
 
 Other commands: `make help`.
 
+**To change the code, use another clone.** The stack runs the checkout it mounts. A branch is tested from its own with
+`make dev-db`, `make dev-run` and `make dev-dbt`, which write in a development database and buckets. With
+`MDP_DEPLOY_BRANCH=develop` in `.env`, the platform refuses to run any other branch
+([details, in Spanish](docs/git-workflow.md#dónde-se-ejecuta-cada-rama)).
+
 **Restarting the computer neither loses nor repeats anything.** Postgres, MinIO, Grafana and the logs live in Docker
 volumes (`make down` keeps them; only `make clean` deletes them). The DAG runs by itself every day
 (`MDP_SCHEDULE=@daily`): if the computer was off, Airflow starts the pending run once when it comes back. Each

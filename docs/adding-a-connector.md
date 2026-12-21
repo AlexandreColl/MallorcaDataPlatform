@@ -72,8 +72,11 @@ connectors/<nombre>/
    datos y la ficha de gobierno, que incluye el dueño, la licencia, el acceso, los datos personales y el SLA
    ([data-governance.md](data-governance.md) dice cómo fijarlo). Los tests de dbt fallan si una fuente de silver no
    tiene fila o si a su ficha le falta un campo.
-8. Probar de punta a punta: `make run CONNECTORS=<nombre> DAYS=1` y mirar Grafana.
+8. Probar la rama con la API real, sin tocar los datos de la plataforma: `make dev-db`,
+   `make dev-run CONNECTORS=<nombre> DAYS=1` y `make dev-dbt`. Los marts se miran con `psql` en `warehouse_dev`
+   ([git-workflow.md](git-workflow.md#probar-una-rama)).
 9. Sección en el README, entrada en `CHANGELOG.md` → PR `✨ feat(connector): add <nombre>`.
+10. Después del merge, en el checkout de la pila: `git pull`, `make run CONNECTORS=<nombre> DAYS=1` y mirar Grafana.
 
 No hace falta tocar el núcleo, el DAG ni dbt: el registro descubre el conector, el DAG lo ofrece como
 parámetro y los modelos gold lo incluyen automáticamente.

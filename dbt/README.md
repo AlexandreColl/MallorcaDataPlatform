@@ -107,7 +107,8 @@ Todos con contrato (ver [Contratos](#contratos)).
 Sin `--target`, dbt construye en desarrollo: olvidarlo no reescribe el gold de la plataforma. Para lanzar dbt a mano
 contra la plataforma hay que añadir `--target prod`.
 
-Una rama se prueba en la base de datos de desarrollo, con Postgres levantado y desde el checkout de la rama:
+Una rama se prueba en la base de datos de desarrollo, con Postgres levantado y desde el checkout de la rama
+([dónde se ejecuta cada rama](../docs/git-workflow.md#dónde-se-ejecuta-cada-rama)):
 
 ```bash
 make dev-db                              # crea warehouse_dev, o la vacía, y carga la muestra de sample/
@@ -124,8 +125,10 @@ make dev-run CONNECTORS=redata DAYS=7    # días reales de un conector (necesita
   marts de bicis está la muestra.
 - Los marts se miran con `docker compose exec postgres psql -U postgres -d warehouse_dev`. Grafana, la API y la web
   siguen leyendo la plataforma.
-- Si las contraseñas del `.env` de la plataforma no son las de `.env.example`, el checkout de la rama necesita una
-  copia de ese `.env`.
+- El checkout de la rama necesita una copia del `.env` de la plataforma si sus contraseñas no son las de
+  `.env.example`, o para cargar un conector con clave.
+- Si `make dev-dbt` dice que faltan o sobran paquetes de dbt, la imagen de desarrollo es antigua:
+  `docker compose --profile tools build toolbox`.
 
 Lo acordado está en la [especificación 002](../specs/002-entornos-separados/spec.md).
 
@@ -322,8 +325,9 @@ Una comprobación, un estilo:
     el máximo.
 
 ```bash
-make dbt                # source freshness (avisos) + dbt build
-make dbt-full-refresh   # reconstruye también los incrementales
+make dbt                # en la plataforma: source freshness (avisos) + dbt build
+make dbt-full-refresh   # en la plataforma: reconstruye también los incrementales
+make dev-dbt            # en la base de datos de desarrollo (Targets, más arriba)
 ```
 
 ## Exposures
