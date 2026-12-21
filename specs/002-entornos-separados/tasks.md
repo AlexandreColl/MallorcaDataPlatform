@@ -12,6 +12,6 @@ cuando se fusiona.
 - [x] **T3.** `core.cli check-checkout` y `MDP_DEPLOY_BRANCH` en `.env.example`. Primera tarea del DAG diario y
   comprobación previa en los comandos del Makefile que escriben en la plataforma. Tests de la comprobación y de que
   el DAG empieza por ella. (C6)
-- [ ] **T4.** `AGENTS.md`, `CONTRIBUTING.md`, `docs/git-workflow.md`, `dbt/README.md` y los README: cómo se prueba
+- [x] **T4.** `AGENTS.md`, `CONTRIBUTING.md`, `docs/git-workflow.md`, `dbt/README.md` y los README: cómo se prueba
   una rama (dbt con `make dev-db` y `make dev-dbt`, el pipeline con `make dev-run`) y que `make e2e` prueba la pila,
   que ejecuta `develop`. CHANGELOG, roadmap y el despliegue en Debian.
