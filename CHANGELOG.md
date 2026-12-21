@@ -140,6 +140,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   was over it there and not in `fct_pollen_dust_daily`. Both now compare the unrounded mean. On the live data no dust
   day changes; the mean of 3 of the 24 episodes falls by 0.1 µg/m³, and the other 32 marts whose SQL changed return
   the same rows as before.
+- The CI job *Unit tests (PySpark)* failed twice in a row because Maven Central answered 429 to the download of the
+  Delta Lake jars, six times each. The jars are now cached and only downloaded when `docker/airflow/Dockerfile`
+  changes, and a test keeps them the same as the image's.
 
 ## [0.21.0] - 2026-11-30
 

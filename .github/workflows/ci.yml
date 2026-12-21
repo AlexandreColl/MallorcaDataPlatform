@@ -149,8 +149,15 @@ jobs:
           distribution: temurin
           java-version: "17"
       # The two Delta Lake jars of the image (DELTA_VERSION in docker/airflow/Dockerfile), for the test SparkSession.
-      # Spark's own download (Ivy) is refused by Maven Central from the runners.
+      # Spark's own download (Ivy) is refused by Maven Central from the runners, and curl gets a 429 now and then:
+      # the jars are cached and only downloaded when the Dockerfile changes.
+      - uses: actions/cache@v6
+        id: delta-jars
+        with:
+          path: ~/spark-jars
+          key: delta-jars-${{ hashFiles('docker/airflow/Dockerfile') }}
       - name: Delta Lake jars
+        if: steps.delta-jars.outputs.cache-hit != 'true'
         run: |
           version=$(sed -n 's/^ARG DELTA_VERSION=//p' docker/airflow/Dockerfile)
           mkdir -p ~/spark-jars
@@ -159,6 +166,7 @@ jobs:
             "https://repo1.maven.org/maven2/io/delta/delta-spark_4.2_2.13/${version}/delta-spark_4.2_2.13-${version}.jar"
           $get -o ~/spark-jars/delta-storage.jar \
             "https://repo1.maven.org/maven2/io/delta/delta-storage/${version}/delta-storage-${version}.jar"
+      - run: >-
           echo "SPARK_EXTRA_JARS=$HOME/spark-jars/delta-spark.jar,$HOME/spark-jars/delta-storage.jar" >> "$GITHUB_ENV"
       - run: scripts/ci/retry.sh pip install -r requirements/dev.txt
       # The annotations ruff requires are checked too: core and api, with the libraries of the tests installed.
