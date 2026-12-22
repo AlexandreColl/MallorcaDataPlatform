@@ -143,6 +143,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 - The CI job *Unit tests (PySpark)* failed twice in a row because Maven Central answered 429 to the download of the
   Delta Lake jars, six times each. The jars are now cached and only downloaded when `docker/airflow/Dockerfile`
   changes, and a test keeps them the same as the image's.
+- BiciPalma failed the daily run after the computer had been off for whole days, and would have kept failing: a window
+  without a single snapshot raised `NoObservationsError`, one of our failures, and the next runs began their recovery
+  on those days. On 2026-12-21, after the stack had been off since the 8th, both runs went red on 14 to 20 December.
+  A window the live poller kept nothing for is now an outage (`NoSnapshotsError`): the run is `unavailable` and the
+  task skipped. The recovery goes on past those days, which no run could ever load.
 
 ## [0.21.0] - 2026-11-30
 

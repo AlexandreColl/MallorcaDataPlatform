@@ -12,7 +12,8 @@ A live connector has two halves that never meet the source at the same time:
 The daily run therefore works like any other connector: windows, catch-up, only the missing days. Rebuilding silver
 from bronze reads the same manifest and the same snapshots, which are never rewritten with other content. Two hooks
 tell the core what a live source cannot have: no day before its first snapshot (``first_day``), and no gap before it
-or after the window was read (``observed_span``).
+or after the window was read (``observed_span``). A window without a single snapshot, because the computer was off,
+has nothing to load and never will: ``extract`` raises ``NoSnapshotsError``, an outage, and the run moves past it.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from abc import ABC, abstractmethod
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Protocol
 
-from core.connectors.base import BaseConnector
+from core.connectors.base import BaseConnector, SourceNotUpdatedError
 from core.models import RawPayload
 
 if TYPE_CHECKING:
@@ -57,6 +58,15 @@ class SnapshotStore(Protocol):
     def folders(self, prefix: str) -> list[str]:
         """The next level of ``prefix``, in order."""
         ...
+
+
+class NoSnapshotsError(SourceNotUpdatedError):
+    """No snapshot of a live source in the window: its poller was not running, because the computer was off.
+
+    Nothing was kept for those days and nothing ever will be (ADR 0026). Like a source that has not published, it is
+    an outage that retrying does not fix: the run is ``unavailable`` and its task skipped. The recovery of an older
+    gap goes on past these days, since no later run could load them either.
+    """
 
 
 def instant_of(key: str) -> datetime:
@@ -154,12 +164,19 @@ class LiveConnector(BaseConnector, ABC):
         return first.date() if first else date.max
 
     def extract(self, window: TimeWindow, region: Region) -> list[RawPayload]:  # noqa: ARG002 - see aggregate
-        """The manifest of the window: the keys of its snapshots in bronze, without calling the source."""
+        """The manifest of the window: the keys of its snapshots in bronze, without calling the source.
+
+        Raises:
+            NoSnapshotsError: the window has no snapshot of any dataset, so there is nothing to load.
+        """
         days = [window.start + timedelta(days=i) for i in range(window.n_days)]
         keys = {
             dataset: [key for day in days for key in self.store.keys(self.snapshot_prefix(dataset, day))]
             for dataset in self.polled_datasets()
         }
+        if not any(keys.values()):
+            msg = f"{self.name} has no snapshot in {window.start}..{window.end}: the live poller was not running"
+            raise NoSnapshotsError(msg)
         first = self.first_snapshot()
         body = {"first_snapshot": first.isoformat() if first else None, SNAPSHOTS: keys}
         request = {"bronze_prefix": f"{self.name}/{SNAPSHOTS}/"}

@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 from core.config import Settings, load_region
 from core.connectors import BaseConnector, is_outage, registry
+from core.connectors.live import NoSnapshotsError
 from core.lake import open_silver
 from core.models import TimeWindow
 from core.silver import apply_quality, to_dataframe
@@ -307,7 +308,9 @@ def _recover(  # noqa: PLR0913 - the context of the run, keyword-only after the 
     """Load the gap older than ``window`` (since ``last_loaded``), oldest first, one run per chunk.
 
     Each chunk is a run of its own (``<run_id>_<first day>``, like a backfill), so a failure stops the recovery with
-    the earlier chunks recorded and the next run resumes after them. Returns the number of days recovered.
+    the earlier chunks recorded and the next run resumes after them. A chunk the live poller kept nothing for is
+    recorded as ``unavailable`` and passed over: no later run could load it, and stopping there would block every
+    later run on the same days. Returns the number of days recovered.
     """
     config = connector.config
     chunks = recovery_windows(window, last_loaded, config.recover_days, config.catch_up_days)
@@ -315,11 +318,17 @@ def _recover(  # noqa: PLR0913 - the context of the run, keyword-only after the 
         log.warning("run %s: %s missed %s..%s, beyond recover_days (%d): load it with `make backfill`", run_id,
                     config.name, last_loaded + timedelta(days=1), chunks[0].start - timedelta(days=1),
                     config.recover_days)  # fmt: skip
+    recovered = 0
     for chunk in chunks:
         log.warning("run %s: %s recovering %s..%s before the window", run_id, config.name, chunk.start, chunk.end)
-        older = _load_window(connector, region, chunk, f"{run_id}_{chunk.start:%Y%m%d}", warehouse)
+        try:
+            older = _load_window(connector, region, chunk, f"{run_id}_{chunk.start:%Y%m%d}", warehouse)
+        except NoSnapshotsError as exc:
+            log.warning("run %s: %s, passed over", run_id, exc)
+            continue
         log.info("run summary: %s", older.as_dict())
-    return sum(chunk.n_days for chunk in chunks)
+        recovered += chunk.n_days
+    return recovered
 
 
 def _load_window(

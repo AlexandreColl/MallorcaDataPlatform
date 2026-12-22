@@ -53,7 +53,7 @@ models:
       - {name: last_loaded_day, data_type: date, description: End of the window of the last successful run.}
       - {name: runs_7d, data_type: bigint, description: Runs started in the last 7 days.}
       - {name: failed_7d, data_type: bigint, description: "Runs in 7 days that failed on our side (a bug, a changed format, a rejected key)."}
-      - {name: unavailable_7d, data_type: bigint, description: "Runs in 7 days whose source was down (unreachable, 5xx, not publishing yet)."}
+      - {name: unavailable_7d, data_type: bigint, description: "Runs in 7 days whose source was down (unreachable, 5xx, not publishing yet) or, for a live source, not polled."}
       - name: failure_rate_7d
         data_type: numeric
         description: Share of the runs in 7 days that did not load, failed or unavailable.
