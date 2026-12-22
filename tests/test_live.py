@@ -6,8 +6,8 @@ import pytest
 
 import core.pipeline
 import core.storage
-from core.connectors import ConnectorError, registry
-from core.connectors.live import floor_to, instant_of
+from core.connectors import ConnectorError, failure_action, is_outage, registry
+from core.connectors.live import NoSnapshotsError, floor_to, instant_of
 from core.connectors.recording import Manifest, record
 from core.live import live_names, poll_connector, poll_period
 from core.models import TimeWindow
@@ -101,6 +101,18 @@ def test_a_live_source_that_was_never_polled_skips_its_run_without_recording_it(
 
     assert summary.skipped
     assert summary.payloads == 0
+
+
+def test_a_window_the_poller_kept_nothing_for_is_an_outage_the_task_skips():
+    # The computer was off from 14 to 20 December 2026: no snapshot of those days, and there never will be.
+    connector = registry.load("bicipalma")
+    connector.store = _EmptyBronze()
+
+    with pytest.raises(NoSnapshotsError, match=r"no snapshot in 2026-12-14\.\.2026-12-20") as raised:
+        connector.extract(TimeWindow(date(2026, 12, 14), date(2026, 12, 20)), region=None)
+
+    assert is_outage(raised.value)  # recorded as unavailable, not failed
+    assert failure_action(raised.value, retries_left=True) == "skip"  # no retry: no later poll fills a past day
 
 
 # --- bronze listing -----------------------------------------------------------------------------------------------
