@@ -9,7 +9,7 @@ export const es = {
       label: "Inicio",
       title: "Mallorca en datos",
       description:
-        "Agua, clima, turismo y energía de la isla, comparados con lo normal para cada mes. Veinte fuentes abiertas, " +
+        "Agua, clima, turismo y energía de la isla, comparados con lo normal para cada mes. Veintiuna fuentes abiertas, " +
         "con la calidad comprobada en cada carga.",
     },
     tourism: {

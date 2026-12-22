@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: aemet
 description: AEMET OpenData daily climatological values of the official stations in the region (needs a free API key)
 entrypoint: connectors.aemet.extractor:AemetConnector

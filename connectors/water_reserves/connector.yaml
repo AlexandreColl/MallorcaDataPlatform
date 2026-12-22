@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: water_reserves
 description: Water reserves of Mallorca (Govern de les Illes Balears) - monthly share of the groundwater reserves per aquifer and island-wide, no API key
 entrypoint: connectors.water_reserves.extractor:WaterReservesConnector

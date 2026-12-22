@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: open_meteo
 description: Open-Meteo air quality (CAMS model, with pollen, Saharan dust and UV) and weather, hourly, no API key
 entrypoint: connectors.open_meteo.extractor:OpenMeteoConnector

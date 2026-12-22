@@ -59,7 +59,7 @@ llega a las dos pilas.
 | Pieza | Pila local | Databricks |
 |---|---|---|
 | Orquestación | Airflow, `mallorca_pipeline` | Lakeflow Job (`databricks/databricks.yml`), horario en pausa |
-| Fuentes | 16 | 2, las que no piden clave: Open-Meteo y la EEA |
+| Fuentes | 21 | 2, las que no piden clave: Open-Meteo y la EEA |
 | bronze | MinIO, con versionado del bucket | Volume de Unity Catalog y Auto Loader a `mallorca.bronze.payloads` |
 | silver | `MERGE` en Delta y upsert en Postgres | `MERGE` en `mallorca.silver.observations`, con las mismas reglas de calidad |
 | gold | dbt en Postgres | Cuatro tablas diarias en Databricks SQL, entre ellas el sesgo del modelo CAMS frente a las estaciones |
@@ -88,7 +88,7 @@ sequenceDiagram
     S->>D: MERGE solo de filas nuevas o cambiadas
     S->>P: INSERT … ON CONFLICT … WHERE IS DISTINCT FROM
     S->>P: ops.ingestion_runs + quality.check_results
-    AF->>P: detect_anomalies, correct_values (últimos 14 días)
+    AF->>P: detect_anomalies (últimos 14 días y lo cargado), correct_values (últimos 14 días)
     AF->>P: dbt build (incremental por updated_at)
 ```
 
@@ -140,9 +140,9 @@ Sustituidas y rechazadas:
 | Atributo | Mecanismo |
 |---|---|
 | Idempotencia | Claves deterministas, `MERGE` y upsert con `IS DISTINCT FROM`, recalcular y reemplazar ventanas; E2E con doble ejecución |
-| Resiliencia | Tareas aisladas por fuente, reintentos solo para cortes, catch-up, `all_done` |
+| Resiliencia | Tareas aisladas por fuente, reintentos solo para cortes, catch-up, `all_done` (y `watcher`, que deja en rojo una ejecución con fallos propios) |
 | Auditabilidad | Bronze versionado, historial y Change Data Feed de Delta, `run_id` en cada fila, calidad y correcciones en tablas propias |
-| Observabilidad | `ops.ingestion_runs`, `quality.check_results`, alertas de Grafana con aviso por Telegram, linaje OpenLineage |
+| Observabilidad | `ops.ingestion_runs`, `quality.check_results`, `ops.dbt_runs`, alertas de Grafana con aviso por Telegram, linaje OpenLineage |
 | Coste | 0 en local; en AWS, el lake cuesta céntimos al mes (presupuesto de 2 USD y 1 GB como máximo por consulta en Athena) y el gasto real es el cómputo siempre encendido ([sección 5](#5-trade-offs-costes-y-escalado)) |
 | Seguridad | Roles de Postgres de solo lectura, claves en `.env` fuera del repo, IAM sin comodines, buckets privados, cifrados y solo TLS |
 | Extensibilidad | Contrato de conector, YAML de métricas y reglas, staging de dbt de una línea con una macro común |
@@ -153,7 +153,7 @@ Sustituidas y rechazadas:
 Cada decisión de la sección 3 vale para el tamaño de hoy. Esta sección dice qué se paga por ella, a partir de qué
 tamaño deja de valer y qué la sustituiría.
 
-### Volumen de hoy
+### Volumen medido
 
 Medido sobre la pila local el 3 de noviembre de 2026:
 
@@ -185,7 +185,7 @@ coste fijo por conector, no el volumen.
 
 | Escala | Ejemplo | Qué se rompe | Qué se cambia |
 |---|---|---|---|
-| **1×** (hoy) | 12 fuentes, 9 M filas | Nada; la ingesta se lleva 5 de los 8,5 min | — |
+| **1×** (3-11-2026) | 12 fuentes, 9 M filas | Nada; la ingesta se lleva 5 de los 8,5 min | — |
 | **10× fuentes** | 120 fuentes, mismo volumen por fuente | La ingesta pasa a unos 50 min con dos tareas a la vez. Con más tareas a la vez, la compactación dentro del lock de Delta suma por sí sola de 16 a 50 min en fila | Spark Connect compartido, compactación fuera del lock, más tareas en paralelo |
 | **10× volumen** | 90 M filas en silver | Postgres ronda los 60 GB y los paneles que leen `fct_observations` se vuelven lentos | Particionar por mes en Postgres; Grafana lee agregados, no hechos |
 | **100×** | 900 M filas, cientos de fuentes | Postgres ya no sirve como warehouse analítico y un solo nodo de Airflow no basta | Gold en un motor columnar (Athena, Redshift Serverless, BigQuery o Snowflake, con el mismo dbt), Spark en un servicio gestionado y Postgres solo para servir marts y el estado operativo |

@@ -272,7 +272,8 @@ def test_openapi_documents_every_endpoint(db):
         "/v1/weather/episodes", "/v1/weather/model-bias", "/v1/weather/stations", "/v1/air-quality/latest",
         "/v1/air-quality/pollen-dust", "/v1/air-quality/dust-episodes", "/v1/air-quality/dust-pm10",
         "/v1/sea/hourly", "/v1/sea/model-bias", "/v1/sea/temperature/daily", "/v1/sea/temperature/monthly",
-        "/v1/sea/heatwaves", "/v1/earthquakes", "/v1/warnings", "/v1/warnings/zones",
+        "/v1/sea/temperature/model-bias", "/v1/sea/heatwaves", "/v1/electricity/daily", "/v1/earthquakes",
+        "/v1/warnings", "/v1/warnings/zones",
         "/v1/population",
         "/v1/population/pressure",
         "/v1/municipalities",
@@ -325,7 +326,9 @@ def test_settings_from_environment():
         ("/v1/sea/model-bias", "gold.agg_wave_model_bias_by_buoy"),
         ("/v1/sea/temperature/daily", "gold.fct_sea_temperature_daily"),
         ("/v1/sea/temperature/monthly", "gold.fct_sea_temperature_monthly"),
+        ("/v1/sea/temperature/model-bias", "gold.agg_sst_model_bias_by_point"),
         ("/v1/sea/heatwaves", "gold.fct_marine_heatwaves"),
+        ("/v1/electricity/daily", "gold.fct_electricity_daily"),
         ("/v1/earthquakes", "gold.fct_earthquakes"),
         ("/v1/quality/rules", "gold.data_quality_summary"),
         ("/v1/anomalies/daily", "silver.anomalies"),
@@ -663,6 +666,41 @@ def test_sea_model_bias_names_the_buoy_and_the_model_point():
     assert bias["buoy_name"] == "Boya de Portocolom"
     assert bias["wave_height_bias_m"] == 0.15
     assert bias["wave_height_correlation"] == 0.912
+
+
+def test_sea_temperature_model_bias_names_the_point():
+    row = {
+        "point": "bahia_de_palma", "name": "Bahía de Palma", "days_compared": 120,
+        "sst_satellite_mean_c": Decimal("22.41"), "sst_model_mean_c": Decimal("22.87"), "sst_bias_c": Decimal("0.46"),
+        "sst_mae_c": Decimal("0.52"), "sst_rmse_c": Decimal("0.63"), "sst_correlation": Decimal("0.981"),
+        "first_day": date(2026, 8, 1), "last_day": date(2026, 11, 28),
+    }  # fmt: skip
+    db = FakeDatabase({"agg_sst_model_bias_by_point": [row]})
+
+    (bias,) = client(db).get("/v1/sea/temperature/model-bias").json()
+
+    assert (bias["name"], bias["sst_bias_c"], bias["sst_correlation"]) == ("Bahía de Palma", 0.46, 0.981)
+    assert "l.source = 'noaa_oisst'" in db.calls[-1][0]
+
+
+def test_electricity_days_default_to_a_year_and_carry_the_net_import():
+    day = {
+        "local_date": date(2026, 11, 30), "demand_mwh": 13512.3, "demand_hours": 24, "peak_hour_demand_mwh": 742.1,
+        "generation_total_mwh": 9120.0, "combined_cycle_mwh": 5210.5, "gas_turbine_mwh": 410.2,
+        "diesel_engines_mwh": 980.0, "cogeneration_mwh": 12.4, "non_renewable_waste_mwh": 301.1,
+        "renewable_waste_mwh": 301.1, "solar_pv_mwh": 1890.7, "other_renewables_mwh": 14.0,
+        "co2_emissions_t": 4410.9, "co2_intensity_t_per_mwh": 0.484, "renewable_share": Decimal("0.2420"),
+        "net_import_mwh": Decimal("4392.3"),
+    }  # fmt: skip
+    db = FakeDatabase({"gold.fct_electricity_daily": [day]})
+    api = client(db)
+
+    (body,) = api.get("/v1/electricity/daily").json()
+
+    assert (body["renewable_share"], body["net_import_mwh"]) == (0.242, 4392.3)
+    start, end = db.calls[-1][1]["start"], db.calls[-1][1]["end"]
+    assert (end - start).days == 364  # 365 days, both included
+    assert api.get("/v1/electricity/daily", params={"from": "2026-12-02", "to": "2026-12-01"}).status_code == 422
 
 
 def test_the_benchmark_answers_the_latest_run_of_every_source():

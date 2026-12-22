@@ -16,24 +16,37 @@ models:
           - value_between:
               arguments: {min_value: 0, max_value: 25}  # 25 on the day clocks go back
 
+  - name: int_locations
+    description: >
+      Every source and entity with its latest coordinates, name, height and time coverage: the one pass over silver
+      that dim_locations publishes and the pairings below read. A table, so that pass runs once per build.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [source, entity]
+
   - name: int_station_model_pairs
-    description: Each observation station paired with its nearest Open-Meteo point within `model_pairing_max_km`.
+    description: >
+      Each observation station paired with its nearest Open-Meteo point within `model_pairing_max_km`. A table, as it
+      reads one (int_locations).
     columns:
       - name: station
         data_tests: [not_null]
       - name: distance_km
         data_tests:
-          - dbt_expectations.expect_column_values_to_be_between:
+          - value_between:
               arguments: {min_value: 0, max_value: 25}
 
   - name: int_buoy_wave_model_pairs
-    description: Each SOCIB wave buoy paired with its nearest Open-Meteo Marine point within `model_pairing_max_km`.
+    description: >
+      Each SOCIB wave buoy paired with its nearest Open-Meteo Marine point within `model_pairing_max_km`. A table, as
+      it reads one (int_locations).
     columns:
       - name: buoy
         data_tests: [not_null, unique]
       - name: distance_km
         data_tests:
-          - dbt_expectations.expect_column_values_to_be_between:
+          - value_between:
               arguments: {min_value: 0, max_value: 25}
 
   - name: int_weather_extremes__daily
@@ -51,6 +64,15 @@ models:
           arguments:
             columns: [point, day]
 
+  - name: int_pollen_dust__daily
+    description: >
+      Pollen, Saharan dust and UV of every Open-Meteo model point per local day (CAMS), unrounded and without the
+      values marked suspect. Feeds fct_pollen_dust_daily and int_dust__daily.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [point, local_date]
+
   - name: int_dust__daily
     description: >
       Saharan dust over the island per local day (Open-Meteo CAMS): the mean of the daily means of the model points,
@@ -61,3 +83,96 @@ models:
         data_tests: [not_null, unique]
       - name: is_dust_day
         data_tests: [not_null]
+
+unit_tests:
+  - name: location_takes_its_latest_coordinates
+    description: >-
+      A stop that moved takes its new position, not the mean of both. A station whose newest value has no coordinates
+      keeps those of its newest value that has them. An entity that is not a place has none, and events are left out.
+    model: int_locations
+    given:
+      - input: ref('stg_silver__observations')
+        rows:
+          - {source: ctm, entity: stop_1, metric: scheduled_departures, ts: "2026-11-01 00:00:00+00", lat: 39.5, lon: 2.6}
+          - {source: ctm, entity: stop_1, metric: scheduled_departures, ts: "2026-11-02 00:00:00+00", lat: 39.6000004, lon: 2.7}
+          - {source: aemet, entity: B013X, metric: temperature_2m_mean, ts: "2026-11-02 00:00:00+00", lat: 39.7, lon: 2.9}
+          - {source: aemet, entity: B013X, metric: precipitation_sum, ts: "2026-11-01 00:00:00+00", lat: 39.71, lon: 2.91}
+          - {source: aemet, entity: B013X, metric: precipitation_sum, ts: "2026-11-03 00:00:00+00", lat: null, lon: null}
+          - {source: redata, entity: baleares, metric: demand, ts: "2026-11-03 00:00:00+00", lat: null, lon: null}
+          - {source: ign, entity: ev_1, metric: magnitude, ts: "2026-11-03 00:00:00+00", lat: 39.6, lon: 2.6}
+      - input: ref('stg_silver__entities')
+        rows: []
+    expect:
+      rows:
+        - {source: ctm, entity: stop_1, lat: 39.6, lon: 2.7, n_metrics: 1, last_seen: "2026-11-02 00:00:00+00"}  # rounded to 6 decimals
+        - {source: aemet, entity: B013X, lat: 39.7, lon: 2.9, n_metrics: 2, last_seen: "2026-11-03 00:00:00+00"}
+        - {source: redata, entity: baleares, lat: null, lon: null, n_metrics: 1, last_seen: "2026-11-03 00:00:00+00"}
+
+  - name: pollen_and_dust_days_are_hourly_means_without_suspect_values
+    description: >
+      The day of a point is the mean and the maximum of its hours: olive at 60 grains/m3 for one hour and 0 the next
+      averages 30. A value marked suspect is left out, so 9999 of dust does not make a dust day.
+    model: int_pollen_dust__daily
+    given:
+      - input: ref('stg_open_meteo__observations')
+        rows:
+          - {entity: palma, local_date: "2026-05-01", metric: olive_pollen, value: 60, is_missing: false, is_suspect: false}
+          - {entity: palma, local_date: "2026-05-01", metric: olive_pollen, value: 0, is_missing: false, is_suspect: false}
+          - {entity: palma, local_date: "2026-05-02", metric: dust, value: 30, is_missing: false, is_suspect: false}
+          - {entity: palma, local_date: "2026-05-02", metric: dust, value: 9999, is_missing: false, is_suspect: true}
+          - {entity: palma, local_date: "2026-05-02", metric: temperature_2m, value: 18, is_missing: false, is_suspect: false}
+    expect:
+      rows:
+        - {point: palma, local_date: "2026-05-01", olive_pollen_mean: 30.0, olive_pollen_max: 60.0, dust_mean_ugm3: null, dust_max_ugm3: null}
+        - {point: palma, local_date: "2026-05-02", olive_pollen_mean: null, olive_pollen_max: null, dust_mean_ugm3: 30.0, dust_max_ugm3: 30.0}
+
+  - name: sea_temperature_takes_the_final_value_over_the_preliminary
+    description: >
+      NOAA OISST publishes a preliminary value of each day and, some 16 days later, the final one. A day with both takes
+      the final value and keeps the preliminary next to it; a day with only the preliminary takes it and says so.
+    model: int_sea_temperature__daily
+    config: {meta: {spec: "001/C7"}}
+    given:
+      - input: ref('stg_noaa_oisst__observations')
+        rows:
+          - {entity: palma, ts: "2026-11-01 00:00:00+00", metric: sea_surface_temperature, value: 20.1, is_missing: false, is_suspect: false}
+          - {entity: palma, ts: "2026-11-01 00:00:00+00", metric: sea_surface_temperature_preliminary, value: 20.4, is_missing: false, is_suspect: false}
+          - {entity: palma, ts: "2026-11-20 00:00:00+00", metric: sea_surface_temperature_preliminary, value: 19.2, is_missing: false, is_suspect: false}
+    expect:
+      rows:
+        - {point: palma, day: "2026-11-01", sst_c: 20.1, sst_preliminary_c: 20.4, is_preliminary: false}
+        - {point: palma, day: "2026-11-20", sst_c: 19.2, sst_preliminary_c: 19.2, is_preliminary: true}
+
+  - name: clock_change_day_averages_its_23_or_25_hours
+    description: >
+      The local day of the spring clock change (29 March 2026) has 23 hours and the one of the autumn change
+      (25 October 2026) has 25: each one counts all of them and its mean, minimum and maximum use them all. The values
+      are the hour's position in the day, 0 to 22 and 0 to 24, so the means are 11 and 12.
+    model: int_weather__daily
+    config: {meta: {spec: "001/C8"}}
+    given:
+      - input: ref('stg_open_meteo__observations')
+        format: sql
+        rows: |
+          with hours as (
+              select ts, '2026-03-29'::date as local_date
+              from generate_series('2026-03-28 23:00+00'::timestamptz, '2026-03-29 21:00+00', interval '1 hour') as ts
+              union all
+              select ts, '2026-10-25'::date
+              from generate_series('2026-10-24 22:00+00'::timestamptz, '2026-10-25 22:00+00', interval '1 hour') as ts
+          )
+          select
+              'open_meteo'::text as source, 'palma'::text as entity, 'temperature_2m'::text as metric, ts, local_date,
+              (row_number() over (partition by local_date order by ts) - 1)::double precision as value,
+              '°C'::text as unit, 'ok'::text as quality, null::text as quality_reasons, false as is_missing,
+              false as is_suspect, 39.57::double precision as lat, 2.65::double precision as lon, 'run1'::text as run_id,
+              ts as ingested_at, ts as updated_at
+          from hours
+      - input: ref('stg_socib__observations')
+        rows: []
+      - input: ref('stg_aemet__observations')
+        rows: []
+    expect:
+      rows:
+        - {source: open_meteo, entity: palma, local_date: "2026-03-29", hours_observed: 23, temperature_mean: 11.0, temperature_min: 0.0, temperature_max: 22.0}
+        - {source: open_meteo, entity: palma, local_date: "2026-10-25", hours_observed: 25, temperature_mean: 12.0, temperature_min: 0.0, temperature_max: 24.0}

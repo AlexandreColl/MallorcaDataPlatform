@@ -11,15 +11,15 @@ models:
   - name: stg_silver__entities
     description: Names of the stops and stations, one per source and entity.
     data_tests:
-      - dbt_utils.unique_combination_of_columns:
+      - unique_combination:
           arguments:
-            combination_of_columns: [source, entity]
+            columns: [source, entity]
   - name: stg_silver__routes
     description: Lines of the transit networks with their path, one per source and route.
     data_tests:
-      - dbt_utils.unique_combination_of_columns:
+      - unique_combination:
           arguments:
-            combination_of_columns: [source, route]
+            columns: [source, route]
   - name: stg_silver__corrections
     description: Proposed corrections of station values, with the local day.
     columns:
@@ -90,3 +90,34 @@ models:
           - accepted_values:
               arguments:
                 values: ["running", "success", "failed", "unavailable"]
+
+unit_tests:
+  - name: local_day_of_a_clock_change_has_23_or_25_hours
+    description: >
+      Every staging model takes the local day in Mallorca from the UTC instant (macro staging_observations). On
+      29 March 2026 the clocks go forward at 01:00 UTC, so that day runs from 23:00 UTC of the day before to 21:00 UTC:
+      23 hours. On 25 October they go back, so it runs from 22:00 UTC of the day before to 22:00 UTC: 25 hours. The
+      rows are the last and first hour of each day.
+    model: stg_open_meteo__observations
+    config: {meta: {spec: "001/C8"}}
+    given:
+      - input: source('silver', 'open_meteo')
+        rows:
+          - {source: open_meteo, entity: palma, metric: temperature_2m, ts: "2026-03-28 22:00:00+00", quality: ok}
+          - {source: open_meteo, entity: palma, metric: temperature_2m, ts: "2026-03-28 23:00:00+00", quality: ok}
+          - {source: open_meteo, entity: palma, metric: temperature_2m, ts: "2026-03-29 21:00:00+00", quality: ok}
+          - {source: open_meteo, entity: palma, metric: temperature_2m, ts: "2026-03-29 22:00:00+00", quality: ok}
+          - {source: open_meteo, entity: palma, metric: temperature_2m, ts: "2026-10-24 21:00:00+00", quality: ok}
+          - {source: open_meteo, entity: palma, metric: temperature_2m, ts: "2026-10-24 22:00:00+00", quality: ok}
+          - {source: open_meteo, entity: palma, metric: temperature_2m, ts: "2026-10-25 22:00:00+00", quality: ok}
+          - {source: open_meteo, entity: palma, metric: temperature_2m, ts: "2026-10-25 23:00:00+00", quality: ok}
+    expect:
+      rows:
+        - {ts: "2026-03-28 22:00:00+00", local_date: "2026-03-28"}
+        - {ts: "2026-03-28 23:00:00+00", local_date: "2026-03-29"}
+        - {ts: "2026-03-29 21:00:00+00", local_date: "2026-03-29"}
+        - {ts: "2026-03-29 22:00:00+00", local_date: "2026-03-30"}
+        - {ts: "2026-10-24 21:00:00+00", local_date: "2026-10-24"}
+        - {ts: "2026-10-24 22:00:00+00", local_date: "2026-10-25"}
+        - {ts: "2026-10-25 22:00:00+00", local_date: "2026-10-25"}
+        - {ts: "2026-10-25 23:00:00+00", local_date: "2026-10-26"}

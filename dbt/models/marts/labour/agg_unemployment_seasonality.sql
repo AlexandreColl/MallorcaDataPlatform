@@ -45,12 +45,12 @@ select
     year,
     summer_months::int as summer_months,
     winter_months::int as winter_months,
-    round(summer_mean::numeric, 0)::numeric(10, 0) as summer_mean,
-    round(winter_mean::numeric, 0)::numeric(10, 0) as winter_mean,
+    summer_mean::numeric(10, 0) as summer_mean,
+    winter_mean::numeric(10, 0) as winter_mean,
     lowest::int as lowest_month,
     highest::int as highest_month,
     case
         when summer_months = 4 and winter_months >= 3 and not any_suppressed
-            then round((winter_mean / nullif(summer_mean, 0))::numeric, 3)::numeric(8, 3)
+            then (winter_mean / nullif(summer_mean, 0))::numeric(8, 3)
     end as winter_summer_ratio
 from yearly

@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: sepe_unemployment
 description: SEPE registered unemployment - people registered as unemployed in each municipality of Mallorca per month, by sex and age band and by economic sector, no API key
 entrypoint: connectors.sepe_unemployment.extractor:SepeUnemploymentConnector

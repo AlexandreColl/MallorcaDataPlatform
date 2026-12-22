@@ -51,8 +51,7 @@ island as (
 with_year as (
     select
         *,
-        (extract(year from month) + case when extract(month from month) >= 9 then 1 else 0 end)::integer
-            as hydrological_year
+        {{ hydrological_year("month") }} as hydrological_year
     from island
     where rain_stations > 0 or temperature_stations > 0
 ),
@@ -79,16 +78,16 @@ select
     month,
     hydrological_year,
     rain_stations,
-    round(rain_mm::numeric, 1)::numeric(7, 1) as rain_mm,
-    round(rain_same_month_mean_mm::numeric, 1)::numeric(7, 1) as rain_same_month_mean_mm,
-    round((rain_mm / nullif(rain_same_month_mean_mm, 0) - 1)::numeric, 3)::numeric(8, 3) as rain_anomaly,
-    round(rain_hydrological_year_mm::numeric, 1)::numeric(7, 1) as rain_hydrological_year_mm,
-    round(rain_hydrological_year_mean_mm::numeric, 1)::numeric(7, 1) as rain_hydrological_year_mean_mm,
-    round(wet_days::numeric, 1)::numeric(4, 1) as wet_days,
+    rain_mm::numeric(7, 1) as rain_mm,
+    rain_same_month_mean_mm::numeric(7, 1) as rain_same_month_mean_mm,
+    (rain_mm / nullif(rain_same_month_mean_mm, 0) - 1)::numeric(8, 3) as rain_anomaly,
+    rain_hydrological_year_mm::numeric(7, 1) as rain_hydrological_year_mm,
+    rain_hydrological_year_mean_mm::numeric(7, 1) as rain_hydrological_year_mean_mm,
+    wet_days::numeric(4, 1) as wet_days,
     temperature_stations,
-    round(temperature_mean_c::numeric, 2)::numeric(5, 2) as temperature_mean_c,
-    round((temperature_mean_c - temperature_same_month_mean_c)::numeric, 2)::numeric(5, 2) as temperature_anomaly_c,
+    temperature_mean_c::numeric(5, 2) as temperature_mean_c,
+    (temperature_mean_c - temperature_same_month_mean_c)::numeric(5, 2) as temperature_anomaly_c,
     temperature_max_c,
-    round(hot_days::numeric, 1)::numeric(4, 1) as hot_days,
+    hot_days::numeric(4, 1) as hot_days,
     same_month_years
 from climatology

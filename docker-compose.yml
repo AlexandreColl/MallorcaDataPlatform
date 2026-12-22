@@ -16,8 +16,6 @@ x-platform-env: &platform-env
   WAREHOUSE_DB: ${WAREHOUSE_DB:-warehouse}
   WAREHOUSE_USER: ${WAREHOUSE_USER:-warehouse}
   WAREHOUSE_PASSWORD: ${WAREHOUSE_PASSWORD:-warehouse}
-  OPENAQ_API_KEY: ${OPENAQ_API_KEY:-}
-  AQICN_TOKEN: ${AQICN_TOKEN:-}
   AEMET_API_KEY: ${AEMET_API_KEY:-}
 
 x-airflow-common: &airflow-common
@@ -43,6 +41,8 @@ x-airflow-common: &airflow-common
     MDP_SCHEDULE: ${MDP_SCHEDULE:-@daily}
     # Empty: every poll_every of the live connectors (5 min); none turns the live poller off.
     MDP_LIVE_SCHEDULE: ${MDP_LIVE_SCHEDULE:-}
+    # The branch the platform runs. Empty: any (core.cli check-checkout, specs/002).
+    MDP_DEPLOY_BRANCH: ${MDP_DEPLOY_BRANCH:-}
     # Optional lineage (OpenLineage): with OPENLINEAGE_URL set, every task and dbt model sends its run and datasets.
     OPENLINEAGE_URL: ${OPENLINEAGE_URL:-}
     OPENLINEAGE_NAMESPACE: mallorca-data-platform

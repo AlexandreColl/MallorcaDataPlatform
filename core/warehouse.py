@@ -11,14 +11,14 @@ from typing import TYPE_CHECKING, Literal, get_args
 import psycopg
 from psycopg import sql
 
-from core.models import COMPARED, KEY
+from core.models import COMPARED, KEY, TimeWindow
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from datetime import date
 
     from core.config import Settings
-    from core.models import Entity, Route, TimeWindow
+    from core.models import Entity, Route
     from core.quality.rules import RuleResult
 
 DDL_PATH = Path(__file__).parent / "sql" / "warehouse.sql"
@@ -74,6 +74,24 @@ class Warehouse:
         with self.connect() as conn:
             conn.execute("SELECT pg_advisory_xact_lock(7302)")
             conn.execute(DDL_PATH.read_text(encoding="utf-8"))
+
+    def drop_schemas(self) -> None:
+        """Drop every schema with what it holds, dbt's included. Only in a development database: one named ``*_dev``.
+
+        Raises:
+            ValueError: in any other database, so the platform's warehouse can never be emptied by mistake.
+        """
+        name = self.settings.warehouse_db
+        if not name.endswith("_dev"):
+            msg = f"{name} is not a development database: only one whose name ends in _dev can be emptied"
+            raise ValueError(msg)
+        with self.connect() as conn:
+            schemas = conn.execute(
+                "SELECT nspname FROM pg_namespace"
+                " WHERE nspname NOT LIKE 'pg\\_%' AND nspname NOT IN ('information_schema', 'public')"
+            ).fetchall()
+            for (schema,) in schemas:
+                conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
 
     @contextmanager
     def lock(self, key: int) -> Iterator[None]:
@@ -275,6 +293,24 @@ class Warehouse:
             ).fetchone()
         return row[0] if row else None
 
+    def loaded_windows(self, run_id: str, sources: list[str]) -> dict[str, TimeWindow]:
+        """The days each source loaded in run ``run_id``, with the recovery runs it started (``<run_id>_<day>``).
+
+        One window per source, from the first day it loaded to the last one. A source that loaded nothing in the run
+        (down, failed, nothing missing) is left out.
+        """
+        with self.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT source, min(window_start), max(window_end) FROM ops.ingestion_runs
+                 WHERE status = 'success' AND source = ANY(%s)
+                   AND (run_id = %s OR starts_with(run_id, %s || '_'))
+                 GROUP BY source
+                """,
+                (sources, run_id, run_id),
+            ).fetchall()
+        return {source: TimeWindow(start, end) for source, start, end in rows}
+
     def missing_days(self, source: str, region: str, window: TimeWindow) -> list[date]:
         """Days of ``window`` that no successful run of ``source`` for ``region`` has covered yet, oldest first.
 
@@ -299,7 +335,7 @@ class Warehouse:
         return [row[0] for row in rows]
 
     def start_run(self, run_id: str, source: str, region: str, window: TimeWindow) -> None:
-        """Register a run as ``running`` (a retry of the same run resets it).
+        """Register a run as ``running`` (a retry of the same run resets it, window included).
 
         An earlier run of the source still ``running`` after :data:`ABANDONED_AFTER` was interrupted (the computer
         was turned off, the worker killed) and nothing will finish it: it is closed as ``failed`` first, so the run
@@ -320,7 +356,9 @@ class Warehouse:
                     (run_id, source, region, window_start, window_end, status)
                 VALUES (%s, %s, %s, %s, %s, 'running')
                 ON CONFLICT (run_id, source) DO UPDATE
-                   SET status = 'running', started_at = now(), finished_at = NULL, error = NULL
+                   SET region = excluded.region, window_start = excluded.window_start,
+                       window_end = excluded.window_end, status = 'running', started_at = now(),
+                       finished_at = NULL, error = NULL
                 """,
                 (run_id, source, region, window.start, window.end),
             )

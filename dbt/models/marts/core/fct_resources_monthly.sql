@@ -71,20 +71,16 @@ climatology as (
 
 select
     month,
-    (extract(year from month) + case when extract(month from month) >= 9 then 1 else 0 end)::integer
-        as hydrological_year,
+    {{ hydrological_year("month") }} as hydrological_year,
     international_tourists,
-    round((international_tourists / nullif(tourists_same_month_mean, 0) - 1)::numeric, 3)::numeric(8, 3)
-        as tourists_anomaly,
+    (international_tourists / nullif(tourists_same_month_mean, 0) - 1)::numeric(8, 3) as tourists_anomaly,
     international_spending_eur,
     airport_passengers,
     cruise_passengers,
-    round((cruise_passengers / nullif(cruise_same_month_mean, 0) - 1)::numeric, 3)::numeric(8, 3)
-        as cruise_passengers_anomaly,
+    (cruise_passengers / nullif(cruise_same_month_mean, 0) - 1)::numeric(8, 3) as cruise_passengers_anomaly,
     hotel_bed_occupancy_pct,
-    round(electricity_demand_gwh::numeric, 1)::numeric(8, 1) as electricity_demand_gwh,
-    round((electricity_demand_gwh / nullif(demand_same_month_mean, 0) - 1)::numeric, 3)::numeric(8, 3)
-        as electricity_demand_anomaly,
+    electricity_demand_gwh::numeric(8, 1) as electricity_demand_gwh,
+    (electricity_demand_gwh / nullif(demand_same_month_mean, 0) - 1)::numeric(8, 3) as electricity_demand_anomaly,
     reserves_pct,
     reserves_change_1m_pts,
     reserves_anomaly_pts,

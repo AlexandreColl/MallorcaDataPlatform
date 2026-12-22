@@ -43,6 +43,13 @@ describe("airLayers", () => {
     expect(stations?.points[0]).toMatchObject({ color: "#ff5050", popup: ["Bellver", "Mala", "NO₂ 10 · O₃ 50 · PM10 12 µg/m³"] });
     expect(model?.points).toHaveLength(1);
   });
+
+  it("lists in the popup the pollutants the location measures", () => {
+    const [stations, model] = airLayers([air({ pm2_5: 6, so2: 3 }), air({ source: "open_meteo", pm2_5: 4, so2: null })]);
+
+    expect(stations?.points[0]?.popup[2]).toBe("NO₂ 10 · O₃ 50 · PM10 12 · PM2.5 6 · SO₂ 3 µg/m³");
+    expect(model?.points[0]?.popup[2]).toBe("NO₂ 10 · O₃ 50 · PM10 12 · PM2.5 4 µg/m³");
+  });
 });
 
 describe("texts", () => {

@@ -1,8 +1,8 @@
-"""The TypeScript types of the web, generated from the OpenAPI schema of the API.
+"""The TypeScript types of the web, generated from the contract of the API (``api/openapi.json``, api/contract.py).
 
-``python -m api.typescript`` writes ``web/src/api.gen.ts`` (``make web-types``), and a test fails when the committed
-file is not what the API serves: a field added, renamed or retyped in ``api/schemas.py`` reaches the web's type check
-instead of a page that breaks in the browser.
+``python -m api.typescript`` writes ``web/src/api.gen.ts`` (``make contracts`` writes the contract and then this),
+and a test fails when the committed file is not what the contract says: a field added, renamed or retyped in
+``api/schemas.py`` reaches the web's type check instead of a page that breaks in the browser.
 
 It covers the JSON Schema that pydantic writes for these models (objects, ``$ref``, ``anyOf``, ``enum``, ``const``
 and arrays). A general tool (openapi-typescript) would be one more dependency, and it does not support the
@@ -13,17 +13,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from api.main import create_app
-from api.settings import Settings
-
-if TYPE_CHECKING:
-    from collections.abc import Iterator
+from api import contract
 
 OUTPUT = Path(__file__).parent.parent / "web" / "src" / "api.gen.ts"
 HEADER = """\
-// Generated from the OpenAPI schema of the API by `make web-types` (api/typescript.py). Do not edit by hand.
+// Generated from the contract of the API (api/openapi.json) by `make contracts`. Do not edit by hand.
 """
 # Generic envelopes: the web declares its own Page<T>.
 SKIPPED = ("Page_", "Error", "ErrorResponse")
@@ -31,25 +27,9 @@ SKIPPED = ("Page_", "Error", "ErrorResponse")
 Schema = dict[str, Any]
 
 
-class _NoDatabase:
-    """The database of an app built only to read its OpenAPI document: no query ever runs."""
-
-    def fetch_all(self, sql: str, params: object = None) -> list[dict[str, Any]]:  # noqa: ARG002 - the protocol
-        msg = "no database: the app is built only for its schema"
-        raise RuntimeError(msg)
-
-    def stream(self, sql: str, params: object = None) -> Iterator[dict[str, Any]]:  # noqa: ARG002 - the protocol
-        msg = "no database: the app is built only for its schema"
-        raise RuntimeError(msg)
-
-    def ping(self) -> bool:
-        return False
-
-
 def schemas() -> dict[str, Schema]:
-    """The response models of the API, by name, as its OpenAPI document describes them."""
-    spec = create_app(Settings(), database=_NoDatabase()).openapi()
-    return spec["components"]["schemas"]
+    """The response models of the API, by name, as its committed contract describes them."""
+    return contract.committed()["components"]["schemas"]
 
 
 SIMPLE = {

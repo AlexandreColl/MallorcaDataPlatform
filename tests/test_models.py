@@ -104,6 +104,21 @@ def test_catch_up_is_capped_and_never_shrinks_the_window():
     assert window.catch_up(date(2026, 1, 1), limit_days=2) == window  # requested 4 days > limit: unchanged
 
 
+@pytest.mark.parametrize(
+    ("other", "expected"),
+    [
+        (TimeWindow(date(2026, 10, 25), date(2026, 10, 26)), TimeWindow(date(2026, 10, 20), date(2026, 10, 26))),
+        (TimeWindow(date(2026, 7, 1), date(2026, 7, 3)), TimeWindow(date(2026, 7, 1), date(2026, 10, 23))),  # a gap
+        (TimeWindow(date(2026, 10, 21), date(2026, 10, 22)), TimeWindow(date(2026, 10, 20), date(2026, 10, 23))),
+    ],
+)
+def test_span_covers_both_windows_and_the_days_between(other, expected):
+    window = TimeWindow(date(2026, 10, 20), date(2026, 10, 23))
+
+    assert window.span(other) == expected
+    assert other.span(window) == expected
+
+
 def test_mallorca_region_is_available():
     assert "mallorca" in available_regions()
     region = load_region("mallorca")

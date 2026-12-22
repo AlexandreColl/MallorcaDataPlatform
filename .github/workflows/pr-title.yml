@@ -17,8 +17,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          # Leading emoji, then type(scope): subject
-          headerPattern: '^\S+ (\w*)(?:\(([\w$.\-*/ ]*)\))?: (.*)$'
+          # Leading emoji, then type(scope): subject; a `!` before the colon declares a breaking change
+          headerPattern: '^\S+ (\w*)(?:\(([\w$.\-*/ ]*)\))?!?: (.*)$'
           headerPatternCorrespondence: type, scope, subject
           types: |
             feat

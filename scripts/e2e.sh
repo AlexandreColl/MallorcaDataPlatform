@@ -6,13 +6,21 @@ set -euo pipefail
 
 COMPOSE=${COMPOSE:-docker compose}
 DAG_ID=mallorca_pipeline
-CONNECTORS='"open_meteo", "open_meteo_marine", "redata", "socib", "redmar", "noaa_oisst", "ign", "emt_palma", "ctm", "dataestur", "water_reserves", "eea_air_quality", "ine_population", "ine_tourist_housing", "sepe_unemployment", "nayade", "ibestat_iph"'
+CONNECTORS="open_meteo open_meteo_marine redata socib redmar noaa_oisst ign emt_palma ctm dataestur water_reserves
+  eea_air_quality ine_population ine_tourist_housing sepe_unemployment nayade ibestat_iph"
 # AEMET needs an API key: it joins the E2E only when .env has one (in CI, the AEMET_API_KEY repository secret).
-if grep -Eq '^AEMET_API_KEY=.+' .env 2>/dev/null; then CONNECTORS+=', "aemet", "aemet_warnings"'; fi
+if grep -Eq '^AEMET_API_KEY=.+' .env 2>/dev/null; then CONNECTORS+=" aemet aemet_warnings"; fi
+# Connectors whose source refuses this machine (e2e.yml: NOAA blocks the GitHub runners). Space-separated.
+SKIP_CONNECTORS=${SKIP_CONNECTORS:-}
+connectors_json=""
+for connector in $CONNECTORS; do
+  if [[ " $SKIP_CONNECTORS " == *" $connector "* ]]; then echo "skipping $connector (SKIP_CONNECTORS)"; continue; fi
+  connectors_json+="${connectors_json:+, }\"$connector\""
+done
 # only_missing false: the second run must load the same window again, to prove it duplicates nothing.
-CONF=${CONF:-"{\"connectors\": [$CONNECTORS], \"days\": 1, \"region\": \"mallorca\", \"only_missing\": false}"}
-# Per DAG run. 19 connectors take ~15 min on a CI runner, plus a few more when an upstream is down and its task
-# spends its retries and backoff before it is skipped as unavailable (NOAA's ERDDAP, unreachable from the runner).
+CONF=${CONF:-"{\"connectors\": [$connectors_json], \"days\": 1, \"region\": \"mallorca\", \"only_missing\": false}"}
+# Per DAG run. 18 connectors take ~15 min on a CI runner, plus a few more when an upstream is down and its task
+# spends its retries and backoff before it is skipped as unavailable.
 TIMEOUT=${TIMEOUT:-1500}
 # Connectors with `frequency: event`: a 1-day window usually has no events, so they must succeed, not load rows.
 EVENT_SOURCES=${EVENT_SOURCES:-ign aemet_warnings}
@@ -68,7 +76,11 @@ run_dag() {
     echo "  $run_id: ${state:-queued}"
     case "$state" in
       success) return 0 ;;
-      failed) echo "DAG run $run_id failed"; return 1 ;;
+      failed)
+        # The watcher task fails the run when any task failed: say which ones, and what each connector recorded.
+        echo "DAG run $run_id failed in: $(sql airflow "select string_agg(distinct task_id, ' ') from task_instance where dag_id='$DAG_ID' and run_id='$run_id' and state='failed'")"
+        check_runs "$run_id" || true
+        return 1 ;;
     esac
     sleep 10
   done
@@ -76,7 +88,6 @@ run_dag() {
 }
 
 suffix=$(date +%s)
-run_dag "e2e_first_$suffix"
 sources=$(grep -o '"connectors": *\[[^]]*\]' <<<"$CONF" | grep -o '"[a-z_]*"' | tr -d '"' | grep -v connectors)
 
 # A connector may fail only because its upstream API is down (connection errors, timeouts, 5xx) or has stopped
@@ -106,14 +117,13 @@ check_runs() {
   [[ -n "$succeeded" ]] || { echo "no connector succeeded in $run_id"; return 1; }
 }
 
+run_dag "e2e_first_$suffix"
 check_runs "e2e_first_$suffix"
 first_ok=$succeeded
 
-# Detection and corrections run with ALL_DONE after the ingestion: their own failure would not fail the DAG run.
-for task in detect_anomalies correct_values; do
-  state=$(sql airflow "select state from task_instance where dag_id='$DAG_ID' and run_id='e2e_first_$suffix' and task_id='$task'")
-  [[ "$state" == success ]] || { echo "task $task: ${state:-missing}"; false; }
-done
+# dbt records its own builds, which the Grafana alerts read: this one was complete and without failures.
+dbt_run=$(sql warehouse "select full_build and succeeded from ops.dbt_runs order by finished_at desc limit 1")
+[[ "$dbt_run" == t ]] || { echo "ops.dbt_runs: last build complete and correct = ${dbt_run:-no row}"; false; }
 # One day of data is too little for most detectors to flag anything: the count is shown, not required.
 echo "anomalies by detector: $(sql warehouse "select coalesce(string_agg(detector || '=' || n, ' '), 'none') from (select detector, count(*) as n from silver.anomalies group by 1 order by 1) as a")"
 gold_1=$(sql warehouse "select count(*) from gold.fct_observations")

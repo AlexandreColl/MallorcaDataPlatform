@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: dataestur
 description: Dataestur (SEGITTUR) - monthly Balearic tourism, international arrivals and spending, hotel occupancy, Palma airport passengers and cruise passengers of the Balearic port authority, no API key
 entrypoint: connectors.dataestur.extractor:DataesturConnector

@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: ine_population
 description: INE municipal register (padrón continuo) - population of each municipality of Mallorca on 1 January, by sex, no API key
 entrypoint: connectors.ine_population.extractor:InePopulationConnector

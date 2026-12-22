@@ -11,6 +11,7 @@ import requests
 
 import core.pipeline
 from core.connectors import registry
+from core.connectors.live import NoSnapshotsError
 from core.models import Location, Region, TimeWindow
 from core.pipeline import (
     NoObservationsError,
@@ -229,6 +230,29 @@ def test_a_failed_recovery_stops_before_the_window(monkeypatch):
     # The next run resumes from the last successful load, so nothing is skipped.
     with pytest.raises(ConnectionError):
         run_connector("redata", 1, run_id="r1")
+
+
+def test_a_recovery_goes_past_days_the_live_poller_kept_nothing_for(monkeypatch):
+    # Stopping there would fail every later run on the same days, and none of them could load them (ADR 0026).
+    loaded = []
+    oldest = REDATA_END - timedelta(days=199)
+
+    def load_window(connector, region, window, run_id, warehouse):
+        if window.start == oldest:  # the computer was off
+            msg = "no snapshot"
+            raise NoSnapshotsError(msg)
+        loaded.append(window)
+        return core.pipeline.RunSummary(run_id, connector.name, region.name, str(window.start), str(window.end),
+                                        1, 0, 0, 0)  # fmt: skip
+
+    monkeypatch.setattr(core.pipeline, "Warehouse", _BehindWarehouse)
+    monkeypatch.setattr(core.pipeline, "_load_window", load_window)
+
+    summary = run_connector("redata", 1, run_id="r1")
+
+    older, main = loaded
+    assert (older.n_days, main.n_days) == (16, 92)  # the second chunk and the window
+    assert summary.recovered_days == 16  # the 92 days without snapshots are not recovered
 
 
 # --- a source that is down is recorded apart from a failure of ours -------------------------------------------------

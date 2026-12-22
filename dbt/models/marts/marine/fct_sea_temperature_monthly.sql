@@ -27,10 +27,10 @@ select
     p.month,
     count(*) as points,
     max(p.days_reported) as days_reported,
-    round(avg(p.sst_mean_c)::numeric, 2)::numeric(5, 2) as sst_mean_c,
-    round(avg(p.sst_climatology_c)::numeric, 2)::numeric(5, 2) as sst_climatology_c,
-    round(avg(p.sst_mean_c - p.sst_climatology_c)::numeric, 2)::numeric(5, 2) as sst_anomaly_c,
-    round(avg(p.heatwave_days)::numeric, 1)::numeric(4, 1) as heatwave_days,
+    avg(p.sst_mean_c)::numeric(5, 2) as sst_mean_c,
+    avg(p.sst_climatology_c)::numeric(5, 2) as sst_climatology_c,
+    avg(p.sst_mean_c - p.sst_climatology_c)::numeric(5, 2) as sst_anomaly_c,
+    avg(p.heatwave_days)::numeric(4, 1) as heatwave_days,
     max(a.days_with_heatwave) as days_with_heatwave,
     bool_or(p.has_preliminary_days) as has_preliminary_days
 from points_month as p

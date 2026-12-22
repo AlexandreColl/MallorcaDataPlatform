@@ -18,7 +18,11 @@ connectors/<nombre>/
     └── test_<nombre>.py  # reproduce las grabaciones y comprueba que cada valor encaja con el YAML
 ```
 
-4. `connector.yaml`: el campo `name` debe coincidir con la carpeta. `frequency` alimenta la regla de
+4. `connector.yaml`: su primera línea apunta a `connectors/connector.schema.json`, así que un editor con un servidor
+   de YAML (la extensión YAML de VS Code, JetBrains) lo valida y completa mientras se escribe. Una clave que el
+   esquema no conoce es un error al cargar el conector, con la clave correcta sugerida: antes se ignoraba en silencio.
+   El esquema sale de `ConnectorConfig` y `MetricSpec` (`core/connectors/base.py`); si añades una clave del núcleo,
+   ejecuta `make contracts`. El campo `name` debe coincidir con la carpeta. `frequency` alimenta la regla de
    huecos (`1h`, `1d`…); si los datasets tienen granularidades distintas, cada uno puede declarar la suya
    (`datasets.<x>.frequency`, ver `connectors/redata`). `catch_up_days` (por defecto `max_days`) limita cuánto se
    alarga una ventana para recuperar días de ejecuciones fallidas; bájalo si la fuente no guarda tanto histórico
@@ -68,8 +72,11 @@ connectors/<nombre>/
    datos y la ficha de gobierno, que incluye el dueño, la licencia, el acceso, los datos personales y el SLA
    ([data-governance.md](data-governance.md) dice cómo fijarlo). Los tests de dbt fallan si una fuente de silver no
    tiene fila o si a su ficha le falta un campo.
-8. Probar de punta a punta: `make run CONNECTORS=<nombre> DAYS=1` y mirar Grafana.
+8. Probar la rama con la API real, sin tocar los datos de la plataforma: `make dev-db`,
+   `make dev-run CONNECTORS=<nombre> DAYS=1` y `make dev-dbt`. Los marts se miran con `psql` en `warehouse_dev`
+   ([git-workflow.md](git-workflow.md#probar-una-rama)).
 9. Sección en el README, entrada en `CHANGELOG.md` → PR `✨ feat(connector): add <nombre>`.
+10. Después del merge, en el checkout de la pila: `git pull`, `make run CONNECTORS=<nombre> DAYS=1` y mirar Grafana.
 
 No hace falta tocar el núcleo, el DAG ni dbt: el registro descubre el conector, el DAG lo ofrece como
 parámetro y los modelos gold lo incluyen automáticamente.

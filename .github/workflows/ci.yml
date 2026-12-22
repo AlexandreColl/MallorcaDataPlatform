@@ -22,7 +22,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: scripts/ci/retry.sh pip install ruff==0.17.4
+      # The versions of the tools are written once, in requirements/dev.txt.
+      - run: scripts/ci/retry.sh pip install $(grep -oE '^ruff==[0-9.]+' requirements/dev.txt)
       - run: ruff check --no-fix --output-format=github .
       - run: ruff format --check .
       # Databricks serverless runs Python 3.12 (every environment version from 3 to 6): the code the job shares with
@@ -50,6 +51,47 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # The contract of the API (api/openapi.json) against the one of the base branch: a breaking change fails unless the
+  # title declares it with the `!` of Conventional Commits (docs/git-workflow.md). The pinned oasdiff binary, checked
+  # against its checksum, rather than its action, which uploads the specs to oasdiff.com by default.
+  api-contract:
+    name: API contract (breaking changes)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    env:
+      OASDIFF_VERSION: "1.42.0"
+      OASDIFF_SHA256: 38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: oasdiff
+        run: |
+          scripts/ci/retry.sh curl -fsSL -o "$RUNNER_TEMP/oasdiff.tar.gz" \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          echo "${OASDIFF_SHA256}  $RUNNER_TEMP/oasdiff.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/oasdiff.tar.gz" -C "$RUNNER_TEMP" oasdiff
+      - name: Breaking changes against the base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          base="$RUNNER_TEMP/base.json"
+          if git cat-file -e "origin/$BASE_REF:api/openapi.json" 2>/dev/null; then
+            git show "origin/$BASE_REF:api/openapi.json" > "$base"
+          else
+            echo "origin/$BASE_REF has no api/openapi.json yet: the contract is compared with itself."
+            cp api/openapi.json "$base"
+          fi
+          fail=(--fail-on ERR)
+          if [[ "$TITLE" =~ ^[^:]*!: ]]; then
+            echo "The title declares a breaking change: changes are reported, not failed."
+            fail=()
+          fi
+          # The report in the job summary, then the annotations on the changed lines, which decide the outcome.
+          "$RUNNER_TEMP/oasdiff" breaking "$base" api/openapi.json --format text | tee -a "$GITHUB_STEP_SUMMARY"
+          "$RUNNER_TEMP/oasdiff" breaking "$base" api/openapi.json --format githubactions "${fail[@]}"
 
   terraform:
     name: Terraform (mocked AWS)
@@ -107,8 +149,15 @@ jobs:
           distribution: temurin
           java-version: "17"
       # The two Delta Lake jars of the image (DELTA_VERSION in docker/airflow/Dockerfile), for the test SparkSession.
-      # Spark's own download (Ivy) is refused by Maven Central from the runners.
+      # Spark's own download (Ivy) is refused by Maven Central from the runners, and curl gets a 429 now and then:
+      # the jars are cached and only downloaded when the Dockerfile changes.
+      - uses: actions/cache@v6
+        id: delta-jars
+        with:
+          path: ~/spark-jars
+          key: delta-jars-${{ hashFiles('docker/airflow/Dockerfile') }}
       - name: Delta Lake jars
+        if: steps.delta-jars.outputs.cache-hit != 'true'
         run: |
           version=$(sed -n 's/^ARG DELTA_VERSION=//p' docker/airflow/Dockerfile)
           mkdir -p ~/spark-jars
@@ -117,6 +166,7 @@ jobs:
             "https://repo1.maven.org/maven2/io/delta/delta-spark_4.2_2.13/${version}/delta-spark_4.2_2.13-${version}.jar"
           $get -o ~/spark-jars/delta-storage.jar \
             "https://repo1.maven.org/maven2/io/delta/delta-storage/${version}/delta-storage-${version}.jar"
+      - run: >-
           echo "SPARK_EXTRA_JARS=$HOME/spark-jars/delta-spark.jar,$HOME/spark-jars/delta-storage.jar" >> "$GITHUB_ENV"
       - run: scripts/ci/retry.sh pip install -r requirements/dev.txt
       # The annotations ruff requires are checked too: core and api, with the libraries of the tests installed.
@@ -162,6 +212,7 @@ jobs:
       WAREHOUSE_USER: warehouse
       WAREHOUSE_PASSWORD: warehouse
       WAREHOUSE_DB: warehouse
+      DBT_TARGET: prod  # the target that reads WAREHOUSE_DB: the default one is for development
       PGPASSWORD: warehouse
     steps:
       - uses: actions/checkout@v7
@@ -181,25 +232,13 @@ jobs:
       - name: sqlfluff
         working-directory: dbt
         run: sqlfluff lint models --format github-annotation-native
-      # Slim CI: a pull request only builds what it changed (state:modified) plus its children, compared with the
-      # manifest of develop published by dbt-docs.yml. The warehouse is empty, so `@` also builds every parent of
-      # those children: a test of a child (a relationship to another model) needs all of its parents to exist.
-      # Without that manifest (first run, expired artifact) or outside pull requests, everything is built.
+      # Slim CI: a pull request only builds what it changed, its children and their parents. Outside pull requests,
+      # everything is built.
       - name: Manifest of develop (slim CI)
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow dbt-docs.yml --branch develop --status success \
-            --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)  # no workflow run yet: full build
-          if [ -n "$run_id" ] && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name dbt-manifest --dir dbt/state; then
-            # cautious: a test runs only when every model it reads was built (a relationships test against a model
-            # outside the selection would query a table that does not exist on the empty warehouse).
-            echo "DBT_SELECTION=--select @state:modified --state state --indirect-selection cautious" >> "$GITHUB_ENV"
-            echo "Slim CI against develop (run $run_id)"
-          else
-            echo "No manifest of develop: full build"
-          fi
+        run: scripts/ci/dbt-slim-ci.sh
       - name: dbt build
         working-directory: dbt
         run: dbt build --profiles-dir . $DBT_SELECTION
@@ -216,13 +255,74 @@ jobs:
           API_DB_PASSWORD: warehouse
         run: |
           (cd dbt && dbt build --profiles-dir . --select +exposure:rest_api --indirect-selection cautious)
-          scripts/ci/retry.sh pip install -r requirements/api.txt pytest==9.2.0 httpx2==2.16.0
+          scripts/ci/retry.sh pip install -r requirements/api.txt $(grep -oE '^(pytest|httpx2)==[0-9.]+' requirements/dev.txt)
           pytest -q api/tests/test_integration.py
-      # The pipeline's writes (the upsert behind idempotent reruns, run tracking) against the same Postgres.
-      - name: Warehouse writes against Postgres
+      # The pipeline's writes (the upsert behind idempotent reruns, run tracking) against the same Postgres, the SQL of
+      # the Grafana alerts against the tables and marts they read, the recording of the dbt sample and `dev-db`.
+      - name: Warehouse writes and alert queries against Postgres
         env:
           WAREHOUSE_INTEGRATION: "1"
-        run: pytest -q tests/test_warehouse.py
+        run: pytest -q tests/test_warehouse.py tests/test_alerting.py tests/test_dbt_sample.py tests/test_environments.py
+
+  # The same build on real rows: the recorded sample of dbt/sample (specs/001), so the data tests and the logic of the
+  # marts see data in every pull request, not only in production. The job is a development environment (specs/002):
+  # the database, the load and the target of `make dev-db` and `make dev-dbt`.
+  dbt-sample:
+    name: dbt build (sample)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10  # specs/001 C14: past 10 minutes, the sample is trimmed
+    permissions:
+      contents: read
+      actions: read  # download the develop manifest for slim CI
+    services:
+      postgres:
+        image: postgres:18.6-alpine
+        env:
+          POSTGRES_USER: warehouse
+          POSTGRES_PASSWORD: warehouse
+          POSTGRES_DB: warehouse_dev
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U warehouse"
+          --health-interval 5s --health-retries 20
+    env:
+      WAREHOUSE_HOST: localhost
+      WAREHOUSE_PORT: "5432"
+      WAREHOUSE_USER: warehouse
+      WAREHOUSE_PASSWORD: warehouse
+      WAREHOUSE_DB: warehouse_dev  # dbt's default target, dev, builds in it
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: |
+            requirements/dbt.txt
+            requirements/dev.txt
+      - run: >-
+          scripts/ci/retry.sh pip install -r requirements/dbt.txt
+          $(grep -oE '^(pytest|psycopg\[binary\])==[0-9.]+' requirements/dev.txt)
+      - name: Load the sample
+        run: python -m core.cli dev-db
+      - name: dbt deps
+        working-directory: dbt
+        run: dbt deps
+      - name: Manifest of develop (slim CI)
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/dbt-slim-ci.sh
+      - name: dbt build
+        working-directory: dbt
+        run: dbt build --profiles-dir . $DBT_SELECTION
+      # A mart without rows fails the job, unless its YAML says why it may be empty (meta: may_be_empty). Then the
+      # sample is built again in two batches, in a database of its own: the incremental models must end as a build
+      # from scratch, and the snapshot of locations with one current version per location.
+      - name: No empty mart, and two batches give a build from scratch
+        env:
+          SAMPLE_BUILD: "1"
+        run: pytest -q tests/test_dbt_sample.py
 
   compose:
     name: Docker compose config + image build

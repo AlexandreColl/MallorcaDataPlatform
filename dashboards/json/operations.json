@@ -549,7 +549,7 @@
         "x": 0,
         "y": 13
       },
-      "description": "Reglas de alerta de Grafana (carpeta Mallorca Data Platform, provisionadas desde dashboards/provisioning/alerting): ingesta fallida, fuente sin ejecución correcta en 36 h y regla de calidad que pasa de verde a rojo. Se evalúan cada 5 minutos.",
+      "description": "Reglas de alerta de Grafana (carpeta Mallorca Data Platform, provisionadas desde dashboards/provisioning/alerting): ingesta fallida, fuente sin ejecución correcta en 36 h, fuente fuera de su SLA, regla de calidad que pasa de verde a rojo, build de dbt fallido, test de dbt en aviso y gold sin reconstruir en 36 h. Se evalúan cada 5 minutos.",
       "options": {
         "viewMode": "list",
         "groupMode": "default",

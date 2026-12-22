@@ -31,7 +31,7 @@ written in Spanish; this page is the English overview.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/architecture-dark.svg">
-  <img alt="Architecture: 19 open sources enter through Python connectors into bronze (MinIO); PySpark normalises them into silver (Delta Lake and Postgres); Python flags anomalies and proposes corrections; dbt builds gold in Postgres; the API, the web front end and Grafana serve it. Airflow orchestrates every step." src="docs/img/architecture.svg">
+  <img alt="Architecture: 21 open sources enter through Python connectors into bronze (MinIO); PySpark normalises them into silver (Delta Lake and Postgres); Python flags anomalies and proposes corrections; dbt builds gold in Postgres; the API, the web front end and Grafana serve it. Airflow orchestrates every step." src="docs/img/architecture.svg">
 </picture>
 
 The diagram is generated with `node scripts/architecture/diagram.mjs` (light and dark versions, Simple Icons logos).
@@ -100,6 +100,11 @@ make backfill CONNECTORS=aemet START=2016-09-01 END=2026-10-25  # history, one r
 | Marquez (optional) | http://localhost:3001 | OpenLineage lineage, with `COMPOSE_PROFILES=lineage` ([below](#lineage-with-openlineage)) |
 
 Other commands: `make help`.
+
+**To change the code, use another clone.** The stack runs the checkout it mounts. A branch is tested from its own with
+`make dev-db`, `make dev-run` and `make dev-dbt`, which write in a development database and buckets. With
+`MDP_DEPLOY_BRANCH=develop` in `.env`, the platform refuses to run any other branch
+([details, in Spanish](docs/git-workflow.md#dónde-se-ejecuta-cada-rama)).
 
 **Restarting the computer neither loses nor repeats anything.** Postgres, MinIO, Grafana and the logs live in Docker
 volumes (`make down` keeps them; only `make clean` deletes them). The DAG runs by itself every day
@@ -535,8 +540,9 @@ improbable: possible values that do not fit their own series. They only **flag**
 - **`vote`**: the platform's answer. It joins the seasonal residual and the forest, which fail on different things
   (`min_votes: 1`; with 2 only what both flag remains). Its score is the number of votes.
 - The DAG's `detect_anomalies` task runs after ingestion, even if a source failed. Each run rescores at least the
-  last `rescore_days` (14) and replaces its result: data that arrives late (AEMET) or is recovered is judged with its
-  neighbours, and the task is idempotent.
+  last `rescore_days` (14) and, further back, the days each source loaded in that run: a recovered gap, NOAA's final
+  product (16 days later) or Ibestat's index (three months later). It replaces its result, so data that arrives late
+  is judged with its neighbours, and the task is idempotent.
 - Configuration in [config/anomaly.yaml](config/anomaly.yaml): each detector's parameters and what is not analysed
   (earthquakes, EMT and CTM timetables and the monthly statistics of Dataestur and water reserves; precipitation,
   sunshine and wave direction). By hand: `make detect DAYS=30`.
@@ -744,9 +750,10 @@ remembers, and on a phone the menu becomes a drawer.
 quality, anomalies and corrections. Why a web front end of its own instead of reworking Grafana:
 [ADR 0019](docs/adr/0019-frontal-web-sobre-la-api.md).
 
-Its types come from the OpenAPI schema of the API (`web/src/api.gen.ts`, generated with `make web-types`), and a test
-fails when the file does not match what the API serves. A field that changes in `api/schemas.py` shows up in the
-web's `tsc` instead of in a broken page.
+Its types come from the contract of the API, its OpenAPI document versioned in `api/openapi.json`
+(`web/src/api.gen.ts`, generated with `make contracts`), and a test fails when either does not match what the API
+serves. A field that changes in `api/schemas.py` thus shows up in the pull request's diff and in the web's `tsc`,
+instead of in a broken page.
 
 ```bash
 cd web && npm install && npm run dev   # http://localhost:5173, with /api pointing at the stack's API (localhost:8000)
@@ -792,9 +799,9 @@ years, so only indicative):
 
 ### Alerts
 
-Four alert rules provisioned from `dashboards/provisioning/alerting/alerting.yml`. They are evaluated every 5 minutes
-and each source (or rule) is a separate alert. Three read only the operational tables (`ops.ingestion_runs`,
-`quality.check_results`), so they fire even if dbt does not run. The SLA rule also reads the catalogue of sources
+Seven alert rules provisioned from `dashboards/provisioning/alerting/alerting.yml`. They are evaluated every 5 minutes
+and each source (or rule) is a separate alert. All but one read only the operational tables (`ops.ingestion_runs`,
+`quality.check_results`, `ops.dbt_runs`), so they fire even if dbt does not run. The SLA rule also reads the catalogue of sources
 and `gold.source_health`:
 
 | Alert | When it fires |
@@ -803,6 +810,9 @@ and `gold.source_health`:
 | **Fuente sin ejecución correcta** (no successful run) | An active source (with data from the last year) has had no successful run for more than 36 h. A history backfill does not count |
 | **Fuente fuera de su SLA** (SLA breached) | An active source misses the SLA in its catalogue entry: its newest value is older than agreed, or it has fewer successful runs in 7 days than agreed ([data governance](docs/data-governance.md)) |
 | **Regla de calidad en rojo** (quality rule turned red) | A rule passed in the previous check and fails in the latest. Rules that always fail (the gaps of a source with known outages) do not fire |
+| **Build de dbt fallido** (failed dbt build) | The last complete build ended with a model or a test in error. One alert per node: whatever depends on it was not rebuilt |
+| **Test de dbt en aviso** (dbt test warning) | A test with severity `warn` found rows in the last complete build, such as a source without its row in `dim_sources` |
+| **Gold sin reconstruir** (gold not rebuilt) | Sources load, but there is no complete and correct build in the last 36 h (also when dbt dies before it ends) |
 
 Firing alerts show in the *Alertas* panel of Operación. To receive them on **Telegram**, optionally:
 
@@ -817,7 +827,8 @@ end-to-end test. One message arrives per rule and source when an alert fires, an
 every 12 h while it is still firing.
 
 The names of the sources come from dbt's `dim_sources` seed, which is also their governance record (owner, licence,
-access and SLA). A test checks that every source in silver has its row.
+access and SLA). A Python test requires in CI that every connector has its row. In the
+warehouse dbt only warns about a source without one, so it does not block the marts of the others.
 
 ## REST API
 
@@ -834,6 +845,8 @@ Airflow, Spark or Java. The OpenAPI documentation is at http://localhost:8000/do
 | `GET /v1/weather/daily`, `/v1/weather/stations`, `/v1/weather/episodes`, `/v1/weather/model-bias` | Daily weather of each source, rain, wind or sea episodes, and model error against each station; `stations`: every station on the latest published day |
 | `GET /v1/air-quality/latest`, `/v1/sea/hourly`, `/v1/earthquakes` | The latest hour of air quality with its European index, hourly waves and earthquakes |
 | `GET /v1/sea/model-bias` | The wave model's error against each SOCIB buoy: bias, mean error, RMSE and correlation of the hourly significant height |
+| `GET /v1/sea/temperature/model-bias` | The error of Open-Meteo Marine's sea temperature against the satellite (NOAA OISST) at each coastal point: bias, mean error, RMSE and correlation of the daily values |
+| `GET /v1/electricity/daily` | The Balearic electric system per day (Red Eléctrica): demand, generation by technology, renewable share, CO₂ and the import through the link with the mainland (a year by default) |
 | `GET /v1/warnings`, `/v1/warnings/zones` | AEMET warnings in force or announced (by default, from now to 3 days ahead) and the warning zones with their polygons |
 | `GET /v1/population`, `/v1/municipalities` | The population of each municipality per year (filterable with `from` and `to`) and the 53 municipalities with their area and boundary |
 | `GET /v1/quality/rules`, `/v1/anomalies/daily` | The latest check of each quality rule and anomalies per day and detector |
@@ -886,6 +899,28 @@ It is not deployed. CI validates it and tests it with `terraform test` against a
 or cost (`make tf-check` locally). The local-versus-AWS diagram, the costs and what would be missing to run end to end
 on AWS are in [infra/terraform/README.md](infra/terraform/README.md).
 
+## Databricks
+
+`databricks/` is the same platform in a Databricks Free Edition workspace: a Lakeflow Job, described as a bundle,
+that runs on serverless compute and keeps every layer in Unity Catalog. The local stack does not change.
+
+- **Extraction:** Open-Meteo and the EEA, with the same connectors as Airflow, to a Volume with MinIO's keys.
+- **Bronze:** Auto Loader.
+- **Silver:** the `normalize()` and the quality rules of the core, and a `MERGE` on the key.
+- **Gold:** four daily tables in Databricks SQL, among them the bias of the CAMS model against the stations.
+- **Permissions:** one schema per layer, and read access only to gold for `account users`.
+
+```bash
+cd databricks
+databricks bundle deploy -p mallorca
+databricks bundle run mallorca_pipeline -p mallorca
+```
+
+A run takes about 2 minutes. With the 3-day window it loads 6,912 rows into silver, and running it again inserts or
+updates none. How to install the CLI, the comparison with the local stack and the results are in
+[databricks/README.md](databricks/README.md). The decision is in
+[ADR 0025](docs/adr/0025-variante-en-databricks-free-edition.md).
+
 ## Layout
 
 ```
@@ -893,13 +928,14 @@ on AWS are in [infra/terraform/README.md](infra/terraform/README.md).
 │                         # anomalies (core/anomaly) and corrections (core/corrections)
 ├── connectors/<source>/  # connector.yaml + extractor.py + tests/fixtures
 ├── config/               # regions (bbox and points), anomaly.yaml and corrections.yaml
-├── dags/                 # Airflow DAG
+├── dags/                 # Airflow DAGs: the daily one (mallorca_pipeline) and the live poller (live_poll)
 ├── dbt/                  # staging → intermediate → marts, tests and seeds (see dbt/README.md)
 ├── dashboards/           # Grafana provisioning and dashboards
 ├── api/                  # read-only REST API (FastAPI) and its tests
 ├── web/                  # web front end (React + Vite) that reads the API
 ├── docker/               # Dockerfiles for Airflow+Spark+dbt, the API and the web, Postgres init
 ├── infra/terraform/      # AWS: S3, IAM, Glue Catalog, Athena and budget, with tests against a mocked AWS
+├── databricks/           # Databricks Free Edition: Lakeflow Job bundle, tasks and the mdp_databricks package
 ├── scripts/e2e.sh        # end-to-end test (CI)
 └── docs/
 ```
@@ -908,7 +944,7 @@ on AWS are in [infra/terraform/README.md](infra/terraform/README.md).
 
 | Workflow | When | What it does |
 |---|---|---|
-| `ci.yml` | push to `main`/`develop`, PRs | ruff · pytest with PySpark (coverage of `core/` ≥ 80 %, branches included) · Terraform (`fmt`, `validate`, tflint and `terraform test` against a mocked AWS) · sqlfluff · dbt build on an empty Postgres (slim CI on PRs) · image build + DAG integrity test. Downloads are cached and retried, so a GitHub outage of a few minutes does not fail the run |
+| `ci.yml` | push to `main`/`develop`, PRs | ruff · pytest with PySpark (coverage of `core/` ≥ 80 %, branches included) · Terraform (`fmt`, `validate`, tflint and `terraform test` against a mocked AWS) · sqlfluff · dbt build on an empty Postgres and on a sample of the real warehouse, with the incremental models built in two batches (slim CI on PRs) · image build + DAG integrity test. Downloads are cached and retried, so a GitHub outage of a few minutes does not fail the run |
 | `dbt-docs.yml` | push to `develop` | `dbt docs` on [GitHub Pages](https://alexandrecoll.github.io/MallorcaDataPlatform/), the [coverage report](https://alexandrecoll.github.io/MallorcaDataPlatform/coverage/) of that commit's CI with the README badge, and the `develop` manifest for slim CI |
 | `e2e.yml` | PR to `main`, weekly | `docker compose up`, the DAG twice against the real APIs, checks bronze/silver/gold and idempotency |
 | `release.yml` | tag `vX.Y.Z` (or by hand with an existing tag) | A release with notes from the CHANGELOG + the Airflow and REST API images on GHCR (`airflow:X.Y.Z` and `api:X.Y.Z`, also `X.Y`) |

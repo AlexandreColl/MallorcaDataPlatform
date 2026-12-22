@@ -64,6 +64,10 @@ jobs:
       - name: Start platform
         run: docker compose up -d --no-build
       - name: Run pipeline twice and check idempotency
+        # NOAA's ERDDAP refuses the GitHub runners (connection errors, then HTTP 403), so noaa_oisst never loaded here.
+        # `make e2e` on a computer still includes it.
+        env:
+          SKIP_CONNECTORS: noaa_oisst
         run: ./scripts/e2e.sh
       - name: Service logs
         if: failure()

@@ -11,7 +11,7 @@ export const ca: Messages = {
       label: "Inici",
       title: "Mallorca en dades",
       description:
-        "Aigua, clima, turisme i energia de l’illa, comparats amb el que és normal per a cada mes. Vint fonts " +
+        "Aigua, clima, turisme i energia de l’illa, comparats amb el que és normal per a cada mes. Vint-i-una fonts " +
         "obertes, amb la qualitat comprovada a cada càrrega.",
     },
     tourism: {

@@ -3,6 +3,8 @@
 -- of bikes or of docks at some moment of the hour, which the mean hides.
 --
 -- Incremental (delete+insert): only the station-hours whose silver rows changed since the last build are recomputed.
+-- A missing value stays as a row without value, so a value that goes missing recomputes its hour, and an hour whose
+-- values are all missing keeps its row, empty: the same in an incremental build as in a build from scratch.
 {{
     config(
         materialized='incremental',
@@ -14,9 +16,17 @@
 }}
 
 with observations as (
-    select *
+    select
+        entity,
+        metric,
+        ts,
+        local_date,
+        case when not is_missing then value end as value,
+        is_suspect,
+        lat,
+        lon,
+        updated_at
     from {{ ref('stg_bicipalma__observations') }}
-    where not is_missing
 ),
 
 {% if is_incremental() %}
@@ -66,14 +76,14 @@ select
     h.ts,
     h.local_date,
     extract(hour from h.ts at time zone '{{ var("local_timezone") }}')::integer as local_hour,
-    round(h.bikes_available::numeric, 2)::numeric(6, 2) as bikes_available,
+    h.bikes_available::numeric(6, 2) as bikes_available,
     h.bikes_available_min::integer as bikes_available_min,
     h.bikes_available_max::integer as bikes_available_max,
-    round(h.ebikes_available::numeric, 2)::numeric(6, 2) as ebikes_available,
-    round(h.docks_available::numeric, 2)::numeric(6, 2) as docks_available,
+    h.ebikes_available::numeric(6, 2) as ebikes_available,
+    h.docks_available::numeric(6, 2) as docks_available,
     h.docks_available_min::integer as docks_available_min,
     h.docks_available_max::integer as docks_available_max,
-    round(h.occupancy_pct::numeric, 1)::numeric(5, 1) as occupancy_pct,
+    h.occupancy_pct::numeric(5, 1) as occupancy_pct,
     h.bikes_available_min = 0 as was_empty,
     h.docks_available_min = 0 as was_full,
     h.has_suspect,

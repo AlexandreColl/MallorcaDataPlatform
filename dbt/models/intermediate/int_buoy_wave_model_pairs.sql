@@ -1,12 +1,15 @@
 -- Each SOCIB buoy that measures waves paired with the nearest Open-Meteo Marine point, if one lies within
 -- `model_pairing_max_km`: the wave counterpart of int_station_model_pairs.
+-- A table because it reads one (int_locations), like int_station_model_pairs.
+{{ config(materialized='table') }}
+
 with buoys as (
     select distinct
         o.entity,
         l.lat,
         l.lon
     from {{ ref('stg_socib__observations') }} as o
-    inner join {{ ref('dim_locations') }} as l on o.source = l.source and o.entity = l.entity
+    inner join {{ ref('int_locations') }} as l on o.source = l.source and o.entity = l.entity
     where o.metric = 'wave_height' and l.lat is not null
 ),
 
@@ -15,7 +18,7 @@ model_points as (
         entity,
         lat,
         lon
-    from {{ ref('dim_locations') }}
+    from {{ ref('int_locations') }}
     where source = 'open_meteo_marine'
 )
 

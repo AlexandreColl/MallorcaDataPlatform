@@ -28,7 +28,7 @@ parámetros extrae las fuentes elegidas, comprueba su calidad y lo deja todo lis
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/architecture-dark.svg">
-  <img alt="Arquitectura: 19 fuentes abiertas entran por conectores en Python a bronze (MinIO); PySpark las normaliza en silver (Delta Lake y Postgres); Python marca anomalías y propone correcciones; dbt construye gold en Postgres; la API, la web y Grafana lo sirven. Airflow orquesta cada paso." src="docs/img/architecture.svg">
+  <img alt="Arquitectura: 21 fuentes abiertas entran por conectores en Python a bronze (MinIO); PySpark las normaliza en silver (Delta Lake y Postgres); Python marca anomalías y propone correcciones; dbt construye gold en Postgres; la API, la web y Grafana lo sirven. Airflow orquesta cada paso." src="docs/img/architecture.svg">
 </picture>
 
 El diagrama se genera con `node scripts/architecture/diagram.mjs` (versión clara y oscura, logos de Simple Icons).
@@ -62,7 +62,8 @@ resumen:
   si al final falla, dbt reconstruye gold con lo que sí cargó y el fallo queda en `ops.ingestion_runs` con el tipo de
   error. Si lo que falla es la fuente (no responde, da 5xx o aún no ha publicado), la tarea se omite en vez de fallar
   y la ejecución queda como `unavailable`, aparte de los fallos propios (`failed`)
-  ([ADR 0022](docs/adr/0022-fuente-caida-no-es-un-fallo.md)).
+  ([ADR 0022](docs/adr/0022-fuente-caida-no-es-un-fallo.md)). Un fallo propio en cualquier tarea sí pone en rojo la
+  ejecución del DAG (tarea `watcher`), aunque gold se construya después.
   La siguiente ejecución de esa fuente **recupera los días perdidos**: su ventana empieza el día después de
   su última carga correcta (hasta `catch_up_days`; un hueco más largo, en ejecuciones extra hasta `recover_days`
   donde la API guarda histórico), y no vuelve a pedir los días que ya cargó (`only_missing`). El E2E distingue una API caída o una fuente que ha dejado de
@@ -97,6 +98,11 @@ make backfill CONNECTORS=aemet START=2016-09-01 END=2026-10-25  # histórico, un
 | Marquez (opcional) | http://localhost:3001 | linaje OpenLineage, con `COMPOSE_PROFILES=lineage` ([abajo](#linaje-con-openlineage)) |
 
 Otros comandos: `make help`.
+
+**Para cambiar el código, usa otro clon.** La pila ejecuta el checkout que monta. Una rama se prueba desde el suyo con
+`make dev-db`, `make dev-run` y `make dev-dbt`, que escriben en una base de datos y unos buckets de desarrollo. Con
+`MDP_DEPLOY_BRANCH=develop` en el `.env`, la plataforma se niega a ejecutar otra rama
+([detalle](docs/git-workflow.md#dónde-se-ejecuta-cada-rama)).
 
 **Al reiniciar el PC no se pierde ni se repite nada.** Postgres, MinIO, Grafana y los logs viven en volúmenes de
 Docker (`make down` los conserva; solo `make clean` los borra). El DAG corre solo cada día (`MDP_SCHEDULE=@daily`):
@@ -534,8 +540,9 @@ improbable: valores posibles que no encajan con su propia serie. Solo **marcan**
 - **`vote`**: la respuesta de la plataforma. Une el residuo estacional y el bosque, que fallan en cosas distintas
   (`min_votes: 1`; con 2 solo queda lo que marcan los dos). Su puntuación es el número de votos.
 - Tarea `detect_anomalies` del DAG tras la ingesta, también si alguna fuente falló. Cada ejecución vuelve a puntuar
-  al menos los últimos `rescore_days` (14) y reemplaza su resultado: los datos que llegan tarde (AEMET) o se
-  recuperan se juzgan con sus vecinos, y es idempotente.
+  al menos los últimos `rescore_days` (14) y, más atrás, los días que cada fuente cargó en esa ejecución: un hueco
+  recuperado, el producto definitivo de NOAA (16 días después) o el índice de Ibestat (tres meses después). Reemplaza
+  su resultado, así que los datos que llegan tarde se juzgan con sus vecinos, y es idempotente.
 - Configuración en [config/anomaly.yaml](config/anomaly.yaml): parámetros de cada detector y lo que no se analiza
   (sismos, horarios de EMT y CTM y estadísticas mensuales de Dataestur y de reservas hídricas; precipitación, insolación y dirección del
   oleaje). A mano: `make detect DAYS=30`.
@@ -743,9 +750,9 @@ navegador, y en el móvil el menú pasa a ser un cajón.
 alertas, calidad, anomalías y correcciones. Por qué una web propia y no rehacer Grafana:
 [ADR 0019](docs/adr/0019-frontal-web-sobre-la-api.md).
 
-Sus tipos salen del OpenAPI de la API (`web/src/api.gen.ts`, generado con `make web-types`), y un test falla si el
-fichero no coincide con lo que sirve la API. Un campo que cambia en `api/schemas.py` aparece así en el `tsc` de la web
-y no en una página rota.
+Sus tipos salen del contrato de la API, su OpenAPI versionado en `api/openapi.json` (`web/src/api.gen.ts`, generado
+con `make contracts`), y un test falla si alguno de los dos no coincide con lo que sirve la API. Un campo que cambia en
+`api/schemas.py` aparece así en el diff del PR y en el `tsc` de la web, y no en una página rota.
 
 ```bash
 cd web && npm install && npm run dev   # http://localhost:5173, con /api hacia la API del stack (localhost:8000)
@@ -790,9 +797,9 @@ Pearson, pocos años, así que orientativas):
 
 ### Alertas
 
-Cuatro reglas de alerta provisionadas desde `dashboards/provisioning/alerting/alerting.yml`. Se evalúan cada 5
-minutos y cada fuente (o regla) es una alerta aparte. Tres leen solo las tablas operativas (`ops.ingestion_runs`,
-`quality.check_results`), así que avisan aunque dbt no corra. La del SLA lee además el catálogo de fuentes y
+Siete reglas de alerta provisionadas desde `dashboards/provisioning/alerting/alerting.yml`. Se evalúan cada 5
+minutos y cada fuente (o regla) es una alerta aparte. Todas menos una leen solo las tablas operativas
+(`ops.ingestion_runs`, `quality.check_results`, `ops.dbt_runs`), así que avisan aunque dbt no corra. La del SLA lee además el catálogo de fuentes y
 `gold.source_health`:
 
 | Alerta | Cuándo salta |
@@ -801,6 +808,9 @@ minutos y cada fuente (o regla) es una alerta aparte. Tres leen solo las tablas 
 | **Fuente sin ejecución correcta** | Una fuente activa (con datos del último año) lleva más de 36 h sin una ejecución correcta. Un backfill de histórico no cuenta |
 | **Fuente fuera de su SLA** | Una fuente activa no cumple el SLA de su ficha: su último dato es más antiguo de lo acordado o tiene menos cargas correctas en 7 días de las acordadas ([gobierno del dato](docs/data-governance.md)) |
 | **Regla de calidad en rojo** | Una regla pasó en el chequeo anterior y falla en el último. Las que fallan siempre (los huecos de una fuente con cortes conocidos) no avisan |
+| **Build de dbt fallido** | El último build completo terminó con un modelo o un test en error. Una alerta por nodo: lo que depende de él no se ha reconstruido |
+| **Test de dbt en aviso** | Un test con severidad `warn` encontró filas en el último build completo, por ejemplo una fuente sin su fila en `dim_sources` |
+| **Gold sin reconstruir** | Las fuentes cargan, pero no hay un build completo y correcto en las últimas 36 h (también si dbt muere antes de acabar) |
 
 Las alertas activas aparecen en el panel *Alertas* de Operación. Para recibirlas en **Telegram**, opcional:
 
@@ -815,7 +825,8 @@ un mensaje por regla y fuente cuando salta una alerta, otro cuando se resuelve, 
 activa.
 
 Los nombres de las fuentes salen del seed `dim_sources` de dbt, que es también su ficha de gobierno (dueño, licencia,
-acceso y SLA). Un test comprueba que toda fuente de silver tiene su fila.
+acceso y SLA). Un test de Python exige en CI que todo conector tenga su fila. En el warehouse, dbt
+solo avisa de una fuente sin ella, para que no bloquee los marts de las demás.
 
 ## API REST
 
@@ -833,6 +844,8 @@ imagen, pequeña: sin Airflow, Spark ni Java. La documentación OpenAPI está en
 | `GET /v1/weather/daily`, `/v1/weather/stations`, `/v1/weather/episodes`, `/v1/weather/model-bias` | Tiempo diario de cada fuente, episodios de lluvia, viento o mar, y error del modelo frente a cada estación; `stations`: cada estación en el último día publicado |
 | `GET /v1/air-quality/latest`, `/v1/sea/hourly`, `/v1/earthquakes` | Última hora de calidad del aire con su índice europeo, oleaje por hora y sismos |
 | `GET /v1/sea/model-bias` | Error del modelo de oleaje frente a cada boya de SOCIB: sesgo, error medio, RMSE y correlación de la altura significativa hora a hora |
+| `GET /v1/sea/temperature/model-bias` | Error de la temperatura del mar de Open-Meteo Marine frente al satélite (NOAA OISST) en cada punto de costa: sesgo, error medio, RMSE y correlación día a día |
+| `GET /v1/electricity/daily` | El sistema eléctrico balear por día (Red Eléctrica): demanda, generación por tecnología, % renovable, CO₂ e importación por el enlace con la península (por defecto, un año) |
 | `GET /v1/warnings`, `/v1/warnings/zones` | Avisos de AEMET en vigor o anunciados (por defecto, de ahora a 3 días) y las zonas de aviso con su polígono |
 | `GET /v1/population`, `/v1/municipalities` | Población de cada municipio por año (filtrable con `from` y `to`) y los 53 municipios con su superficie y su límite |
 | `GET /v1/quality/rules`, `/v1/anomalies/daily` | Último chequeo de cada regla de calidad y anomalías por día y detector |
@@ -914,7 +927,7 @@ inserta ni actualiza ninguna. Cómo se instala la CLI, la comparación con la pi
 │                         # anomalías (core/anomaly) y correcciones (core/corrections)
 ├── connectors/<fuente>/  # connector.yaml + extractor.py + tests/fixtures
 ├── config/               # regiones (bbox y puntos), anomaly.yaml y corrections.yaml
-├── dags/                 # DAG de Airflow
+├── dags/                 # DAGs de Airflow: el diario (mallorca_pipeline) y el sondeo en vivo (live_poll)
 ├── dbt/                  # staging → intermediate → marts, tests y seeds (ver dbt/README.md)
 ├── dashboards/           # provisioning y dashboards de Grafana
 ├── api/                  # API REST de solo lectura (FastAPI) y sus tests
@@ -930,7 +943,7 @@ inserta ni actualiza ninguna. Cómo se instala la CLI, la comparación con la pi
 
 | Workflow | Cuándo | Qué hace |
 |---|---|---|
-| `ci.yml` | push a `main`/`develop`, PRs | ruff · el código compartido con Databricks compila con Python 3.12 · pytest con PySpark (cobertura de `core/` ≥ 80 %, ramas incluidas) · Terraform (`fmt`, `validate`, tflint y `terraform test` contra un AWS simulado) · sqlfluff · dbt build sobre Postgres vacío (slim CI en PRs) · build de la imagen + test de integridad del DAG. Las descargas van con caché y reintentos, así que una caída de GitHub de unos minutos no tumba la ejecución |
+| `ci.yml` | push a `main`/`develop`, PRs | ruff · el código compartido con Databricks compila con Python 3.12 · pytest con PySpark (cobertura de `core/` ≥ 80 %, ramas incluidas) · Terraform (`fmt`, `validate`, tflint y `terraform test` contra un AWS simulado) · sqlfluff · dbt build sobre Postgres vacío y sobre una muestra del warehouse real, con los incrementales construidos en dos tandas (slim CI en PRs) · build de la imagen + test de integridad del DAG. Las descargas van con caché y reintentos, así que una caída de GitHub de unos minutos no tumba la ejecución |
 | `dbt-docs.yml` | push a `develop` | `dbt docs` en [GitHub Pages](https://alexandrecoll.github.io/MallorcaDataPlatform/), el [informe de cobertura](https://alexandrecoll.github.io/MallorcaDataPlatform/coverage/) del CI de ese commit con el badge del README, y manifest de `develop` para el slim CI |
 | `e2e.yml` | PR a `main`, semanal | `docker compose up`, DAG dos veces con la API real, comprueba bronze/silver/gold e idempotencia |
 | `release.yml` | tag `vX.Y.Z` (o a mano con un tag existente) | Release con notas del CHANGELOG + imágenes de Airflow y de la API REST en GHCR (`airflow:X.Y.Z` y `api:X.Y.Z`, también `X.Y`) |

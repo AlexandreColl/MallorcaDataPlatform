@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: goib_air_quality
 description: GOIB air quality history - hourly NO2, O3, PM10, PM2.5, SO2 and CO of the official stations of Mallorca, 2002 to June 2021 (open data catalogue, no API key)
 entrypoint: connectors.goib_air_quality.extractor:GoibAirQualityConnector

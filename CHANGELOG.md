@@ -5,6 +5,152 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-22
+
+### Added
+
+- `ops.dbt_runs`: every `dbt build` records its outcome when it ends (`on-run-end` hook, macro `record_dbt_run`): a
+  complete build or a selection, the nodes that passed, warned, failed and were skipped, and the messages of the ones
+  that failed or warned.
+- Grafana alerts on dbt: *Build de dbt fallido* and *Test de dbt en aviso* (one per node of the last complete build) and
+  *Gold sin reconstruir* (no complete and correct build in 36 h while sources load). `tests/test_alerting.py` runs the
+  SQL of every alert rule against Postgres in CI.
+- `GET /v1/electricity/daily` (demand, generation by technology, renewable share, CO₂ and net import per day) and
+  `GET /v1/sea/temperature/model-bias` (Open-Meteo Marine against the satellite at each coastal point) serve
+  `fct_electricity_daily` and `agg_sst_model_bias_by_point`, two marts nothing read. Both are in the `rest_api`
+  exposure and the web's types.
+- Spec-driven development: a feature starts in `specs/NNN-name/` (`spec.md`, `plan.md`, `tasks.md`, from
+  `specs/_template/`), and `tests/test_specs.py` requires a test citing each acceptance criterion of a finished spec
+  (`@pytest.mark.spec("NNN/C1")` or `meta: {spec: ...}` in dbt). `docs/constitution.md` gathers the principles every
+  plan is checked against, each with the ADR behind it and what enforces it, and `AGENTS.md` tells any coding agent
+  how to work here.
+- The contract of the API is versioned in `api/openapi.json`: a test fails when it is not what the API serves, the
+  web's types are generated from it, and the CI job *API contract (breaking changes)* fails a pull request with a
+  breaking change its title does not declare with `!` (oasdiff 1.42.0, the binary checked against its checksum). The
+  PR title check accepts the `!`.
+- `connectors/connector.schema.json`: the JSON Schema of `connector.yaml`, generated from `ConnectorConfig` and
+  `MetricSpec`. Every `connector.yaml` names it on its first line, so editors validate and complete it, and a test
+  validates the 21 connectors against it. `make contracts` writes the three generated contracts (it replaces
+  `make web-types`).
+- `make dbt-sample` records a small sample of the local warehouse into `dbt/sample/`, one gzipped CSV per table that
+  dbt reads (0.7 MB, the rows chosen in `dbt/sample/selection.yml`), so CI can build and test dbt on real data
+  (spec 001). Recording the same rows gives the same bytes. `tests/test_dbt_sample.py` keeps the sample under 5 MB,
+  in step with `core/sql/warehouse.sql` and its selection, and limited to catalogue sources without personal data.
+- CI job `dbt build (sample)`: loads that sample into an empty warehouse, runs `dbt build` on it (the slim CI
+  selection in pull requests) and fails when a mart it built has no rows, unless its YAML says why it may be empty
+  (`meta: {may_be_empty: "<reason>"}`). The data tests of dbt now see real rows in every pull request, not only in
+  production. It runs alongside `dbt build (empty warehouse)`, within 10 minutes (spec 001).
+- The same job builds the sample again in two batches, in a database of its own: the second one brings rows that
+  arrive late, a corrected value, a value that becomes missing and a moved stop. `fct_observations`,
+  `agg_daily_metrics` and `fct_bike_stations_hourly` must end as a build from scratch, and `snap_locations` with one
+  current version per location, which a new test of the snapshot checks (spec 001).
+- dbt unit tests of the sea temperature (a day takes NOAA's final value over the preliminary one), of the clock
+  changes (the local day of 29 March has 23 hours and that of 25 October 25, and the daily weather averages all of
+  them) and of the marine heatwaves (3 days below the threshold already split two heatwaves) (spec 001).
+- dbt unit tests of the SLA of the sources (a newest value 25 hours old breaches an SLA of 24, and a warning for
+  tomorrow is not a fresh value), of the monthly anomalies (against the same month of the other years, never the
+  month before), of the corrections (a corrected hour keeps its original value) and of the daily completeness (a
+  suspect value counts as a value but not for the minimum, the mean or the maximum) (spec 001).
+- A development environment in the containers of the platform: the database `warehouse_dev` and the buckets
+  `bronze-dev` and `silver-dev`, named in `config/dev.env` (spec 002). `make dev-db` creates or empties the database
+  and loads the dbt sample (only a database whose name ends in `_dev`), `make dev-dbt [SELECT=...]` builds dbt in it,
+  and `make dev-run CONNECTORS=x DAYS=n` runs connectors with their real APIs without touching the platform's data.
+  The CI job `dbt build (sample)` is now one of these environments.
+- `MDP_DEPLOY_BRANCH` in `.env`: the branch the platform runs. While its checkout is on another one, the daily DAG
+  fails in its first task, `check_checkout`, without running anything else, and so do `make run-local`, `backfill`,
+  `detect`, `correct`, `evaluate`, `silver-maintain`, `dbt` and `dbt-full-refresh` (`make check-checkout`). The error
+  says which branch it is on. Empty, the default, checks nothing, and the live poller never checks (spec 002).
+- `docs/git-workflow.md` says where each branch runs: the stack's checkout stays on `develop`, and a branch is worked on
+  in another clone and tested in the development environment. `AGENTS.md`, `CONTRIBUTING.md`, the connector guide and
+  the READMEs point to it, and no longer send a branch to `make e2e` or `make run`, which run the platform (spec 002).
+
+### Changed
+
+- dbt has two targets: `prod` builds in the platform's warehouse (`WAREHOUSE_DB`) and `dev`, the default, in a
+  development database apart (`WAREHOUSE_DEV_DB`, `warehouse_dev`), so a `dbt build` from a branch no longer rewrites
+  the platform's gold. The DAG, `make dbt` and `make dbt-full-refresh` build with `prod` (spec 002). **Upgrading**: a
+  dbt command run by hand against the platform needs `--target prod`.
+- `scripts/github-setup.sh` requires two more checks to merge into `develop` and `main`: `dbt build (sample)` and
+  `API contract (breaking changes)` (spec 001). It keeps `main` as the default branch, as it is on GitHub: it used to
+  set `develop`, so running it again would have changed the branch visitors see.
+- dbt: every mart has an enforced contract, with the type and a description of every column, and its grain as a
+  primary key (or, in `fct_observations` and `agg_daily_metrics`, the unique index of their `unique_key`). The tests
+  that repeated a constraint are gone. `_marts.yml` is split into one `_<domain>.yml` per domain folder, with the
+  unit tests next to their model, and `tests/test_data_model_docs.py` requires all of it.
+- dbt layers only read downwards (`tests/test_dbt_layers.py`): `dim_locations` publishes `int_locations`, which the
+  station and buoy pairings read; `int_weather_extremes__daily` reads the daily weather and the sea state from
+  intermediate and staging; `fct_pollen_dust_daily` and `int_dust__daily` share `int_pollen_dust__daily`. An
+  intermediate model that reads a table is a table: Postgres drops the views on a table dbt rebuilds.
+- dbt: `dbt_expectations` is dropped and every check has one style (ranges with `value_between`, column pairs with
+  `dbt_utils.expression_is_true`). The hydrological year, the latest municipal register up to a year and the name of
+  a bathing water class are macros, and 92 `round()` calls before a `numeric(p, s)` cast, which already rounds, are
+  gone. **Upgrading**: rebuild the Airflow image (`docker compose build airflow-scheduler`, then recreate its three
+  services) before the next build. The image bakes the dbt packages in, and dbt refuses to start with others.
+
+- A task that fails on our side turns the DAG run red (task `watcher`, `one_failed`): the run used to end green after a
+  failed ingestion, detection or correction, because `dbt_build` succeeded after it. A source that is down still does
+  not count. The E2E names the failed tasks and connectors.
+- The versions of ruff, pytest and httpx2 are written once, in `requirements/dev.txt`: CI and the dev image read them
+  from there (ruff had three versions in four files), and `tests/test_pins.py` checks the one pre-commit has to repeat.
+- E2E: `SKIP_CONNECTORS` leaves out the connectors whose source refuses the machine. The workflow skips `noaa_oisst`:
+  NOAA's ERDDAP does not answer the GitHub runners, so it never loaded there, and its HTTP 403 turned the E2E of
+  v0.21.0 red.
+
+### Removed
+
+- `OPENAQ_API_KEY` and `AQICN_TOKEN` from the environment (both sources were rejected, ADR 0012) and
+  `web/tsconfig.tsbuildinfo`, a build file, from the repository.
+
+### Fixed
+
+- `fct_bike_stations_hourly` kept the old value of a BiciPalma hour when a value of that hour went missing in silver:
+  its incremental build only looked for changes among the rows with a value, so it never recomputed that hour, while a
+  build from scratch left the value out. Found by the two-batch test of spec 001.
+- A misspelt key in a `connector.yaml` (`lag_day: 3`) was ignored and its default used. Loading the connector now
+  fails and names the right key.
+- dbt analyses every table and incremental model as soon as it builds it (a post-hook of every model, macro
+  `analyze_if_table`). A model that read a table rebuilt a second earlier was planned without its statistics:
+  `fct_model_bias_daily` took 5 minutes, and on 2026-12-07 over an hour, on a select that takes 3 seconds with them.
+- A source in silver without its row in `dim_sources` (a connector still in development) failed two dbt tests and skipped up
+  to 43 nodes, among them the weather marts and `source_health`. Both tests now warn, and a Python test requires every
+  connector to be in the catalogue.
+- Docs: the English README had no Databricks section, and the dbt README described the old selection of the slim CI and
+  a diagram without the `labour` domain.
+- Rain of the model against AEMET: AEMET's daily rain runs from 07:00 to 07:00 UTC, but the model was summed over the
+  local day. `fct_model_bias_daily` now sums it over the same hours against AEMET stations (SOCIB keeps the local
+  day). Over 42,217 station days the correlation of the daily rain rises from 0.53 to 0.65, the agreement on rainy
+  days from 87 % to 90 % and the mean absolute error falls from 1.46 to 1.17 mm.
+- `dim_locations` takes the coordinates of the newest value that has them instead of their mean. The mean would have
+  moved a relocated station a little every day, and its float noise had already opened false versions of three CTM
+  stops in `snap_locations`.
+- Anomalies were never scored on values that arrive more than 14 days late (NOAA's final product, Ibestat's index) or on
+  older recovered gaps: each source is now also scored over the days it loaded in the run. A retried ingestion records
+  the window it loads, not that of its first attempt.
+- `source_health` counted values stamped in the future: `aemet_warnings`, with warnings for the next days, had a
+  negative data age that met any SLA. The age is now that of the newest value up to now.
+- The European Air Quality Index used the bands of 2017. It uses those the EEA revised in 2024 (ETC HE Report
+  2024/17), on hourly values for every pollutant and with SO₂, which `air_quality_hourly`, the API and the web now
+  carry. The bands are in `dbt_project.yml` (`eaqi_bands`).
+- The number of sources was out of date in several places: the architecture image's text in both READMEs said 19,
+  the home description of the web said twenty (in Spanish, Catalan and English) and the data model nineteen. There
+  are twenty-one, as in the catalogue and the diagram. The measured volume in `docs/architecture.md` (12 sources,
+  9 M rows) is now dated instead of called today's.
+- Seven column descriptions written on one line (`{name: x, description: a, b}`) were cut at a comma or a colon,
+  and dbt took the rest as an unknown key: three `hydrological_year`, `wet_days`, `hot_days`,
+  `unemployed_per_1000_inhabitants` and `baseline_flags`. A test now rejects any column key dbt does not know.
+- `int_dust__daily` counted the points over the dust threshold on their rounded daily mean, so a point at 24.96 µg/m³
+  was over it there and not in `fct_pollen_dust_daily`. Both now compare the unrounded mean. On the live data no dust
+  day changes; the mean of 3 of the 24 episodes falls by 0.1 µg/m³, and the other 32 marts whose SQL changed return
+  the same rows as before.
+- The CI job *Unit tests (PySpark)* failed twice in a row because Maven Central answered 429 to the download of the
+  Delta Lake jars, six times each. The jars are now cached and only downloaded when `docker/airflow/Dockerfile`
+  changes, and a test keeps them the same as the image's.
+- BiciPalma failed the daily run after the computer had been off for whole days, and would have kept failing: a window
+  without a single snapshot raised `NoObservationsError`, one of our failures, and the next runs began their recovery
+  on those days. On 2026-12-21, after the stack had been off since the 8th, both runs went red on 14 to 20 December.
+  A window the live poller kept nothing for is now an outage (`NoSnapshotsError`): the run is `unavailable` and the
+  task skipped. The recovery goes on past those days, which no run could ever load.
+
 ## [0.21.0] - 2026-11-30
 
 ### Added
@@ -1052,7 +1198,8 @@ First release: the platform core with one connector working end to end.
 - Code style: Python 3.14, ruff with every rule enabled, Google-style docstrings, gitmoji + Conventional
   Commits enforced on PR titles, pre-commit hooks.
 
-[Unreleased]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.2...v0.21.0
 [0.20.2]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.0...v0.20.1

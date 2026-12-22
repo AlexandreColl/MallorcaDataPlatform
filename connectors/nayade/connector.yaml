@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: nayade
 description: Náyade (Ministerio de Sanidad) - E. coli and intestinal enterococci of every sample taken at the bathing waters of Mallorca during the season, the advice that came with it, the bathing restrictions and the official class of each sampling point since 2012, no API key
 entrypoint: connectors.nayade.extractor:NayadeConnector

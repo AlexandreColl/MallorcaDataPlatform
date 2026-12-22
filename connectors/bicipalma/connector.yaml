@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: bicipalma
 description: BiciPalma, Palma's public bikes (Nextbike GBFS 2.3, CC0) - free bikes, e-bikes and docks per station, polled every 5 minutes and summed up per hour, no API key
 entrypoint: connectors.bicipalma.extractor:BiciPalmaConnector
@@ -5,7 +6,8 @@ enabled: true
 frequency: 1h          # one value per station and UTC hour, from the snapshots of that hour
 # The source only publishes its current state: the live poller (dags/live_poll.py) keeps a snapshot in bronze every
 # 5 minutes, and a run reads its window from those snapshots, never from the API (ADR 0026). Bronze keeps them all,
-# so a missed day is always recoverable.
+# so a day the daily run missed is always recoverable. A day the poller missed, with the computer off, has nothing to
+# load: a window without snapshots is unavailable, and the recovery goes past it.
 max_days: 31
 catch_up_days: 7
 recover_days: 31

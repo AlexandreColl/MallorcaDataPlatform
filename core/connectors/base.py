@@ -12,9 +12,10 @@ that names the entities (stops, stations) and ``routes``, the lines of a transit
 
 from __future__ import annotations
 
+import difflib
 import os
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import UTC, date, datetime, timedelta
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any, Literal
@@ -97,55 +98,124 @@ def failure_action(exc: BaseException, *, retries_left: bool) -> Literal["retry"
     return "fail" if is_permanent(exc) else "retry"
 
 
+# The frequencies a connector or a dataset may declare, and the polling periods of a live dataset (parse_frequency).
+FREQUENCY_PATTERN = r"^([0-9]+[mhd]|1mo|1y|event)$"
+POLL_PATTERN = r"^[0-9]+[mhd]$"
+
+
+def yaml_key(doc: str, *, required: bool = False, **schema: object) -> dict[str, object]:
+    """Metadata of a key of ``connector.yaml``: its meaning, whether it is required, and extra JSON Schema keywords.
+
+    The two dataclasses below are the one definition of the file: ``from_yaml`` rejects any other key, and
+    core/connectors/schema.py writes from them the JSON Schema that editors validate the file with.
+    """
+    return {"doc": doc, "required": required, "schema": schema}
+
+
 @dataclass(frozen=True)
 class MetricSpec:
     """A metric declared in ``connector.yaml``: dataset, canonical unit and valid range."""
 
-    name: str
-    dataset: str
-    unit: str
-    min: float | None = None
-    max: float | None = None
+    name: str = field(metadata={"yaml": False})  # the key of the metric in the file
+    dataset: str = field(metadata=yaml_key("Dataset the metric belongs to (a key of datasets).", required=True))
+    unit: str = field(
+        metadata=yaml_key("Canonical unit of the values, after normalize() (degC, mm, km/h...).", required=True)
+    )
+    min: float | None = field(default=None, metadata=yaml_key("Lowest valid value; below it the range rule flags it."))
+    max: float | None = field(default=None, metadata=yaml_key("Highest valid value; above it the range rule flags it."))
     # The source publishes values below this threshold only as a mark (SEPE's "<5", for statistical secrecy). They
     # are stored as null: the value exists but is not disclosed, so it is neither a missing value nor a gap.
-    suppressed_below: float | None = None
+    suppressed_below: float | None = field(
+        default=None,
+        metadata=yaml_key(
+            "The source shows values below this only as a mark (SEPE's '<5'): stored as null, not a gap."
+        ),
+    )
 
 
 @dataclass(frozen=True)
 class ConnectorConfig:
     """Declarative part of a connector, loaded from ``connectors/<name>/connector.yaml``."""
 
-    name: str
-    description: str
-    entrypoint: str
-    enabled: bool = True
-    frequency: str = "1h"
-    max_days: int = 31
+    name: str = field(metadata=yaml_key("Name of the connector: the name of its folder.", required=True))
+    description: str = field(metadata=yaml_key("What the source publishes, in one line."))
+    entrypoint: str = field(
+        metadata=yaml_key("Class of the connector, as module:Class.", required=True, pattern=r"^[\w.]+:\w+$")
+    )
+    enabled: bool = field(default=True, metadata=yaml_key("Whether the pipeline runs it (default true)."))
+    frequency: str = field(
+        default="1h",
+        metadata=yaml_key(
+            "Expected spacing of the values: 15m, 1h, 1d, 1mo, 1y, or event for irregular events (no gaps rule).",
+            pattern=FREQUENCY_PATTERN,
+        ),
+    )
+    max_days: int = field(default=31, metadata=yaml_key("Longest window of one run, in days (default 31).", minimum=1))
     # Longest window a run may grow to when it recovers days missed by failed runs (<= max_days).
-    catch_up_days: int = 31
+    catch_up_days: int = field(
+        default=31,
+        metadata=yaml_key("Longest window a run grows to when it recovers missed days (1 to max_days).", minimum=1),
+    )
     # How far back (days before the end of the window) a run recovers a longer gap, in extra runs of catch_up_days
     # each, before its own window (>= catch_up_days). Only for APIs that serve that much history: the default,
     # catch_up_days, recovers nothing more than the catch-up.
-    recover_days: int = 31
+    recover_days: int = field(
+        default=31,
+        metadata=yaml_key("How far back a longer gap is recovered, in extra runs (at least catch_up_days).", minimum=1),
+    )
     # Days the source publishes late (AEMET daily values: ~3). Windows end that many days before yesterday.
-    lag_days: int = 0
+    lag_days: int = field(
+        default=0, metadata=yaml_key("Days the source publishes late: windows end that many days earlier.", minimum=0)
+    )
     # Shortest window a run asks for (<= max_days). Monthly sources re-read their last year on every run, so a
     # one-day run still covers published months and picks up revised ones.
-    min_days: int = 1
-    secrets: tuple[str, ...] = ()
-    datasets: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
-    metrics: Mapping[str, MetricSpec] = field(default_factory=dict)
-    options: Mapping[str, Any] = field(default_factory=dict)
+    min_days: int = field(
+        default=1,
+        metadata=yaml_key("Shortest window a run asks for (1 to max_days): monthly sources re-read a year.", minimum=1),
+    )
+    secrets: tuple[str, ...] = field(
+        default=(), metadata=yaml_key("Environment variables the connector needs (API keys), read only by name.")
+    )
+    datasets: Mapping[str, Mapping[str, Any]] = field(
+        default_factory=dict,
+        metadata=yaml_key(
+            "What the connector reads, by dataset: the core reads frequency and poll_every, the extractor the rest.",
+            additionalProperties={
+                "type": "object",
+                "properties": {
+                    "frequency": {
+                        "type": "string",
+                        "pattern": FREQUENCY_PATTERN,
+                        "description": "Overrides frequency.",
+                    },
+                    "poll_every": {
+                        "type": "string",
+                        "pattern": POLL_PATTERN,
+                        "description": "A live dataset: how often the poller keeps a snapshot (ADR 0026).",
+                    },
+                },
+            },
+        ),
+    )
+    metrics: Mapping[str, MetricSpec] = field(
+        default_factory=dict, metadata=yaml_key("The metrics the connector writes to silver, by name.")
+    )
+    options: Mapping[str, Any] = field(
+        default_factory=dict, metadata=yaml_key("Settings of the extractor (URLs, limits): free-form.")
+    )
 
     @classmethod
     def from_yaml(cls, path: Path) -> ConnectorConfig:
         """Parse and validate a ``connector.yaml``.
 
         Raises:
-            ConnectorError: on missing keys, a name that does not match its folder, or
+            ConnectorError: on missing or unknown keys, a name that does not match its folder, or
                 metrics pointing to undeclared datasets.
         """
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        _reject_unknown_keys(path, "", data, yaml_keys(cls))
+        for metric, spec in (data.get("metrics") or {}).items():
+            _reject_unknown_keys(path, f"metric '{metric}': ", spec, yaml_keys(MetricSpec))
         try:
             metrics = {
                 name: MetricSpec(
@@ -248,6 +318,24 @@ class ConnectorConfig:
     def metrics_for(self, dataset: str) -> list[MetricSpec]:
         """Metrics that belong to one dataset, in YAML order."""
         return [m for m in self.metrics.values() if m.dataset == dataset]
+
+
+def yaml_keys(cls: type) -> list[str]:
+    """The keys of ``connector.yaml`` that one of its dataclasses defines, in declaration order."""
+    return [f.name for f in fields(cls) if f.metadata.get("yaml", True)]
+
+
+def _reject_unknown_keys(path: Path, where: str, data: object, known: list[str]) -> None:
+    """Fail on a key the file may not have: a misspelt one would otherwise be ignored and its default used."""
+    if not isinstance(data, dict):
+        msg = f"{path}: {where}expected a mapping of keys, got {type(data).__name__}"
+        raise ConnectorError(msg)
+    for name in data:
+        if name not in known:
+            close = difflib.get_close_matches(str(name), known, n=1)
+            hint = f"did you mean '{close[0]}'?" if close else f"the keys are {', '.join(known)}"
+            msg = f"{path}: {where}unknown key '{name}' ({hint})"
+            raise ConnectorError(msg)
 
 
 # Dataset frequency of irregular sources (earthquakes...): no gaps rule, empty windows are allowed.

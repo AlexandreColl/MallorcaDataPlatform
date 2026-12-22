@@ -15,6 +15,9 @@ Examples:
     python -m core.cli silver-maintain
     python -m core.cli new-connector water_quality
     python -m core.cli record-fixtures redata --days 1
+    python -m core.cli record-dbt-sample
+    python -m core.cli dev-db
+    python -m core.cli check-checkout
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ import sys
 from datetime import date
 from typing import TYPE_CHECKING
 
-from core.config import Settings, available_regions
+from core.config import Settings, available_regions, check_checkout
 from core.connectors import registry
 
 if TYPE_CHECKING:
@@ -55,6 +58,15 @@ def _cmd_init(_: argparse.Namespace) -> int:
     ensure_bucket(store.client, settings.silver_bucket)
     Warehouse(settings).ensure_schema()
     print("buckets and warehouse schema ready")
+    return 0
+
+
+def _cmd_check_checkout(_: argparse.Namespace) -> int:
+    try:
+        print(check_checkout())
+    except (ValueError, OSError) as exc:
+        print(exc)
+        return 1
     return 0
 
 
@@ -252,6 +264,38 @@ def _cmd_record_fixtures(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_record_dbt_sample(_: argparse.Namespace) -> int:
+    from core.dbt_sample import SAMPLE_DIR, file_name, load_selection, record
+    from core.warehouse import Warehouse
+
+    with Warehouse(Settings.from_env()).connect() as conn:
+        rows = record(conn, load_selection(), SAMPLE_DIR)
+    sizes = {table: (SAMPLE_DIR / file_name(table)).stat().st_size for table in rows}
+    for table, count in rows.items():
+        print(f"{table:<28} {count:>8} rows {sizes[table] / 1e6:>7.2f} MB")
+    print(f"{'total':<28} {sum(rows.values()):>8} rows {sum(sizes.values()) / 1e6:>7.2f} MB")
+    return 0
+
+
+def _cmd_dev_db(_: argparse.Namespace) -> int:
+    from core.dbt_sample import load
+    from core.warehouse import Warehouse
+
+    warehouse = Warehouse(Settings.from_env())
+    try:
+        warehouse.drop_schemas()
+    except ValueError as exc:
+        print(exc)
+        return 1
+    warehouse.ensure_schema()
+    with warehouse.connect() as conn:
+        rows = load(conn)
+    for table, count in rows.items():
+        print(f"{table:<28} {count:>8} rows")
+    print(f"{warehouse.settings.warehouse_db} ready, with the sample of dbt/sample")
+    return 0
+
+
 def _cmd_poll(args: argparse.Namespace) -> int:
     from core.live import live_names, poll_connector
 
@@ -266,7 +310,7 @@ def _cmd_poll(args: argparse.Namespace) -> int:
 
 
 def _add_connector_tools(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """The commands that help write a connector, and the live poller."""
+    """The commands that help develop a connector or a dbt model, and the live poller."""
     poll = sub.add_parser("poll", help="keep the current state of the live sources in bronze (no Spark)")
     poll.add_argument("--connectors", nargs="*", help="default: every enabled live connector")
     poll.add_argument("--region", default="mallorca")
@@ -283,6 +327,12 @@ def _add_connector_tools(sub: argparse._SubParsersAction[argparse.ArgumentParser
     recording.add_argument("--max-mb", type=float, default=2.0, help="largest response to keep in git")
     recording.set_defaults(func=_cmd_record_fixtures)
 
+    sample = sub.add_parser("record-dbt-sample", help="record the warehouse sample that CI builds dbt on")
+    sample.set_defaults(func=_cmd_record_dbt_sample)
+
+    dev_db = sub.add_parser("dev-db", help="empty the development database (*_dev) and load the warehouse sample")
+    dev_db.set_defaults(func=_cmd_dev_db)
+
 
 def main(argv: list[str] | None = None) -> int:
     """Parse arguments and run a sub-command. Returns the process exit code."""
@@ -294,6 +344,9 @@ def main(argv: list[str] | None = None) -> int:
 
     _add_connector_tools(sub)
     sub.add_parser("init", help="create buckets and warehouse schema").set_defaults(func=_cmd_init)
+
+    checkout = sub.add_parser("check-checkout", help="fail unless the checkout is on MDP_DEPLOY_BRANCH")
+    checkout.set_defaults(func=_cmd_check_checkout)
 
     run = sub.add_parser("run", help="run the pipeline for one or more connectors")
     run.add_argument("--connectors", nargs="*", help="default: all enabled connectors")

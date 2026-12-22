@@ -1,12 +1,14 @@
 """DAG import, structure and lineage checks. Runs inside the Airflow image (`make test`); skipped elsewhere."""
 
 import importlib.util
+import re
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+import core.config
 from core.config import Settings
 
 dagbag = pytest.importorskip("airflow.dag_processing.dagbag")
@@ -26,8 +28,22 @@ def test_dags_import_without_errors():
     # anomalies are scored, values corrected and gold rebuilt even when a source failed
     for task_id in ("detect_anomalies", "correct_values", "dbt_build"):
         assert dag.get_task(task_id).trigger_rule == "all_done"
-    assert dag.get_task("detect_anomalies").downstream_task_ids == {"correct_values"}
-    assert dag.get_task("correct_values").downstream_task_ids == {"dbt_build"}
+    assert dag.get_task("detect_anomalies").downstream_task_ids == {"correct_values", "watcher"}
+    assert dag.get_task("correct_values").downstream_task_ids == {"dbt_build", "watcher"}
+
+
+def test_any_failed_task_fails_the_run():
+    from airflow.sdk.exceptions import AirflowFailException  # noqa: PLC0415
+
+    dag = dagbag.DagBag(dag_folder=DAGS_DIR).dags["mallorca_pipeline"]
+    watcher = dag.get_task("watcher")
+
+    assert watcher.trigger_rule == "one_failed"
+    assert watcher.retries == 0
+    # A task left out could fail unnoticed. Not the check of the branch: nothing runs after it fails, not even watcher.
+    assert watcher.upstream_task_ids == set(dag.task_ids) - {"watcher", "check_checkout"}
+    with pytest.raises(AirflowFailException):
+        watcher.python_callable()
 
 
 def _load_dag_module(monkeypatch, schedule):
@@ -102,6 +118,39 @@ def test_dbt_sends_lineage_only_with_somewhere_to_send_it():
             check=True,
         )
         assert out.stdout.strip() == expected
+
+
+@pytest.mark.spec("002/C2")
+def test_the_dag_builds_the_platform(monkeypatch):
+    command = _load_dag_module(monkeypatch, None).DBT_COMMAND
+
+    # As an argument and not as DBT_TARGET: dbt-ol only reads the argument to name the datasets of its lineage.
+    for dbt_command in ("source freshness", "build"):
+        (args,) = re.findall(rf" {dbt_command} ([^|)&]*)", command)
+        assert "--target prod " in args
+
+
+@pytest.mark.spec("002/C6")
+def test_the_dag_stops_before_its_first_write_on_another_branch(monkeypatch, tmp_path):
+    dag = dagbag.DagBag(dag_folder=DAGS_DIR).dags["mallorca_pipeline"]
+    check = dag.get_task("check_checkout")
+
+    assert [t.task_id for t in dag.roots] == ["check_checkout"]
+    assert check.retries == 0  # waiting does not change the branch
+    # Airflow runs nothing that depends on a setup task that failed. After another kind of task, the detection, the
+    # corrections and dbt (`all_done`) would run on that branch.
+    assert check.is_setup
+    assert check.downstream_task_ids == {"resolve_connectors"}
+    for task in dag.tasks:
+        if task.task_id != "check_checkout":
+            assert "check_checkout" in {t.task_id for t in task.get_upstreams_only_setups()}, task.task_id
+
+    (tmp_path / ".git").mkdir()
+    (tmp_path / ".git" / "HEAD").write_text("ref: refs/heads/feature/x\n", encoding="utf-8")
+    monkeypatch.setattr(core.config, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setenv("MDP_DEPLOY_BRANCH", "develop")
+    with pytest.raises(ValueError, match="its checkout is on feature/x"):
+        check.python_callable()
 
 
 def test_a_source_that_is_down_is_skipped_and_our_failures_fail(monkeypatch):

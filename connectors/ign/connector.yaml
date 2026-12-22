@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: ign
 description: Earthquakes located by the Instituto Geográfico Nacional around the region (FDSN event service), no API key
 entrypoint: connectors.ign.extractor:IgnConnector

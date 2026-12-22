@@ -11,7 +11,7 @@ export const en: Messages = {
       label: "Home",
       title: "Mallorca in data",
       description:
-        "Water, climate, tourism and energy on the island, compared with what is normal for each month. Twenty " +
+        "Water, climate, tourism and energy on the island, compared with what is normal for each month. Twenty-one " +
         "open sources, with their quality checked on every load.",
     },
     tourism: {

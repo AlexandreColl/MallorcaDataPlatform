@@ -31,7 +31,9 @@ stats as (
 data as (
     select
         source,
-        max(ts) as latest_observation_ts,
+        -- A value stamped in the future (an AEMET warning for tomorrow) says nothing about how fresh the source is:
+        -- counting it gave aemet_warnings a negative age that met any SLA.
+        max(ts) filter (where ts <= now()) as latest_observation_ts,
         count(*) as observations
     from {{ ref('fct_observations') }}
     group by source

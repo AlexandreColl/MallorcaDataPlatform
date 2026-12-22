@@ -166,6 +166,8 @@ exposures:
       - ref('fct_sea_temperature_monthly')
       - ref('fct_sea_temperature_daily')
       - ref('fct_marine_heatwaves')
+      - ref('agg_sst_model_bias_by_point')
+      - ref('fct_electricity_daily')
       - ref('dim_warning_zones')
       - ref('fct_population_yearly')
       - ref('fct_tourist_dwellings')

@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../connector.schema.json
 name: ibestat_iph
 description: Ibestat Human Pressure Indicator (IPH) - people actually present in Mallorca each day, residents plus visitors, no API key
 entrypoint: connectors.ibestat_iph.extractor:IbestatIphConnector

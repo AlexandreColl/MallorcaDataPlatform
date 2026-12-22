@@ -69,7 +69,7 @@ seeds:
           (48 for hourly and daily sources, 120 for AEMET, about 100 days for monthly statistics, two years for the
           register). Empty when age says nothing: earthquakes only exist when they happen, and closed histories.
         data_tests:
-          - dbt_expectations.expect_column_values_to_be_between:
+          - value_between:
               arguments: {min_value: 1, max_value: 20000}
       - name: sla_success_rate
         description: >-
@@ -77,7 +77,7 @@ seeds:
           have known cuts and 502s; 0.9 for the rest.
         data_tests:
           - not_null
-          - dbt_expectations.expect_column_values_to_be_between:
+          - value_between:
               arguments: {min_value: 0, max_value: 1}
   - name: dim_source_texts
     description: >-
@@ -85,9 +85,9 @@ seeds:
       source in Catalan and English. Spanish is the reference and stays in dim_sources; the API falls back to it.
       One row per source and language, so adding a language adds rows, not columns.
     data_tests:
-      - dbt_utils.unique_combination_of_columns:
+      - unique_combination:
           arguments:
-            combination_of_columns: [source, language]
+            columns: [source, language]
     columns:
       - name: source
         data_tests:

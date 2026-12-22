@@ -1,6 +1,6 @@
 # Grafana alert rules on the health of the platform, evaluated every 5 minutes against the warehouse. They read the
-# operational tables the pipeline writes (ops.ingestion_runs, quality.check_results), not the dbt marts, so they
-# still fire when dbt does not run. Each rule returns one row per source (or per source, rule and target), and
+# operational tables the pipeline and dbt write (ops.ingestion_runs, quality.check_results, ops.dbt_runs), not the dbt
+# marts, so they still fire when dbt does not run. Each rule returns one row per source (or per source, rule and target), and
 # Grafana turns each row into its own alert instance labelled with those columns.
 #
 # No contact point is provisioned: firing alerts show in Alerting and in the "Alertas" panel of the Operación
@@ -56,7 +56,7 @@ groups:
       # The one rule that reads a dbt mart: the SLA lives in the catalogue of sources (the dim_sources seed), and
       # the newest value of each source is in gold.source_health. That value only changes when a load is followed
       # by a build, so the age is still computed live; the run part comes from ops.ingestion_runs. If dbt stops,
-      # mdp-source-stale (below) is the one that fires.
+      # mdp-dbt-stale (below) is the one that fires.
       - uid: mdp-source-sla-breached
         title: Fuente fuera de su SLA
         condition: C
@@ -192,3 +192,120 @@ groups:
               type: threshold
               expression: B
               conditions: [{evaluator: {type: gt, params: [0]}}]
+
+      # The failed nodes of the last complete `dbt build` (ops.dbt_runs, written by dbt itself). One alert per node.
+      - uid: mdp-dbt-failed
+        title: Build de dbt fallido
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {team: data}
+        annotations:
+          summary: "dbt ha fallado en {{ $labels.node }}"
+          description: >-
+            El último build completo de dbt terminó con este modelo o test en error (ops.dbt_runs). Lo que depende de él
+            no se ha reconstruido y gold sirve sus datos anteriores. El mensaje está en ops.dbt_runs.problems y en el log
+            de la tarea dbt_build.
+        data:
+          - refId: A
+            relativeTimeRange: {from: 86400, to: 0}
+            datasourceUid: warehouse
+            model:
+              refId: A
+              format: table
+              rawQuery: true
+              editorMode: code
+              rawSql: >-
+                SELECT p.node, 1 AS problem FROM (
+                  SELECT problems FROM ops.dbt_runs WHERE full_build ORDER BY finished_at DESC LIMIT 1
+                ) AS last_build, jsonb_to_recordset(last_build.problems) AS p(node text, status text)
+                WHERE p.status = 'fail'
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last, settings: {mode: dropNN}}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [0]}}]
+
+      # The tests with severity warn do not stop the build, so someone has to be told: one alert per test.
+      - uid: mdp-dbt-warned
+        title: Test de dbt en aviso
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {team: data}
+        annotations:
+          summary: "El test de dbt {{ $labels.node }} avisa"
+          description: >-
+            Un test con severidad warn encontró filas en el último build completo. Gold se ha construido, pero hay algo que
+            mirar: por ejemplo, una fuente cargada en silver sin su fila en dim_sources.
+        data:
+          - refId: A
+            relativeTimeRange: {from: 86400, to: 0}
+            datasourceUid: warehouse
+            model:
+              refId: A
+              format: table
+              rawQuery: true
+              editorMode: code
+              rawSql: >-
+                SELECT p.node, 1 AS problem FROM (
+                  SELECT problems FROM ops.dbt_runs WHERE full_build ORDER BY finished_at DESC LIMIT 1
+                ) AS last_build, jsonb_to_recordset(last_build.problems) AS p(node text, status text)
+                WHERE p.status = 'warn'
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last, settings: {mode: dropNN}}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [0]}}]
+
+      # Covers what ops.dbt_runs cannot record: a build that dies before it ends (no connection, a compilation error) or
+      # that nobody starts. Only while sources load: without a load in 7 days, mdp-source-stale is the one to look at.
+      - uid: mdp-dbt-stale
+        title: Gold sin reconstruir
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: {team: data}
+        annotations:
+          summary: "Gold lleva más de 36 h sin un build completo correcto"
+          description: >-
+            Las fuentes siguen cargando, pero el último build completo y correcto de dbt (ops.dbt_runs) es de hace más de 36 h,
+            o no hay ninguno. La web, la API y los dashboards enseñan datos antiguos.
+        data:
+          - refId: A
+            relativeTimeRange: {from: 604800, to: 0}
+            datasourceUid: warehouse
+            model:
+              refId: A
+              format: table
+              rawQuery: true
+              editorMode: code
+              rawSql: >-
+                SELECT round((extract(epoch FROM now() - coalesce(
+                  (SELECT max(finished_at) FROM ops.dbt_runs WHERE full_build AND succeeded), min(finished_at)
+                )) / 3600)::numeric, 1) AS hours_since_build
+                FROM ops.ingestion_runs WHERE status = 'success' AND started_at > now() - interval '7 days'
+                HAVING count(*) > 0
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last, settings: {mode: dropNN}}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [36]}}]

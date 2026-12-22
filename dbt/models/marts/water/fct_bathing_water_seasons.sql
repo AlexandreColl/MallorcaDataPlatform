@@ -181,27 +181,17 @@ select
     j.restricted_days::integer as restricted_days,
     coalesce(j.assessed_samples, 0)::integer as assessed_samples,
     coalesce(j.assessed_seasons, 0)::integer as assessed_seasons,
-    round(j.p95_e_coli::numeric, 1)::numeric(10, 1) as p95_e_coli,
-    round(j.p95_enterococci::numeric, 1)::numeric(10, 1) as p95_enterococci,
-    round(j.p90_e_coli::numeric, 1)::numeric(10, 1) as p90_e_coli,
-    round(j.p90_enterococci::numeric, 1)::numeric(10, 1) as p90_enterococci,
+    j.p95_e_coli::numeric(10, 1) as p95_e_coli,
+    j.p95_enterococci::numeric(10, 1) as p95_enterococci,
+    j.p90_e_coli::numeric(10, 1) as p90_e_coli,
+    j.p90_enterococci::numeric(10, 1) as p90_enterococci,
     j.quality_class::integer as quality_class,
-    case j.quality_class
-        when 4 then 'excellent'
-        when 3 then 'good'
-        when 2 then 'sufficient'
-        when 1 then 'poor'
-    end as quality,
+    {{ bathing_quality("j.quality_class") }} as quality,
     j.previous_quality_class::integer as previous_quality_class,
     (j.quality_class - j.previous_quality_class)::integer as quality_class_change,
     o.season as official_season,
     o.official_quality_class::integer as official_quality_class,
-    case o.official_quality_class
-        when 4 then 'excellent'
-        when 3 then 'good'
-        when 2 then 'sufficient'
-        when 1 then 'poor'
-    end as official_quality,
+    {{ bathing_quality("o.official_quality_class") }} as official_quality,
     case when o.season = j.season then j.quality_class = o.official_quality_class end as matches_official
 from joined as j
 left join {{ ref('dim_municipalities') }} as d on j.municipality = d.municipality

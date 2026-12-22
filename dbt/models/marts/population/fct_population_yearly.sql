@@ -28,9 +28,9 @@ select
     p.population_men::int as population_men,
     p.population_women::int as population_women,
     m.area_km2,
-    round((p.population / nullif(m.area_km2, 0))::numeric, 1)::numeric(10, 1) as density_per_km2,
+    (p.population / nullif(m.area_km2, 0))::numeric(10, 1) as density_per_km2,
     p.previous_year,
     (p.population - p.previous_population)::int as population_change,
-    round((p.population / nullif(p.previous_population, 0) - 1)::numeric, 4)::numeric(8, 4) as population_change_pct
+    (p.population / nullif(p.previous_population, 0) - 1)::numeric(8, 4) as population_change_pct
 from with_previous as p
 left join {{ ref('dim_municipalities') }} as m on p.municipality = m.municipality

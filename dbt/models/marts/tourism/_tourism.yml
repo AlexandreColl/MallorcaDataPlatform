@@ -1,0 +1,148 @@
+version: 2
+
+models:
+  - name: fct_tourism_monthly
+    description: >-
+      Balearic tourism per month (Dataestur): international tourists and spending (FRONTUR, EGATUR), hotel
+      occupancy (EOH), Palma airport passengers (AENA), cruise passengers and calls of the Balearic port authority
+      (Puertos del Estado, the five ports together) and the change against the same month a year earlier.
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [month]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "hotel_bed_occupancy_pct between 0 and 100"
+          config:
+            where: "hotel_bed_occupancy_pct is not null"
+    columns:
+      - {name: month, data_type: date, description: First day of the month., constraints: [{type: not_null}]}
+      - name: international_tourists
+        data_type: double precision
+        description: International tourists arrived in the month.
+      - {name: international_spending_eur, data_type: double precision, description: What they spent (euros).}
+      - {name: international_tourist_nights, data_type: double precision, description: Nights they stayed.}
+      - {name: spending_per_tourist_eur, data_type: "numeric(10,2)", description: Spending over tourists (euros).}
+      - {name: hotel_guests, data_type: double precision, description: Guests in hotels.}
+      - {name: hotel_nights, data_type: double precision, description: Nights in hotels.}
+      - {name: hotel_average_stay_nights, data_type: "numeric(6,2)", description: Hotel nights over hotel guests.}
+      - {name: hotel_bed_occupancy_pct, data_type: double precision, description: Hotel beds occupied (%).}
+      - {name: hotels_open, data_type: double precision, description: Hotels open in the month.}
+      - {name: hotel_staff, data_type: double precision, description: People employed in hotels.}
+      - {name: airport_passengers, data_type: double precision, description: Passengers of Palma airport.}
+      - {name: cruise_passengers, data_type: double precision, description: "Cruise passengers of the five ports of the Balearic port authority, base and transit together."}
+      - {name: cruise_calls, data_type: double precision, description: Cruise ship calls.}
+      - {name: cruise_passengers_per_call, data_type: "numeric(8,0)", description: Cruise passengers over cruise calls.}
+      - {name: port_passengers, data_type: double precision, description: "All passengers of the port authority: ferries and cruises."}
+      - {name: international_tourists_yoy, data_type: "numeric(8,4)", description: Change against the same month a year earlier (0.05 = +5 %).}
+      - name: airport_passengers_yoy
+        data_type: "numeric(8,4)"
+        description: Change of the airport passengers against the same month a year earlier.
+      - name: cruise_passengers_yoy
+        data_type: "numeric(8,4)"
+        description: Change of the cruise passengers against the same month a year earlier.
+
+  - name: fct_tourist_dwellings
+    description: >-
+      Tourist dwellings of each municipality of Mallorca per reference month (INE experimental statistic, the
+      listings of the main holiday rental platforms): dwellings, beds, beds per dwelling, their weight against the
+      population of the municipality and the change against the previous count. Counted twice a year since August
+      2020, on reference months that have moved (February and August, since November 2024 May and November).
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [municipality, reference_month]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "tourist_beds >= tourist_dwellings"
+          config:
+            where: "tourist_beds is not null and tourist_dwellings is not null"
+    columns:
+      - name: municipality
+        data_type: text
+        description: INE municipality code.
+        constraints: [{type: not_null}]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_municipalities')
+                field: municipality
+      - {name: municipality_name, data_type: text, description: Name of the municipality.}
+      - {name: reference_month, data_type: date, description: First day of the month the listings were counted in., constraints: [{type: not_null}]}
+      - {name: tourist_dwellings, data_type: integer, description: Dwellings listed for tourist stays.}
+      - {name: tourist_beds, data_type: integer, description: Beds (plazas) of those dwellings.}
+      - {name: beds_per_dwelling, data_type: "numeric(6,2)", description: Mean tourist beds per dwelling.}
+      - {name: population_year, data_type: integer, description: Year of the register the ratios use (the latest up to the reference month).}
+      - {name: population, data_type: integer, description: Population of the register the per-inhabitant figures use.}
+      - name: dwellings_per_1000_inhabitants
+        data_type: "numeric(8,1)"
+        description: Tourist dwellings per 1,000 residents.
+      - {name: beds_per_100_inhabitants, data_type: "numeric(8,1)", description: Tourist beds in dwellings per 100 residents.}
+      - {name: previous_month, data_type: date, description: Reference month of the previous count.}
+      - {name: dwellings_change, data_type: integer, description: Change against the previous count.}
+      - {name: dwellings_change_pct, data_type: "numeric(8,4)", description: Relative change (0.01 = +1 %).}
+
+unit_tests:
+  - name: tourism_change_is_against_the_same_month_a_year_earlier
+    description: The year-on-year change compares August with August, even with months missing in between.
+    model: fct_tourism_monthly
+    given:
+      - input: ref('stg_dataestur__observations')
+        rows:
+          - {metric: international_tourists, local_date: "2025-08-01", value: 2500000, is_missing: false}
+          - {metric: international_tourist_spending, local_date: "2025-08-01", value: 3750000000, is_missing: false}
+          - {metric: international_tourists, local_date: "2026-07-01", value: 2400000, is_missing: false}
+          - {metric: international_tourists, local_date: "2026-08-01", value: 2600000, is_missing: false}
+          - {metric: international_tourist_spending, local_date: "2026-08-01", value: 4160000000, is_missing: false}
+    expect:
+      rows:
+        - {month: "2025-08-01", spending_per_tourist_eur: 1500.00, international_tourists_yoy: null}
+        - {month: "2026-07-01", spending_per_tourist_eur: null, international_tourists_yoy: null}
+        - {month: "2026-08-01", spending_per_tourist_eur: 1600.00, international_tourists_yoy: 0.0400}
+
+  - name: cruise_passengers_per_call_and_change
+    description: Passengers per call over the month's calls; a month without calls (2020) gives no ratio instead of a division by zero.
+    model: fct_tourism_monthly
+    given:
+      - input: ref('stg_dataestur__observations')
+        rows:
+          - {metric: cruise_passengers, local_date: "2020-08-01", value: 0, is_missing: false}
+          - {metric: cruise_calls, local_date: "2020-08-01", value: 0, is_missing: false}
+          - {metric: cruise_passengers, local_date: "2025-08-01", value: 366224, is_missing: false}
+          - {metric: cruise_calls, local_date: "2025-08-01", value: 96, is_missing: false}
+          - {metric: cruise_passengers, local_date: "2026-08-01", value: 393270, is_missing: false}
+          - {metric: cruise_calls, local_date: "2026-08-01", value: 122, is_missing: false}
+    expect:
+      rows:
+        - {month: "2020-08-01", cruise_passengers_per_call: null, cruise_passengers_yoy: null}
+        - {month: "2025-08-01", cruise_passengers_per_call: 3815, cruise_passengers_yoy: null}
+        - {month: "2026-08-01", cruise_passengers_per_call: 3224, cruise_passengers_yoy: 0.0739}
+
+  - name: tourist_dwellings_change_is_against_the_previous_count
+    description: >-
+      The change is against the previous reference month, however far it is, and a count of a year whose register is
+      not published yet uses the latest register before it.
+    model: fct_tourist_dwellings
+    given:
+      - input: ref('stg_ine_tourist_housing__observations')
+        rows:
+          - {entity: "07042", metric: tourist_dwellings, local_date: "2025-11-01", value: 2385, is_missing: false}
+          - {entity: "07042", metric: tourist_beds, local_date: "2025-11-01", value: 14656, is_missing: false}
+          - {entity: "07042", metric: tourist_dwellings, local_date: "2026-05-01", value: 2344, is_missing: false}
+          - {entity: "07042", metric: tourist_beds, local_date: "2026-05-01", value: 14306, is_missing: false}
+          - {entity: "07042", metric: beds_per_dwelling, local_date: "2026-05-01", value: 6.1, is_missing: false}
+      - input: ref('dim_municipalities')
+        rows:
+          - {municipality: "07042", name: Pollença}
+      - input: ref('fct_population_yearly')
+        rows:
+          - {municipality: "07042", year: 2024, population: 17000}
+          - {municipality: "07042", year: 2025, population: 17200}
+    expect:
+      rows:
+        - {reference_month: "2025-11-01", population_year: 2025, dwellings_per_1000_inhabitants: 138.7, beds_per_100_inhabitants: 85.2, previous_month: null, dwellings_change: null, dwellings_change_pct: null}
+        - {reference_month: "2026-05-01", population_year: 2025, dwellings_per_1000_inhabitants: 136.3, beds_per_100_inhabitants: 83.2, previous_month: "2025-11-01", dwellings_change: -41, dwellings_change_pct: -0.0172}
