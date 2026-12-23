@@ -145,6 +145,40 @@ def test_a_window_across_new_year_searches_both_datasets():
     assert len({p.key for p in payloads}) == len(payloads)  # no bronze key is written twice
 
 
+def test_a_year_not_verified_yet_comes_from_the_up_to_date_files(monkeypatch):
+    # In January the verified files still end in the year before the last one: the EEA publishes a year in autumn.
+    monkeypatch.setattr(extractor, "_current_year", lambda: 2027)
+    http = RecordedEea()
+
+    observations = _normalize(http=http)
+
+    assert [s["dataset"] for s in http.searches] == [2, 1]
+    assert _value(observations, "bellver", "nitrogen_dioxide", datetime(2026, 10, 12, 9, tzinfo=UTC)) == 21.0
+
+
+def test_new_year_reads_each_up_to_date_file_once(monkeypatch):
+    # One search for both years: two would write the same bronze key twice (same sampling point, same window).
+    monkeypatch.setattr(extractor, "_current_year", lambda: 2027)
+    http = RecordedEea()
+    connector = registry.load("eea_air_quality", http=http)
+
+    with pytest.raises(SourceNotUpdatedError):  # the fixtures end on 20 October 2026
+        connector.extract(TimeWindow(date(2026, 12, 31), date(2027, 1, 1)), MALLORCA)
+
+    searches = [(s["dataset"], s["dateTimeStart"][:10], s["dateTimeEnd"][:10]) for s in http.searches]
+    assert searches == [(2, "2026-12-31", "2026-12-31"), (1, "2026-12-31", "2027-01-01")]
+
+
+def test_days_between_the_two_datasets_are_not_published_yet(monkeypatch):
+    # If the up-to-date files drop a year before it is verified, its days are in neither: an outage, not our failure.
+    monkeypatch.setattr(extractor, "_current_year", lambda: 2027)
+    connector = registry.load("eea_air_quality", http=RecordedEea())
+
+    # The verified fixture ends with 2025 and the up-to-date ones start on 10 October 2026.
+    with pytest.raises(SourceNotUpdatedError, match="end at 2025-12-31 23:00 UTC, before 2026-10-01"):
+        connector.extract(TimeWindow(date(2026, 10, 1), date(2026, 10, 2)), MALLORCA)
+
+
 def test_verified_files_are_downloaded_once_per_process():
     http = RecordedEea()
     connector = registry.load("eea_air_quality", http=http)
