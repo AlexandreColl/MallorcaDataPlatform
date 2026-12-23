@@ -5,6 +5,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ## [Unreleased]
 
+### Changed
+
+- Security updates of the images and jars: Postgres 18.7 (16.16 in Marquez), Grafana 13.0.16, the Postgres JDBC driver
+  42.7.15 and Airflow 3.4.1. Grafana comes from `grafana/grafana`, the same open source edition: `grafana/grafana-oss`
+  stopped publishing at 13.0.2. No data migration: Postgres keeps its data files and `airflow-init` migrates Airflow's
+  database.
+- Dependencies: FastAPI 0.168.1, uvicorn 0.58.0, psycopg 3.3.10 and psycopg-pool 3.3.4 in the API image; pypdf 7.4.0
+  and dbt-core 1.12.8 in the Airflow image; pandas 3.1.2, boto3 1.45.2, PyYAML 6.0.5, httpx2 2.18.1, ruff 0.17.7,
+  mypy 2.5.0, sqlfluff 4.6.0 and their type stubs in development; Vite 8.4.4, MapLibre 6.22.0, the React plugin 6.3.1
+  and Inter 5.3.2 in the web; Terraform 1.16.7, tflint 0.66.0 and oasdiff 1.46.0 in the checks.
+
 ### Fixed
 
 - `eea_air_quality` looked for every day before the current year in the verified files, which do not have a year until
