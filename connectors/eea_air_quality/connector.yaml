@@ -9,8 +9,8 @@ secrets: []
 
 options:
   # EEA Air Quality Download Service: a JSON search returns one Parquet file per sampling point (a station and
-  # pollutant). The current year comes from the up-to-date files (E2a, unverified, about two hours after each
-  # measurement) and earlier years from the verified ones (E1a, 2013 onwards): the extractor picks the dataset by year.
+  # pollutant). The years already verified come from the verified files (E1a, 2013 onwards) and the later ones from the
+  # up-to-date files (E2a, unverified, about two hours after each measurement): the extractor picks the dataset by year.
   api_url: https://eeadmz1-downloads-api-appservice.azurewebsites.net
   country: ES
   utc_offset_hours: 1       # Spanish timestamps are fixed UTC+01 (EEA metadata "Timezone"), all year round

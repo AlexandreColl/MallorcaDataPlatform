@@ -359,8 +359,8 @@ history and in AQI sub-indices instead of concentrations. Pollutants are named a
 Home map and the model error in Weather and environment. Real test: the model falls short on NO₂ by the traffic at
 Foners (−6 µg/m³) and overshoots ozone in Palma (+20), exactly where the traffic's NO consumes it.
 
-Earlier years come from the EEA's verified files (E1a, since 2013), because the up-to-date files only hold the
-current year: the connector splits the window by year and looks for each part in its dataset. A backfill from July
+The years already verified come from the EEA's E1a files (since 2013) and the later ones from the up-to-date files:
+the connector splits the window by year and looks for each part in its dataset. A backfill from July
 2021 to 2025 (1.38 million hourly values in 19 chunks, about 10 minutes) joins the GOIB history with the current
 data, and `fct_air_quality_monthly` is continuous since 2002. Foners' NO₂ stays around 22 µg/m³ after the lockdown
 (21.6 in 2025), without returning to the 31.6 of 2019.

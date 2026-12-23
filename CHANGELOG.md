@@ -5,6 +5,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ## [Unreleased]
 
+### Fixed
+
+- `eea_air_quality` looked for every day before the current year in the verified files, which do not have a year until
+  the autumn of the next one: from 1 January, 31 December and any other pending day of the old year could not be loaded,
+  and a window across New Year counted them as loaded with no data. The years that are not verified yet now come from
+  the up-to-date files. If those files do not have them either, a window of only those days is still `unavailable`.
+
 ## [0.22.0] - 2026-12-22
 
 ### Added

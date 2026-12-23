@@ -361,8 +361,8 @@ CAMS. En Grafana, las estaciones aparecen en el mapa de Inicio y el error del mo
 real: el modelo se queda corto de NO₂ junto al tráfico de Foners (−6 µg/m³) y se pasa de ozono en Palma (+20), que
 es justo donde el NO del tráfico lo consume.
 
-Los años anteriores salen de los ficheros verificados de la EEA (E1a, desde 2013), porque los *up-to-date* solo
-traen el año en curso: el conector parte la ventana por años y busca cada parte en su conjunto. Un backfill de julio
+Los años ya verificados salen de los ficheros E1a de la EEA (desde 2013) y los siguientes, de los *up-to-date*: el
+conector parte la ventana por años y busca cada parte en su conjunto. Un backfill de julio
 de 2021 a 2025 (1,38 millones de valores horarios en 19 tramos, unos 10 minutos) une el histórico de la GOIB con los
 datos actuales, y `fct_air_quality_monthly` queda continuo desde 2002. El NO₂ de Foners se queda en torno a 22 µg/m³
 tras el confinamiento (21,6 en 2025), sin volver a los 31,6 de 2019.
