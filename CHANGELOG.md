@@ -12,6 +12,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   and a window across New Year counted them as loaded with no data. The years that are not verified yet now come from
   the up-to-date files. If those files do not have them either, a window of only those days is still `unavailable`.
 
+### Security
+
+- The local object storage runs `pgsty/silo` (16 December 2026) instead of `pgsty/minio` (4 August): the project was
+  renamed on 6 August and its security fixes only reach the new image. It is the same MinIO fork, with the same data
+  format, `MINIO_*` variables and `mc` client. Back up the `minio-data` volume before updating: the history of
+  BiciPalma exists only there (ADR 0026).
+
 ## [0.22.0] - 2026-12-22
 
 ### Added
