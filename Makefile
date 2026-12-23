@@ -174,9 +174,9 @@ psql: ## Open psql on the warehouse
 # Terraform and tflint run in their official images: nothing to install, and no AWS account or credentials needed.
 TF_DIR = $(CURDIR)/infra/terraform
 TERRAFORM = docker run --rm -v "$(TF_DIR)":/tf -w /tf -v mdp-tf-plugins:/plugins -e TF_PLUGIN_CACHE_DIR=/plugins \
-	hashicorp/terraform:1.16.6
+	hashicorp/terraform:1.16.7
 TFLINT = docker run --rm -v "$(TF_DIR)":/data -w /data -v mdp-tflint-plugins:/plugins -e TFLINT_PLUGIN_DIR=/plugins \
-	ghcr.io/terraform-linters/tflint:v0.64.0
+	ghcr.io/terraform-linters/tflint:v0.66.0
 
 tf-check: ## Terraform fmt, validate, tflint and tests against a mocked AWS (no account, no cost; same as CI)
 	$(TERRAFORM) fmt -check -recursive

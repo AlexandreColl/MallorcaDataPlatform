@@ -1,5 +1,5 @@
 # Airflow + PySpark (local mode) + dbt in an isolated venv.
-ARG AIRFLOW_VERSION=3.4.0
+ARG AIRFLOW_VERSION=3.4.1
 ARG PYTHON_VERSION=3.14
 # Resolved here, before any FROM: the Airflow image sets ENV AIRFLOW_VERSION and PYTHON_VERSION (a full
 # patch, 3.14.10), and an ENV overrides an ARG of the same name inside a stage. These names are ours alone.
@@ -14,12 +14,12 @@ ARG HADOOP_AWS_VERSION=3.5.0
 ARG AWS_SDK_V2_VERSION=2.35.4
 # Compile dependency of hadoop-aws >= 3.5.0 (S3 Analytics Accelerator input stream).
 ARG S3_ANALYTICS_ACCELERATOR_VERSION=1.3.1
-ARG POSTGRES_JDBC_VERSION=42.7.14
+ARG POSTGRES_JDBC_VERSION=42.7.15
 # Delta Lake for the silver table: the build for Spark 4.2 (no Python package: it pins an older PySpark).
 ARG DELTA_VERSION=4.4.1
 ARG DBT_POSTGRES_VERSION=1.11.0
 # Pinned: dbt-postgres accepts dbt-core>=1.8.0rc1, and that pre-release marker lets pip pick dbt-core betas.
-ARG DBT_CORE_VERSION=1.12.7
+ARG DBT_CORE_VERSION=1.12.8
 # dbt-ol: dbt with OpenLineage events per model (used by the DAG only when OPENLINEAGE_URL is set).
 ARG OPENLINEAGE_DBT_VERSION=1.55.0
 
