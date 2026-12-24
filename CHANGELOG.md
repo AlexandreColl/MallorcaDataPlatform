@@ -22,6 +22,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   the autumn of the next one: from 1 January, 31 December and any other pending day of the old year could not be loaded,
   and a window across New Year counted them as loaded with no data. The years that are not verified yet now come from
   the up-to-date files. If those files do not have them either, a window of only those days is still `unavailable`.
+- A correction stayed for ever when the real value arrived more than 14 days late: `gold.fct_observations_corrected`
+  and `GET /v1/corrections` kept showing the estimate instead of the measured value. `correct_values` now also drops
+  the older corrections whose hour has a valid value, so the first run after updating removes the ones left behind.
 
 ### Security
 

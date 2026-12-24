@@ -654,8 +654,8 @@ lado a lado, y `value` es el corregido donde lo hay y el original en el resto.
   lado del hueco (la diferencia con el perfil se interpola a través del hueco). La hora es la de la isla, con el
   horario de verano, porque el tráfico sigue al reloj. Confianza `r² · exp(−horas / 2 días)`, con la r de la
   estación frente a su perfil. Solo para las métricas en las que el benchmark lo respalda (`profile.metrics`).
-- Tarea `correct_values` del DAG tras la detección. Cada ejecución recalcula los últimos 14 días: una corrección
-  desaparece cuando llega el valor real, y es idempotente. Configuración en
+- Tarea `correct_values` del DAG tras la detección. Cada ejecución recalcula los últimos 14 días, y es
+  idempotente. Una corrección desaparece cuando llega el valor real, por tarde que llegue. Configuración en
   [config/corrections.yaml](config/corrections.yaml); a mano, `make correct DAYS=30`.
 
 `make evaluate-corrections` mide las correcciones con una verdad conocida. Esconde valores limpios de las
