@@ -654,8 +654,8 @@ by side, and `value` is the corrected one where there is one and the original el
   difference from the profile is interpolated across the gap). The hour is the island's, with summer time, because
   traffic follows the clock. Confidence `r² · exp(−hours / 2 days)`, with the r of the station against its profile.
   Only for the metrics the benchmark backs (`profile.metrics`).
-- The DAG's `correct_values` task runs after detection. Each run recomputes the last 14 days: a correction
-  disappears when the real value arrives, and the task is idempotent. Configuration in
+- The DAG's `correct_values` task runs after detection. Each run recomputes the last 14 days, and the task
+  is idempotent. A correction disappears when the real value arrives, however late. Configuration in
   [config/corrections.yaml](config/corrections.yaml); by hand, `make correct DAYS=30`.
 
 `make evaluate-corrections` measures the corrections against a known truth. It hides clean station values in gaps of

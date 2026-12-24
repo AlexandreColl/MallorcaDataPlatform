@@ -40,6 +40,7 @@ def warehouse():
             "silver.entities",
             "silver.routes",
             "silver.anomalies",
+            "silver.corrections",
             "ops.ingestion_runs",
             "quality.check_results",
         ):
@@ -231,6 +232,23 @@ def test_anomalies_are_replaced_only_inside_the_window_and_for_the_detector(ware
         ("robust_zscore", outside),
         ("robust_zscore", T1.replace(tzinfo=UTC)),
     ]
+
+
+def test_a_correction_disappears_when_its_real_value_arrives_after_the_window(warehouse):
+    def correction(ts):
+        series = (SOURCE, "palma", "temperature", "C")
+        return (*series, ts.replace(tzinfo=UTC), None, "missing", 20.0, "interpolation", None, None, None, 0.9)
+
+    late, missing, suspect, absent = (datetime(2026, 10, 1, hour) for hour in range(4))  # noqa: DTZ001
+    earlier = [correction(ts) for ts in (late, missing, suspect, absent, T0)]
+    warehouse.replace_corrections([SOURCE], TimeWindow(date(2026, 10, 1), date(2026, 10, 31)), earlier, "run1")
+    land(warehouse, (late, 14.0, "ok"), (missing, None, "missing"), (suspect, 58.0, "suspect"))
+
+    warehouse.replace_corrections([SOURCE], WINDOW, [correction(T1)], "run2")
+
+    with warehouse.connect() as conn:
+        rows = conn.execute("SELECT ts FROM silver.corrections WHERE source = %s ORDER BY ts", (SOURCE,)).fetchall()
+    assert [ts for (ts,) in rows] == [ts.replace(tzinfo=UTC) for ts in (missing, suspect, absent, T1)]
 
 
 def names(warehouse):
