@@ -156,7 +156,7 @@ services:
 
   grafana:
     # grafana/grafana is the open source edition: grafana/grafana-oss stopped publishing at 13.0.2.
-    image: grafana/grafana:13.0.16
+    image: grafana/grafana:13.4.1
     # Adds the Telegram contact point to the provisioning when TELEGRAM_* are set, then starts Grafana as usual.
     entrypoint: ["/bin/sh", "/etc/mdp/entrypoint.sh"]
     environment:
