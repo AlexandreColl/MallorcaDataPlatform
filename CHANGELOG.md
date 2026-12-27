@@ -20,6 +20,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 - Dependabot also watches the images of `docker-compose.yml` (Postgres without its majors, Grafana and Marquez), and
   `tests/test_pins.py` keeps the Postgres of the CI equal to the one of the stack. Silo is still updated by hand:
   Dependabot does not read its tags.
+- Spark 4.3.0 with Delta Lake 4.5.0, the first Delta with a build for it. The silver table keeps its format, so going
+  back to Spark 4.2 is possible. Delta now creates each commit with an S3 conditional write, which Silo supports; the
+  advisory lock stays. The Airflow image has to be rebuilt (`make build`).
 
 ### Fixed
 
@@ -37,6 +40,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   renamed on 6 August and its security fixes only reach the new image. It is the same MinIO fork, with the same data
   format, `MINIO_*` variables and `mc` client. Back up the `minio-data` volume before updating: the history of
   BiciPalma exists only there (ADR 0026).
+- The AWS SDK of Spark is 2.61.7 instead of 2.35.4, the one Hadoop 3.5.0 is built with: the Netty bundled in the old
+  one (4.1.126) has known vulnerabilities.
 
 ## [0.22.0] - 2026-12-22
 
