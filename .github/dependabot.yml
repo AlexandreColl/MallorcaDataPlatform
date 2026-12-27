@@ -13,8 +13,8 @@ updates:
     schedule: { interval: monthly }
     commit-message: { prefix: "⬆️ build(deps)" }
     ignore:
-      # Spark minors wait for Delta: its jars are built per Spark version (delta-spark_4.2_2.13 in the Dockerfile),
-      # and Delta 4.4.1 supports pyspark <= 4.2. Patches of the same minor still come.
+      # Spark minors wait for Delta: its jars are built per Spark version (delta-spark_4.3_2.13 in the Dockerfile),
+      # and Delta 4.5.0 supports pyspark <= 4.3. Patches of the same minor still come.
       - dependency-name: pyspark
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
   # The base images of the pipeline (Airflow), the REST API (Python) and the web (Node to build, nginx to serve).

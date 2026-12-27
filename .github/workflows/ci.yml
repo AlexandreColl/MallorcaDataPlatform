@@ -163,7 +163,7 @@ jobs:
           mkdir -p ~/spark-jars
           get="curl -fsSL --retry 5 --retry-all-errors --retry-delay 10"
           $get -o ~/spark-jars/delta-spark.jar \
-            "https://repo1.maven.org/maven2/io/delta/delta-spark_4.2_2.13/${version}/delta-spark_4.2_2.13-${version}.jar"
+            "https://repo1.maven.org/maven2/io/delta/delta-spark_4.3_2.13/${version}/delta-spark_4.3_2.13-${version}.jar"
           $get -o ~/spark-jars/delta-storage.jar \
             "https://repo1.maven.org/maven2/io/delta/delta-storage/${version}/delta-storage-${version}.jar"
       - run: >-

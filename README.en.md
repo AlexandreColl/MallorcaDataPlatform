@@ -6,7 +6,7 @@
 [![dbt docs](https://img.shields.io/badge/dbt_docs-lineage-FF694B)](https://alexandrecoll.github.io/MallorcaDataPlatform/)
 ![Python](https://img.shields.io/badge/python-3.14-blue)
 ![Airflow](https://img.shields.io/badge/airflow-3.4-017CEE)
-![Spark](https://img.shields.io/badge/pyspark-4.2-E25A1C)
+![Spark](https://img.shields.io/badge/pyspark-4.3-E25A1C)
 ![dbt](https://img.shields.io/badge/dbt-1.12-FF694B)
 
 **English** · [Español](README.md)
@@ -447,11 +447,11 @@ each version ([core/lake.py](core/lake.py)).
   (ts)`) and deletes the files that are no longer part of any version of the last 7 days (`VACUUM`). Time travel
   reaches as far as those files do. In between, Delta's auto compaction merges each run's new file with those of its
   source: the pipeline keeps one file per source (8-25 s more per run, inside the lock).
-- **One writer at a time.** Delta on S3 has no atomic "write if absent" from Spark, and the DAG runs two connectors
-  at once, that is, two Spark drivers. A Postgres advisory lock serialises the commits, in the role DynamoDB would
-  play on AWS.
-- **No Python package.** `delta-spark` pins an older PySpark than the project's. The image only ships Delta 4.4's
-  jars for Spark 4.2, and the code uses SQL (`MERGE INTO`, `DESCRIBE HISTORY`, `readChangeFeed`).
+- **One writer at a time.** The DAG runs two connectors at once, that is, two Spark drivers, and a Postgres advisory
+  lock serialises their commits. Since 4.5, Delta also creates each commit with an S3 "write if absent": without the
+  lock, two writers would conflict, but neither would overwrite the other's commit.
+- **No Python package.** `delta-spark` caps PySpark at 4.3.0, which holds back even its patches. The image only ships
+  Delta 4.5's jars for Spark 4.3, and the code uses SQL (`MERGE INTO`, `DESCRIBE HISTORY`, `readChangeFeed`).
 
 Real test (2 November 2026, 9.1 million rows):
 

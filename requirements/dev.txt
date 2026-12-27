@@ -1,7 +1,7 @@
 # CI test environment without Airflow: latest releases of every tool and library.
 # Inside the Docker image the same libraries are resolved against the official Airflow
 # constraints file (the combination Airflow tests and supports), so patch versions may differ.
-pyspark==4.2.1
+pyspark==4.3.0
 pypdf==7.4.0
 boto3==1.45.2
 psycopg[binary]==3.3.10

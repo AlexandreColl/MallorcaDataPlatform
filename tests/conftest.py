@@ -5,7 +5,7 @@ import pytest
 
 # The Delta Lake build of docker/airflow/Dockerfile. The image and CI pass its jars in SPARK_EXTRA_JARS; elsewhere
 # Spark downloads it from Maven Central.
-DELTA_PACKAGE = "io.delta:delta-spark_4.2_2.13:4.4.1"
+DELTA_PACKAGE = "io.delta:delta-spark_4.3_2.13:4.5.0"
 
 
 @pytest.fixture(scope="session")
