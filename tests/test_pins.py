@@ -64,6 +64,15 @@ def test_ci_caches_the_delta_jars_of_the_image():
     assert delta_jars(download["run"].replace("${version}", version)) == image_jars
 
 
+def test_ci_postgres_matches_the_stack():
+    # Dependabot only bumps docker-compose.yml.
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    image = compose["services"]["postgres"]["image"]
+    for name in ("ci.yml", "dbt-docs.yml"):
+        workflow = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+        assert set(re.findall(r"image: (postgres:\S+)", workflow)) == {image}, name
+
+
 def test_ci_tflint_matches_the_makefile():
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")

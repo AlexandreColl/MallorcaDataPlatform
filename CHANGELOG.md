@@ -17,6 +17,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   development; TypeScript 7.1.2, Vite 8.4.6, MapLibre 6.23.1, the React plugin 6.4.0 and Inter 5.3.2 in the web;
   Terraform 1.17.3, tflint 0.66.0, oasdiff 1.46.0 and the AWS provider 6.75.0 (`~> 6.75.0`) in `infra/terraform` and
   its checks.
+- Dependabot also watches the images of `docker-compose.yml` (Postgres without its majors, Grafana and Marquez), and
+  `tests/test_pins.py` keeps the Postgres of the CI equal to the one of the stack. Silo is still updated by hand:
+  Dependabot does not read its tags.
 
 ### Fixed
 
