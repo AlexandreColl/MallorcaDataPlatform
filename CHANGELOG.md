@@ -11,10 +11,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   9 January 2027), the Postgres JDBC driver 42.7.15 and Airflow 3.4.1. Grafana comes from `grafana/grafana`, the same
   open source edition: `grafana/grafana-oss` stopped publishing at 13.0.2. No manual data migration: Postgres keeps its
   data files, `airflow-init` migrates Airflow's database and Grafana migrates its own when it starts.
-- Dependencies: FastAPI 0.168.1, uvicorn 0.58.0, psycopg 3.3.10 and psycopg-pool 3.3.4 in the API image; pypdf 7.4.0
-  and dbt-core 1.12.8 in the Airflow image; pandas 3.1.2, boto3 1.45.2, PyYAML 6.0.5, httpx2 2.18.1, ruff 0.17.7,
-  mypy 2.5.0, sqlfluff 4.6.0 and their type stubs in development; Vite 8.4.4, MapLibre 6.22.0, the React plugin 6.3.1
-  and Inter 5.3.2 in the web; Terraform 1.16.7, tflint 0.66.0 and oasdiff 1.46.0 in the checks.
+- Dependencies: FastAPI 0.168.5, uvicorn 0.58.0, psycopg 3.3.11, psycopg-pool 3.3.4 and pyarrow 27.0.0 in the API
+  image; pypdf 7.4.2, dbt-core 1.12.8, openlineage-dbt 1.56.0 and dbt_utils 1.4.2 in the Airflow image; pandas 3.1.2,
+  boto3 1.45.8, PyYAML 6.0.5, httpx2 2.18.2, ruff 0.17.8, mypy 2.5.0, sqlfluff 4.6.1 and their type stubs in
+  development; TypeScript 7.1.2, Vite 8.4.6, MapLibre 6.23.1, the React plugin 6.4.0 and Inter 5.3.2 in the web;
+  Terraform 1.17.3, tflint 0.66.0, oasdiff 1.46.0 and the AWS provider 6.75.0 (`~> 6.75.0`) in `infra/terraform` and
+  its checks.
 - Dependabot also watches the images of `docker-compose.yml` (Postgres without its majors, Grafana and Marquez), and
   `tests/test_pins.py` keeps the Postgres of the CI equal to the one of the stack. Silo is still updated by hand:
   Dependabot does not read its tags.
