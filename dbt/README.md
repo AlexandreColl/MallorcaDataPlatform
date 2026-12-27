@@ -195,7 +195,7 @@ también que se cierra la versión anterior.
 
 ## Paquetes
 
-Solo `dbt_utils` (1.4.1), fijado en `package-lock.yml`. Se instala en la imagen (`/opt/dbt/packages`, variable
+Solo `dbt_utils` (1.4.2), fijado en `package-lock.yml`. Se instala en la imagen (`/opt/dbt/packages`, variable
 `DBT_PACKAGES_INSTALL_PATH`) porque el proyecto se monta en solo lectura; en CI, con `dbt deps`. Se usa para
 `date_spine` (`dim_date`), `generate_surrogate_key` (`episode_id`), `recency` y `expression_is_true`.
 
