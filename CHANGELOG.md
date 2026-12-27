@@ -15,6 +15,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
   and dbt-core 1.12.8 in the Airflow image; pandas 3.1.2, boto3 1.45.2, PyYAML 6.0.5, httpx2 2.18.1, ruff 0.17.7,
   mypy 2.5.0, sqlfluff 4.6.0 and their type stubs in development; Vite 8.4.4, MapLibre 6.22.0, the React plugin 6.3.1
   and Inter 5.3.2 in the web; Terraform 1.16.7, tflint 0.66.0 and oasdiff 1.46.0 in the checks.
+- Dependabot also watches the images of `docker-compose.yml` (Postgres without its majors, Grafana and Marquez), and
+  `tests/test_pins.py` keeps the Postgres of the CI equal to the one of the stack. Silo is still updated by hand:
+  Dependabot does not read its tags.
 
 ### Fixed
 
