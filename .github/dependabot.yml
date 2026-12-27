@@ -23,6 +23,22 @@ updates:
     target-branch: develop
     schedule: { interval: monthly }
     commit-message: { prefix: "⬆️ build(deps)" }
+  # The images of docker-compose.yml. Silo is not covered: Dependabot does not read its tags (RELEASE.<date>), so it is
+  # updated by hand. A new Postgres also goes in ci.yml and dbt-docs.yml (tests/test_pins.py).
+  - package-ecosystem: docker-compose
+    directory: /
+    target-branch: develop
+    schedule: { interval: monthly }
+    commit-message: { prefix: "⬆️ build(deps)" }
+    groups:
+      marquez:
+        patterns: ["marquezproject/*"]
+    ignore:
+      # A Postgres major needs its data files migrated by hand. `library/postgres` is the one of Marquez.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+      - dependency-name: library/postgres
+        update-types: ["version-update:semver-major"]
   # The web (React, Vite, MapLibre, ECharts...). Minors and patches come together in one monthly PR; each major comes
   # on its own, since it may need code changes.
   - package-ecosystem: npm
