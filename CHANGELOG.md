@@ -5,6 +5,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-28
+
 ### Changed
 
 - Security updates of the images and jars: Postgres 18.7 (16.16 in Marquez), Grafana 13.4.1 (13.0 loses its support on
@@ -1236,7 +1238,8 @@ First release: the platform core with one connector working end to end.
 - Code style: Python 3.14, ruff with every rule enabled, Google-style docstrings, gitmoji + Conventional
   Commits enforced on PR titles, pre-commit hooks.
 
-[Unreleased]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.22.1...HEAD
+[0.22.1]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.2...v0.21.0
 [0.20.2]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.1...v0.20.2
