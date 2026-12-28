@@ -60,8 +60,8 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
     env:
-      OASDIFF_VERSION: "1.42.0"
-      OASDIFF_SHA256: 38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462
+      OASDIFF_VERSION: "1.46.0"
+      OASDIFF_SHA256: f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9
     steps:
       - uses: actions/checkout@v7
         with:
@@ -100,13 +100,13 @@ jobs:
       run:
         working-directory: infra/terraform
     env:
-      TFLINT_IMAGE: ghcr.io/terraform-linters/tflint:v0.64.0  # same version as the Makefile
+      TFLINT_IMAGE: ghcr.io/terraform-linters/tflint:v0.66.0  # same version as the Makefile
       TF_PLUGIN_CACHE_DIR: /home/runner/.terraform.d/plugin-cache
     steps:
       - uses: actions/checkout@v7
       - uses: hashicorp/setup-terraform@v4
         with:
-          terraform_version: 1.16.6
+          terraform_version: 1.17.3
           terraform_wrapper: false
       # Providers (registry) and tflint plugins (GitHub releases) are cached, and every download is retried: a
       # 502/504 of a few minutes no longer fails the job. tflint runs in its image from ghcr.io, as `make tf-check`
@@ -163,7 +163,7 @@ jobs:
           mkdir -p ~/spark-jars
           get="curl -fsSL --retry 5 --retry-all-errors --retry-delay 10"
           $get -o ~/spark-jars/delta-spark.jar \
-            "https://repo1.maven.org/maven2/io/delta/delta-spark_4.2_2.13/${version}/delta-spark_4.2_2.13-${version}.jar"
+            "https://repo1.maven.org/maven2/io/delta/delta-spark_4.3_2.13/${version}/delta-spark_4.3_2.13-${version}.jar"
           $get -o ~/spark-jars/delta-storage.jar \
             "https://repo1.maven.org/maven2/io/delta/delta-storage/${version}/delta-storage-${version}.jar"
       - run: >-
@@ -197,7 +197,7 @@ jobs:
       actions: read  # download the develop manifest for slim CI
     services:
       postgres:
-        image: postgres:18.6-alpine
+        image: postgres:18.7-alpine
         env:
           POSTGRES_USER: warehouse
           POSTGRES_PASSWORD: warehouse
@@ -276,7 +276,7 @@ jobs:
       actions: read  # download the develop manifest for slim CI
     services:
       postgres:
-        image: postgres:18.6-alpine
+        image: postgres:18.7-alpine
         env:
           POSTGRES_USER: warehouse
           POSTGRES_PASSWORD: warehouse

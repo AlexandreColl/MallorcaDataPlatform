@@ -1,9 +1,8 @@
 # Calidad del aire de la EEA (estaciones oficiales de Mallorca)
 
 - **Fuente**: [Air Quality Download Service](https://eeadmz1-downloads-webapp.azurewebsites.net/) de la Agencia
-  Europea de Medio Ambiente. En Mallorca son las estaciones de la red del Govern. Tiene dos conjuntos de datos, y cada
-  año está solo en uno:
-  - *up-to-date* (E2a, `dataset: 1`): el año en curso, sin validar, que las redes envían cada hora;
+  Europea de Medio Ambiente. En Mallorca son las estaciones de la red del Govern. Tiene dos conjuntos de datos:
+  - *up-to-date* (E2a, `dataset: 1`): los años aún sin verificar, que las redes envían cada hora;
   - verificados (E1a, `dataset: 2`): los años anteriores ya validados por la red, desde 2013 en Mallorca.
 - **Autenticación**: ninguna.
 - **Datos**: horarios, en µg/m³. Los del año en curso van unas dos horas por detrás del tiempo real.
@@ -34,10 +33,10 @@ CAMS (`fct_air_quality_model_bias_daily`).
 
 ## Cómo funciona
 
-1. `extract` parte la ventana por años: los días del año en curso se buscan en los datos *up-to-date* y los
-   anteriores en los verificados. Cada búsqueda es un JSON (`POST /ParquetFile/urls`) por país, contaminantes y
-   fechas, y la respuesta es la lista de ficheros Parquet, uno por punto de muestreo (estación y contaminante). Se
-   descargan los de las estaciones del YAML.
+1. `extract` parte la ventana por años: los que ya están verificados salen de los ficheros verificados y los
+   siguientes, de los *up-to-date*. De enero a otoño eso incluye el año anterior. Cada búsqueda es un JSON
+   (`POST /ParquetFile/urls`) por país, contaminantes y fechas, y la respuesta es la lista de ficheros Parquet, uno por
+   punto de muestreo (estación y contaminante). Se descargan los de las estaciones del YAML.
    - Bronze guarda las filas de la ventana de cada fichero, sin cambiar ninguna, como Parquet (base64), con el
      SHA-256 y el tamaño del fichero entero. La partición es el punto de muestreo, con `_verified` detrás en los
      ficheros verificados.
@@ -48,7 +47,7 @@ CAMS (`fct_air_quality_model_bias_daily`).
      10:00-11:00 son las 09:00 UTC.
    - Las filas que la fuente marca como no válidas (validez -1 o -99) llevan el valor centinela -999 y se guardan
      como `missing`, no como un valor.
-. Si la ventana no tiene filas y todos los ficheros terminan antes de ella, la EEA ha dejado de publicar por un
+3. Si los ficheros terminan antes de la ventana y ninguno llega a ella, la EEA ha dejado de publicar por un
    tiempo (pasó del 30 de octubre al 1 de noviembre de 2026): el conector lanza `SourceNotUpdatedError`, con la hora
    del último dato. El E2E lo trata como una API caída (aviso) y la siguiente ejecución recupera los días. Una
    ventana vacía en medio de los ficheros (un corte de la fuente ya superado) no es este caso.
@@ -72,10 +71,13 @@ sale de un modelo, igual que la de Open-Meteo.
   - `07003004` (Alcúdia): no estaba en OpenAQ.
 - **Estaciones fuera**: `07040007` (Palma) queda fuera hasta conocer su ubicación.
 - **Parc Bit**: las coordenadas del Govern están a 1,5 km de las de OpenAQ, que se mantienen.
-- **Datos sin validar**: los del año en curso son provisionales. Cuando la EEA publique ese año verificado, un
+- **Datos sin validar**: los de un año sin verificar son provisionales. Cuando la EEA publique ese año verificado, un
   `make backfill` de ese año los sustituye en silver, porque la clave (estación, contaminante, hora) es la misma.
-- **Año anterior**: la EEA publica los datos verificados de un año en otoño del siguiente, y los *up-to-date* solo
-  traen el año en curso. Hasta entonces, el año anterior no está en ninguno de los dos.
+- **Año anterior**: la EEA publica los datos verificados de un año en otoño del siguiente. Hasta entonces el conector
+  lo busca en los *up-to-date*, pero no está comprobado que lo conserven: su guía da a entender que sí, y lo observado
+  (octubre a diciembre de 2026, con 2025 ya verificado) es que empiezan en enero del año en curso. Si lo quitaran al
+  cambiar de año, los días de diciembre sin cargar no estarían en ninguno de los dos: una ventana solo con esos días
+  queda `unavailable`, y una que cruce el año carga los de enero. Los rellena el `make backfill` del año verificado.
 - **Solape con la GOIB**: los ficheros verificados empiezan en 2013 y el histórico de la GOIB llega a junio de 2021.
   El backfill empieza en julio de 2021 para que cada mes tenga una sola fuente en `fct_air_quality_monthly`.
 

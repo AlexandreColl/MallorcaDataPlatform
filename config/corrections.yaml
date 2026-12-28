@@ -2,7 +2,8 @@
 # silver.observations is never changed, and gold.fct_observations_corrected shows both values side by side.
 
 # Every run recomputes the corrections of the last N days, so a gap filled with the support source is filled again
-# by interpolation (or dropped) once the station's own values arrive late.
+# by interpolation (or dropped) once the station's own values arrive late. Before those days, a correction is only
+# dropped, when its hour gets a valid value.
 window_days: 14
 # History read before the window to calibrate each support source against the station.
 calibration_days: 30

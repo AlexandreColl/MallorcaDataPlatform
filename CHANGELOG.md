@@ -5,6 +5,46 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-28
+
+### Changed
+
+- Security updates of the images and jars: Postgres 18.7 (16.16 in Marquez), Grafana 13.4.1 (13.0 loses its support on
+  9 January 2027), the Postgres JDBC driver 42.7.15 and Airflow 3.4.1. Grafana comes from `grafana/grafana`, the same
+  open source edition: `grafana/grafana-oss` stopped publishing at 13.0.2. No manual data migration: Postgres keeps its
+  data files, `airflow-init` migrates Airflow's database and Grafana migrates its own when it starts.
+- Dependencies: FastAPI 0.168.5, uvicorn 0.58.0, psycopg 3.3.11, psycopg-pool 3.3.4 and pyarrow 27.0.0 in the API
+  image; pypdf 7.4.2, dbt-core 1.12.8, openlineage-dbt 1.56.0 and dbt_utils 1.4.2 in the Airflow image; pandas 3.1.2,
+  boto3 1.45.8, PyYAML 6.0.5, httpx2 2.18.2, ruff 0.17.8, mypy 2.5.0, sqlfluff 4.6.1 and their type stubs in
+  development; TypeScript 7.1.2, Vite 8.4.6, MapLibre 6.23.1, the React plugin 6.4.0 and Inter 5.3.2 in the web;
+  Terraform 1.17.3, tflint 0.66.0, oasdiff 1.46.0 and the AWS provider 6.75.0 (`~> 6.75.0`) in `infra/terraform` and
+  its checks.
+- Dependabot also watches the images of `docker-compose.yml` (Postgres without its majors, Grafana and Marquez), and
+  `tests/test_pins.py` keeps the Postgres of the CI equal to the one of the stack. Silo is still updated by hand:
+  Dependabot does not read its tags.
+- Spark 4.3.0 with Delta Lake 4.5.0, the first Delta with a build for it. The silver table keeps its format, so going
+  back to Spark 4.2 is possible. Delta now creates each commit with an S3 conditional write, which Silo supports; the
+  advisory lock stays. The Airflow image has to be rebuilt (`make build`).
+
+### Fixed
+
+- `eea_air_quality` looked for every day before the current year in the verified files, which do not have a year until
+  the autumn of the next one: from 1 January, 31 December and any other pending day of the old year could not be loaded,
+  and a window across New Year counted them as loaded with no data. The years that are not verified yet now come from
+  the up-to-date files. If those files do not have them either, a window of only those days is still `unavailable`.
+- A correction stayed for ever when the real value arrived more than 14 days late: `gold.fct_observations_corrected`
+  and `GET /v1/corrections` kept showing the estimate instead of the measured value. `correct_values` now also drops
+  the older corrections whose hour has a valid value, so the first run after updating removes the ones left behind.
+
+### Security
+
+- The local object storage runs `pgsty/silo` (16 December 2026) instead of `pgsty/minio` (4 August): the project was
+  renamed on 6 August and its security fixes only reach the new image. It is the same MinIO fork, with the same data
+  format, `MINIO_*` variables and `mc` client. Back up the `minio-data` volume before updating: the history of
+  BiciPalma exists only there (ADR 0026).
+- The AWS SDK of Spark is 2.61.7 instead of 2.35.4, the one Hadoop 3.5.0 is built with: the Netty bundled in the old
+  one (4.1.126) has known vulnerabilities.
+
 ## [0.22.0] - 2026-12-22
 
 ### Added
@@ -1198,7 +1238,8 @@ First release: the platform core with one connector working end to end.
 - Code style: Python 3.14, ruff with every rule enabled, Google-style docstrings, gitmoji + Conventional
   Commits enforced on PR titles, pre-commit hooks.
 
-[Unreleased]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.22.1...HEAD
+[0.22.1]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.2...v0.21.0
 [0.20.2]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.1...v0.20.2

@@ -1,22 +1,22 @@
 # CI test environment without Airflow: latest releases of every tool and library.
 # Inside the Docker image the same libraries are resolved against the official Airflow
 # constraints file (the combination Airflow tests and supports), so patch versions may differ.
-pyspark==4.2.1
-pypdf==7.2.0
-boto3==1.44.13
-psycopg[binary]==3.3.9
+pyspark==4.3.0
+pypdf==7.4.2
+boto3==1.45.8
+psycopg[binary]==3.3.11
 requests==2.34.2
-PyYAML==6.0.4
-pandas==3.1.1
-pyarrow==26.0.1
+PyYAML==6.0.5
+pandas==3.1.2
+pyarrow==27.0.0
 scikit-learn==1.9.1
-fastapi==0.165.0
-psycopg-pool==3.3.3
-httpx2==2.16.2  # FastAPI TestClient (Starlette deprecates it with httpx)
+fastapi==0.168.5
+psycopg-pool==3.3.4
+httpx2==2.18.2  # FastAPI TestClient (Starlette deprecates it with httpx)
 pytest==9.2.0
 pytest-cov==7.1.0
-ruff==0.17.6
-mypy==2.4.1  # `make typecheck`: core and api ([tool.mypy] in pyproject.toml)
+ruff==0.17.8
+mypy==2.5.0  # `make typecheck`: core and api ([tool.mypy] in pyproject.toml)
 jsonschema==4.26.0  # tests: every connector.yaml against connectors/connector.schema.json
-types-PyYAML==6.0.12.20261122
-mypy-boto3-s3==1.44.6
+types-PyYAML==6.0.12.20261226
+mypy-boto3-s3==1.45.0

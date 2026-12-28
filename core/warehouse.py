@@ -248,11 +248,18 @@ class Warehouse:
         """Replace the corrections of ``sources`` in ``window`` (one transaction). Returns the row count.
 
         Rows follow ``core.corrections.runner.STORED_COLUMNS``. A gap filled by an earlier run whose real values
-        have arrived since is no longer corrected, so its rows disappear.
+        have arrived since is no longer corrected, so its rows disappear, also before the window.
         """
         with self.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "DELETE FROM silver.corrections WHERE source = ANY(%s) AND ts >= %s AND ts < %s",
+                """
+                DELETE FROM silver.corrections AS c
+                 WHERE c.source = ANY(%s)
+                   AND ((c.ts >= %s AND c.ts < %s)
+                        OR EXISTS (SELECT 1 FROM silver.observations AS o
+                                    WHERE o.source = c.source AND o.entity = c.entity AND o.metric = c.metric
+                                      AND o.ts = c.ts AND o.quality = 'ok' AND o.value IS NOT NULL))
+                """,
                 (sources, window.start_dt(), window.end_dt_exclusive()),
             )
             cur.executemany(

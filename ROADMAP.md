@@ -225,7 +225,7 @@ despliegue real con su coste medido.
 
 ## Riesgos conocidos
 
-- **MinIO** dejó de publicar imágenes Docker en 2025. Se usa `pgsty/minio` (build comunitario). Alternativas S3-compatibles: RustFS, SeaweedFS, Garage.
+- **MinIO** dejó de publicar imágenes Docker en 2025. Se usa Silo (`pgsty/silo`, antes `pgsty/minio`), un fork comunitario con el mismo formato de datos. Alternativas S3-compatibles: RustFS, SeaweedFS, Garage.
 - **Open-Meteo** son datos de modelo (CAMS), no de estación: útiles como referencia y para el Plan B, no como verdad de campo.
 - **RAM**: el stack completo usa ~5-6 GB. Con 16 GB va bien; WSL limitado a 10 GB en `.wslconfig`.
 - **REData** devuelve 502 con algunos `geo_ids`; el conector debe reintentar y registrar el error sin romper el resto.

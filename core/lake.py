@@ -13,9 +13,9 @@ table (Parquet files plus a ``_delta_log`` of JSON commits), partitioned by sour
   megabytes Delta and Athena work best with. ``maintain`` compacts the files of each source, ordered by time
   (Z-order), so a query or a MERGE on a few days skips the rest through the per-file min/max statistics.
 
-Delta on S3 has no atomic "put if absent" from Spark, so two drivers committing at once could overwrite each other's
-commit. The pipeline runs two connectors at a time (two Spark drivers), so commits are serialised with a Postgres
-advisory lock held around each write: the lock is the "single writer" that S3 lacks.
+The pipeline runs two connectors at a time (two Spark drivers), so commits are serialised with a Postgres advisory lock
+held around each write. Since 4.5, Delta also creates each commit with an S3 "put if absent" (``S3LogStore``): without
+the lock, two drivers committing at once would conflict, but neither would overwrite the other's commit.
 """
 
 from __future__ import annotations
@@ -102,7 +102,7 @@ class SilverTable:
         return f"delta.`{self.path}`"
 
     def _jvm(self) -> Any:  # noqa: ANN401 - a py4j gateway: its attributes are Java packages
-        """The JVM of the session: the Delta Python package pins an older PySpark, so its JVM API is used instead."""
+        """The JVM of the session: the Delta Python package caps PySpark's version, so its JVM API is used instead."""
         jvm = self.spark._jvm  # noqa: SLF001
         if jvm is None:
             msg = "the Spark session has no JVM gateway (a Spark Connect session?)"

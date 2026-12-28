@@ -234,7 +234,7 @@ def detect_anomalies(
     detectors = config.build()
     query = observations_query(windows, max(d.context for d in detectors), config.skip_metrics)
 
-    # Airflow 3.3's constraints pin pandas 3, which PySpark 4.2 has not certified yet and warns about in every
+    # Airflow 3.3's constraints pin pandas 3, which PySpark 4.3 has not certified yet and warns about in every
     # Python worker. applyInPandas is covered by the tests, so the warning is silenced in the driver and, through
     # the environment the JVM passes on, in the workers.
     warnings.filterwarnings("ignore", _PANDAS3_WARNING, FutureWarning)

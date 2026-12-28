@@ -6,7 +6,7 @@
 [![dbt docs](https://img.shields.io/badge/dbt_docs-lineage-FF694B)](https://alexandrecoll.github.io/MallorcaDataPlatform/)
 ![Python](https://img.shields.io/badge/python-3.14-blue)
 ![Airflow](https://img.shields.io/badge/airflow-3.4-017CEE)
-![Spark](https://img.shields.io/badge/pyspark-4.2-E25A1C)
+![Spark](https://img.shields.io/badge/pyspark-4.3-E25A1C)
 ![dbt](https://img.shields.io/badge/dbt-1.12-FF694B)
 
 **English** · [Español](README.md)
@@ -359,8 +359,8 @@ history and in AQI sub-indices instead of concentrations. Pollutants are named a
 Home map and the model error in Weather and environment. Real test: the model falls short on NO₂ by the traffic at
 Foners (−6 µg/m³) and overshoots ozone in Palma (+20), exactly where the traffic's NO consumes it.
 
-Earlier years come from the EEA's verified files (E1a, since 2013), because the up-to-date files only hold the
-current year: the connector splits the window by year and looks for each part in its dataset. A backfill from July
+The years already verified come from the EEA's E1a files (since 2013) and the later ones from the up-to-date files:
+the connector splits the window by year and looks for each part in its dataset. A backfill from July
 2021 to 2025 (1.38 million hourly values in 19 chunks, about 10 minutes) joins the GOIB history with the current
 data, and `fct_air_quality_monthly` is continuous since 2002. Foners' NO₂ stays around 22 µg/m³ after the lockdown
 (21.6 in 2025), without returning to the 31.6 of 2019.
@@ -447,11 +447,11 @@ each version ([core/lake.py](core/lake.py)).
   (ts)`) and deletes the files that are no longer part of any version of the last 7 days (`VACUUM`). Time travel
   reaches as far as those files do. In between, Delta's auto compaction merges each run's new file with those of its
   source: the pipeline keeps one file per source (8-25 s more per run, inside the lock).
-- **One writer at a time.** Delta on S3 has no atomic "write if absent" from Spark, and the DAG runs two connectors
-  at once, that is, two Spark drivers. A Postgres advisory lock serialises the commits, in the role DynamoDB would
-  play on AWS.
-- **No Python package.** `delta-spark` pins an older PySpark than the project's. The image only ships Delta 4.4's
-  jars for Spark 4.2, and the code uses SQL (`MERGE INTO`, `DESCRIBE HISTORY`, `readChangeFeed`).
+- **One writer at a time.** The DAG runs two connectors at once, that is, two Spark drivers, and a Postgres advisory
+  lock serialises their commits. Since 4.5, Delta also creates each commit with an S3 "write if absent": without the
+  lock, two writers would conflict, but neither would overwrite the other's commit.
+- **No Python package.** `delta-spark` caps PySpark at 4.3.0, which holds back even its patches. The image only ships
+  Delta 4.5's jars for Spark 4.3, and the code uses SQL (`MERGE INTO`, `DESCRIBE HISTORY`, `readChangeFeed`).
 
 Real test (2 November 2026, 9.1 million rows):
 
@@ -654,8 +654,8 @@ by side, and `value` is the corrected one where there is one and the original el
   difference from the profile is interpolated across the gap). The hour is the island's, with summer time, because
   traffic follows the clock. Confidence `r² · exp(−hours / 2 days)`, with the r of the station against its profile.
   Only for the metrics the benchmark backs (`profile.metrics`).
-- The DAG's `correct_values` task runs after detection. Each run recomputes the last 14 days: a correction
-  disappears when the real value arrives, and the task is idempotent. Configuration in
+- The DAG's `correct_values` task runs after detection. Each run recomputes the last 14 days, and the task
+  is idempotent. A correction disappears when the real value arrives, however late. Configuration in
   [config/corrections.yaml](config/corrections.yaml); by hand, `make correct DAYS=30`.
 
 `make evaluate-corrections` measures the corrections against a known truth. It hides clean station values in gaps of

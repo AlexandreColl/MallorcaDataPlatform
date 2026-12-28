@@ -1,5 +1,5 @@
 # Airflow + PySpark (local mode) + dbt in an isolated venv.
-ARG AIRFLOW_VERSION=3.4.0
+ARG AIRFLOW_VERSION=3.4.1
 ARG PYTHON_VERSION=3.14
 # Resolved here, before any FROM: the Airflow image sets ENV AIRFLOW_VERSION and PYTHON_VERSION (a full
 # patch, 3.14.10), and an ENV overrides an ARG of the same name inside a stage. These names are ours alone.
@@ -9,19 +9,20 @@ ARG AIRFLOW_CONSTRAINTS=https://raw.githubusercontent.com/apache/airflow/constra
 FROM apache/airflow:${AIRFLOW_VERSION}-python${PYTHON_VERSION} AS runtime
 ARG AIRFLOW_PIN
 ARG AIRFLOW_CONSTRAINTS
-# Versions matching the Hadoop client bundled with PySpark 4.2 (Hadoop 3.5.0).
+# The version of the Hadoop client bundled with PySpark 4.3.
 ARG HADOOP_AWS_VERSION=3.5.0
-ARG AWS_SDK_V2_VERSION=2.35.4
+# Newer than the SDK Hadoop 3.5.0 is built with (2.35.4), whose bundled Netty has known vulnerabilities.
+ARG AWS_SDK_V2_VERSION=2.61.7
 # Compile dependency of hadoop-aws >= 3.5.0 (S3 Analytics Accelerator input stream).
 ARG S3_ANALYTICS_ACCELERATOR_VERSION=1.3.1
-ARG POSTGRES_JDBC_VERSION=42.7.14
-# Delta Lake for the silver table: the build for Spark 4.2 (no Python package: it pins an older PySpark).
-ARG DELTA_VERSION=4.4.1
+ARG POSTGRES_JDBC_VERSION=42.7.15
+# Delta Lake for the silver table: the build for Spark 4.3 (no Python package: it caps PySpark at 4.3.0).
+ARG DELTA_VERSION=4.5.0
 ARG DBT_POSTGRES_VERSION=1.11.0
 # Pinned: dbt-postgres accepts dbt-core>=1.8.0rc1, and that pre-release marker lets pip pick dbt-core betas.
-ARG DBT_CORE_VERSION=1.12.7
+ARG DBT_CORE_VERSION=1.12.8
 # dbt-ol: dbt with OpenLineage events per model (used by the DAG only when OPENLINEAGE_URL is set).
-ARG OPENLINEAGE_DBT_VERSION=1.55.0
+ARG OPENLINEAGE_DBT_VERSION=1.56.0
 
 USER root
 RUN apt-get update \
@@ -40,7 +41,7 @@ RUN mkdir -p /opt/spark-jars \
  && curl -fsSL -o /opt/spark-jars/postgresql.jar \
     "https://repo1.maven.org/maven2/org/postgresql/postgresql/${POSTGRES_JDBC_VERSION}/postgresql-${POSTGRES_JDBC_VERSION}.jar" \
  && curl -fsSL -o /opt/spark-jars/delta-spark.jar \
-    "https://repo1.maven.org/maven2/io/delta/delta-spark_4.2_2.13/${DELTA_VERSION}/delta-spark_4.2_2.13-${DELTA_VERSION}.jar" \
+    "https://repo1.maven.org/maven2/io/delta/delta-spark_4.3_2.13/${DELTA_VERSION}/delta-spark_4.3_2.13-${DELTA_VERSION}.jar" \
  && curl -fsSL -o /opt/spark-jars/delta-storage.jar \
     "https://repo1.maven.org/maven2/io/delta/delta-storage/${DELTA_VERSION}/delta-storage-${DELTA_VERSION}.jar"
 ENV SPARK_EXTRA_JARS=/opt/spark-jars/hadoop-aws.jar,/opt/spark-jars/aws-sdk-bundle.jar,/opt/spark-jars/s3-analytics-accelerator.jar,/opt/spark-jars/postgresql.jar,/opt/spark-jars/delta-spark.jar,/opt/spark-jars/delta-storage.jar

@@ -1,8 +1,8 @@
 # Runtime dependencies of core/ and connectors/.
 # Inside the Airflow image these are resolved against the Airflow constraints file,
 # so only packages missing from it (pyspark, pypdf) are pinned here.
-pyspark==4.2.1
-pypdf==7.2.0
+pyspark==4.3.0
+pypdf==7.4.2
 boto3
 psycopg[binary]
 requests
