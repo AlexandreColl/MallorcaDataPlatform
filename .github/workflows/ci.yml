@@ -60,8 +60,8 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
     env:
-      OASDIFF_VERSION: "1.46.0"
-      OASDIFF_SHA256: f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9
+      OASDIFF_VERSION: "1.47.0"
+      OASDIFF_SHA256: fdc0315e3983e7ad5f2739ea76afe670075740bc5ccad76689aa8a9fe80a3601
     steps:
       - uses: actions/checkout@v7
         with:
