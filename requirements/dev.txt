@@ -3,7 +3,7 @@
 # constraints file (the combination Airflow tests and supports), so patch versions may differ.
 pyspark==4.3.0
 pypdf==7.4.2
-boto3==1.45.8
+boto3==1.45.9
 psycopg[binary]==3.3.11
 requests==2.34.2
 PyYAML==6.0.5
