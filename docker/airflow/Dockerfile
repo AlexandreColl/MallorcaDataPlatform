@@ -12,7 +12,7 @@ ARG AIRFLOW_CONSTRAINTS
 # The version of the Hadoop client bundled with PySpark 4.3.
 ARG HADOOP_AWS_VERSION=3.5.0
 # Newer than the SDK Hadoop 3.5.0 is built with (2.35.4), whose bundled Netty has known vulnerabilities.
-ARG AWS_SDK_V2_VERSION=2.61.7
+ARG AWS_SDK_V2_VERSION=2.61.10
 # Compile dependency of hadoop-aws >= 3.5.0 (S3 Analytics Accelerator input stream).
 ARG S3_ANALYTICS_ACCELERATOR_VERSION=1.3.1
 ARG POSTGRES_JDBC_VERSION=42.7.15

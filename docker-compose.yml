@@ -87,7 +87,7 @@ services:
   minio:
     # Upstream MinIO stopped publishing images in 2025; Silo (pgsty/minio until August 2026) is a maintained
     # community build of the same server. Anything S3-compatible works here.
-    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
+    image: pgsty/silo:RELEASE.2026-12-26T00-00-00Z
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
