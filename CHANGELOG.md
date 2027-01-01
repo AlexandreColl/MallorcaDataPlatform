@@ -5,6 +5,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ## [Unreleased]
 
+### Changed
+
+- Dependencies: FastAPI 0.170.9 in the API, which now also answers `HEAD` on its `GET` endpoints (it was a 405);
+  Inter 6.0.2 in the web; the AWS SDK 2.61.10 of Spark in the Airflow image; Silo `RELEASE.2026-12-26T00-00-00Z`, which
+  opens the data of the previous version as it is; scikit-learn 1.10.0 (only in the CI: the Airflow image keeps the
+  1.9.1 of its constraints), boto3 1.45.11, httpx2 2.18.4 and the PyYAML type stubs in development; oasdiff 1.47.0 and
+  the AWS ruleset 0.50.0 of tflint in the checks.
+
 ## [0.22.1] - 2026-12-28
 
 ### Changed

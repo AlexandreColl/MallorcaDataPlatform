@@ -61,6 +61,16 @@ def test_a_cached_mart_is_read_once_and_validated_with_its_etag():
     assert unchanged.headers["cache-control"] == "public, max-age=3000"
 
 
+def test_a_head_leaves_nothing_in_the_cache():
+    # FastAPI answers HEAD on every GET endpoint since 0.170, without a body (405 before, as in the Airflow image).
+    api, _ = _app(Clock())
+
+    assert api.head("/v1/water/reserves").content == b""
+    first = api.get("/v1/water/reserves")
+    assert first.headers["x-cache"] == "MISS"
+    assert first.json()
+
+
 def test_an_entry_expires_and_errors_are_not_cached():
     clock = Clock()
     api, calls = _app(clock, cache_seconds=60)
