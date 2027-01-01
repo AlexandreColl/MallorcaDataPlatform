@@ -5,6 +5,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y
 
 ## [Unreleased]
 
+## [0.22.2] - 2027-01-01
+
 ### Changed
 
 - Dependencies: FastAPI 0.170.9 in the API, which now also answers `HEAD` on its `GET` endpoints (it was a 405);
@@ -1246,7 +1248,8 @@ First release: the platform core with one connector working end to end.
 - Code style: Python 3.14, ruff with every rule enabled, Google-style docstrings, gitmoji + Conventional
   Commits enforced on PR titles, pre-commit hooks.
 
-[Unreleased]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.22.1...HEAD
+[Unreleased]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.22.2...HEAD
+[0.22.2]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.22.1...v0.22.2
 [0.22.1]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/AlexandreColl/MallorcaDataPlatform/compare/v0.20.2...v0.21.0
